@@ -16,3 +16,13 @@ Two humans work on this repo, Ibrahim and Abdullah, each with their own AI agent
 - Before saying done: run the build or tests for what you changed and fix anything that fails.
 - In the pull request, write what changed and how to check it, in plain words.
 - Never commit secrets. Keys and passwords go in .env, which is git-ignored.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues for this repo (`gh` CLI). See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
