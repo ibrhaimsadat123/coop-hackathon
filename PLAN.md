@@ -1,15 +1,186 @@
-# Plan
+# Plan: Leak Tracer
 
-Fill this in at the start of the hackathon (ask an agent to help).
+Agreed design, 12 Dec 2026 (from the design interview and two grilling rounds).
+Terms in *italics* are defined in [GLOSSARY.md](GLOSSARY.md).
+
+## READ FIRST: kill list and deadline
+
+**Kill decision: night of 15 Dec 2026.** If ANY item below happens, Leak Tracer is dead and we switch
+to the fallback (Jira Workflow Test Deck) the same night, with no extra debate.
+
+1. **Leak routes (Abdullah).** The unmarked original can be read through page data, page history,
+   Word or PDF export, or a copied block on another page, and the route cannot be closed within one
+   extra day. Only exposure of the *unmarked original* counts. An export showing the viewer's own
+   marked *copy* is just another traceable copy. An empty export is fine.
+2. **Speed (Ibrahim).** Naming one leaker needs more *marks* than 20 sentences of the demo memo
+   carry, after copying through Slack, Gmail, Google Docs and a phone photo with text recognition.
+   (13 clean matches with 5 *candidates* gives about 1 in 1,600, just under the 1 in 1,000 line.)
+3. **Innocents, random flips.** 100,000 simulated trials: any innocent named means a kill.
+4. **Innocents, biased channels.** A second 100,000-trial simulation where whole *families* are
+   pushed 80 to 100% one way, at the rate measured on 13 Dec: any innocent named means a kill.
+5. **Real copy tests.** Used to *measure* the flip rate, which feeds the simulations. Any innocent
+   named in a real test is also a kill.
+6. **Rewrite.** After a ChatGPT rewrite the app must say "inconclusive". Not naming anyone is fine.
+   Naming the wrong person is a kill.
+
+We claim only copy-paste leaks: never screenshots, retyping or full rewrites.
+
+**Final deadline:** 22 Dec 12:00 pm PST (23 Dec early morning Pakistan time). Internal submission on the night of 21 Dec.
+
+## Calendar
+
+| When | What |
+| --- | --- |
+| 13 Dec, first thing | Ibrahim: count *slots* per sentence in the demo memo. Run candidate *swap pairs* through the 4 channels. The pairs that survive become the swap list. Below about 0.7 marks per sentence: widen the list or take the kill early. |
+| 13 Dec, about 1 h | Check the fallback is alive (ITO change tickets minus the monthly "Change Freeze" ones: any path variety?). |
+| 13 to 15 Dec | The risky parts: decoder and simulations (Ibrahim), leak-route tests in a real Forge app (Abdullah). |
+| 15 Dec night | **Kill decision.** |
+| 16 to 19 Dec | Screens, Rovo agent, capacity meter, banner, log. |
+| 20 Dec | Polish and video. |
+| 21 Dec night | Internal submission. |
+
+Everything after 15 Dec has one spare day. Exams will eat some days.
 
 ## What we are building
 
+A Forge app for Confluence (category: Business Teams, bonus prize: Best Rovo Agent). A secret
+*block* is shown to each reader as a *copy* worded slightly differently, with the same meaning. Paste a
+leaked passage in, and the app names the copy it came from with the odds. If it cannot tell, it shows
+a shortlist or says "inconclusive". Results are always labelled "evidence, not proof".
+
+Lead story: sending a private document to outsiders (board members, lawyers, a deal counterparty).
+We name EchoMark ourselves as prior art. "EchoMark does this for email. We do it inside Confluence,
+rendered per reader at view time, with odds attached and an AI helper that explains the evidence."
+
+### Two paths (both in version 1)
+
+- **Judge path (leads the demo).** The author types a *label* ("Board member 3") and gets that
+  label's copy as plain text with a Copy button. The notice line "This copy is individually marked for
+  its recipient" is kept **outside** the marked text, so deleting it removes no marks.
+- **Per-viewer path (the native Confluence part).** Each signed-in viewer gets their own copy,
+  rendered in server code for their account. The original is never in the page data.
+
+### Swaps
+
+- Only harmless swaps. Numbers, dates, names, money and words like shall, will, may, must, not, only
+  are locked.
+- Word swaps ("in order to"/"to", optional "that") are preferred. A comma swap is allowed only if it
+  passes the channel test.
+- A pair is approved only if both of its forms come through Slack, Gmail, Google Docs and phone text
+  recognition unchanged.
+- The author approves the swap set once per *block version*.
+- English only. The meter refuses other languages and says why.
+
+### Rules
+
+- **Who is the author:** only the account that created the block. Page editors get a marked copy
+  like everyone else. Handing a block to someone else is out of scope for version 1.
+- **Locking:** a block version locks once its first copy exists. Editing it creates a new block
+  version, and the old one stays traceable.
+- **Refusals:** no copy for anonymous viewers. No copy when the page id does not match the stored
+  page. The page id is **taken from Forge's own context, never from anything the browser sends**.
+- **Trace scope:** one chosen block version at a time, never a search across the whole site.
+- **Scoring:** see [ADR 0001](docs/adr/0001-scoring-rule.md). Name a person only when the odds of a
+  wrong match, multiplied by the number of candidates, are below 1 in 1,000 AND the runner-up's odds
+  are at least 100 times worse.
+- **Storage:** see [ADR 0002](docs/adr/0002-viewer-storage.md).
+- **Secrets:** one *key* per block version, kept only in Forge's secret store. The decoder runs only
+  in server code, never in the browser.
+- **Delete everything:** removes the keys of **every version** of the block, plus labels, viewer
+  log, traces and the original text. After that, no copy of any version can be rebuilt or traced.
+
+### Screens (all inside the block, no separate admin page)
+
+- **Viewer:** the banner "copies of this section are individually marked", then their own copy.
+- **Author:** the original, plus four tabs:
+  1. **Swaps & capacity:** slots shown in the text, an on/off switch per family, and a meter: "N marks,
+     tells apart M copies at 1 in 1,000, a leak needs about X sentences". The meter assumes a
+     candidate count the author can change (default 50 viewers plus the issued labels). It turns
+     amber when the real count goes past that.
+  2. **Issue copy:** type a label, get a plain-text box with a Copy button, and the notice line
+     shown separately.
+  3. **Trace:** a paste box, then a verdict card and an evidence table, both labelled "evidence, not
+     proof". Each trace gets a trace id.
+  4. **Log:** copies issued (including re-issues), viewers, traces, and "Delete everything".
+
+### Rovo agent: "Leak investigator"
+
+Rovo never sees pasted text and never starts a trace. It explains traces that were saved from the Trace tab.
+
+| Action | Returns |
+| --- | --- |
+| `list-my-blocks()` | the caller's block versions |
+| `get-trace(traceId)` | the saved TraceResult |
+| `list-recent-traces(blockVersionId)` | trace ids and verdicts |
+| `list-viewers(blockVersionId)` | candidates shown or issued a copy |
+
+- Every action refuses anyone who is not the block's author.
+- Rovo quotes the TraceResult's ready-made strings word for word. It never calculates, rounds, says
+  "guilty", or names anyone the decoder did not name.
+- It writes the explanation, suggests next steps, and drafts an investigation note itself.
+- If an action fails, it says so.
+
+### Not building
+
+Anything claiming to beat screenshots, retyping or rewrites. Tardos codes.
+
+These heavier safeguards are described in the video but not built: admin opt-in per space, blocked
+pay and HR pages, a whistleblower check, a written reason plus second approver.
+
+Stretch goals: tracing two people who splice their copies together; narrowing candidates with the
+Teamwork Graph "viewed page" data.
+
+### Risks we accept
+
+- Atlassian's acceptable use policy bans using its services to "track, monitor, or surveil others"
+  and bans "hidden text". The visible banner, the notice line and the outsider-first story reduce
+  this risk but do not remove it.
+- Harmless-only swaps will not survive a rewrite. That is fine as long as the app honestly says "inconclusive".
+
 ## Who owns what
+
 | Folder | Owner |
 | --- | --- |
-| | Ibrahim |
-| | Abdullah |
-| docs/ | Both |
+| `decoder/`, `sim/` | Ibrahim |
+| `app/` (the Forge app) | Abdullah |
+| `docs/`, `PLAN.md`, `GLOSSARY.md` | Both |
 
 ## Shared contracts
-Data shapes and APIs both sides build against.
+
+The decoder is a pure TypeScript package with no Forge imports. The Forge app calls only these four functions, and only from server code.
+
+```ts
+type CandidateId = `acct:${string}` | `label:${string}`;
+
+capacity(text, swaps, candidateCount): CapacityReport
+codeword(key, candidateId, blockVersionId): Codeword    // balanced per family
+render(text, swaps, codeword): string                   // the marked copy, notice line not included
+trace(text, swaps, pasted, key, blockVersionId, candidateIds): TraceResult
+```
+
+`trace` rebuilds every candidate's code with the same `codeword()` that `render` uses, so the two can never drift apart.
+
+**TraceResult** is the only source of numbers. It holds:
+
+- `verdict`: `named` | `shortlist` | `inconclusive`
+- slot counts: in the block, found in the paste, and set aside as missing
+- for each candidate: candidate id, matched, found, and the odds of a wrong match
+- the gap to the runner-up
+- how much more text is needed
+- **ready-made strings** ("matched 14 of 16 marks", "about 1 in 50,000")
+
+The panel and Rovo show those strings as they are and never format numbers themselves.
+
+**Candidate ids:**
+
+- Labels must be unique within a block version, checked without regard to case or spacing.
+- Issuing a label that already exists gives back the same copy and is logged as a re-issue.
+
+## Fallback
+
+Jira Workflow Test Deck. It reads the status history of past change tickets and makes the shortest
+checklist that covers every path seen. Its own risk is that the demo data may all follow one path (checked on 13 Dec).
+
+## Still open
+
+- D6: README and video script, to be written after the 15 Dec kill decision.
