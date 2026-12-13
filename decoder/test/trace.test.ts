@@ -1,0 +1,271 @@
+import { describe, expect, it } from 'vitest';
+import { candidateIdForLabel, codeword, usableFamilies, type CandidateId } from '../src/codeword.js';
+import { render } from '../src/render.js';
+import { findSlots } from '../src/slots.js';
+import { countSentences, marksNeeded, moreSentencesNeeded, trace } from '../src/trace.js';
+
+/**
+ * A purpose-built leak: the demo memo has too few usable marks to ever name anyone under today's rules,
+ * so the naming tests use this text instead. It is plain prose with many long-form swap phrases.
+ */
+const SENTENCES = [
+  'The committee reviewed the proposal and found the approach sound.',
+  'However, the staff report raised several concerns about delivery.',
+  'We believe that the schedule is realistic given current resources.',
+  'The crew met daily in order to track progress against the plan.',
+  'Additionally, the supplier confirmed that the parts are ready for shipment.',
+  'The warehouse holds tools, filters, gaskets, and spare cables.',
+  'Prior to shipping, the crew inspects each crate carefully.',
+  'Therefore, the inspectors keep a log of every crate.',
+  'The inspectors noted that several crates arrived damaged.',
+  'Meanwhile, the carrier is repairing its loading dock.',
+  'The manager asked for extra staff in order to clear the backlog.',
+  'Staff agreed that overtime is acceptable for a short period.',
+  'The plant uses presses, lathes, drills, and grinders.',
+  'Finally, the director thinks that the new layout helps the crew.',
+  'Maintenance is scheduled prior to the next production run.',
+  'The foreman reported that the lathe needs fresh oil.',
+  'Currently, the crew keeps spare belts, bearings, valves, and seals on site.',
+  'The buyers visit suppliers in order to confirm quality standards.',
+  'Additionally, the buyers expect that prices stay flat this season.',
+  'The auditors reviewed invoices, receipts, contracts, and delivery notes.',
+  'However, the auditors know that some records are incomplete.',
+  'The clerk files every record prior to the weekly review.',
+  'Therefore, the team ensures that each record has a signature.',
+  'The drivers plan routes in order to save fuel.',
+  'Meanwhile, the dispatcher confirmed that the trucks are fueled.',
+  'The depot stores pallets, crates, drums, and barrels.',
+  'Finally, the depot lead said that the yard is clean.',
+  'The inspector checks the brakes prior to each trip.',
+  'Currently, the fleet includes vans, trucks, trailers, and forklifts.',
+  'The trainers run drills in order to keep skills sharp.',
+  'However, the trainers note that new hires learn quickly.',
+  'The office orders paper, toner, pens, and folders.',
+  'Additionally, the office manager agreed that the budget is adequate.',
+  'The cleaners finish the floors prior to opening.',
+  'Therefore, the guards indicate that the doors are locked.',
+  'The planners study maps in order to place new stations.',
+  'Meanwhile, the engineers believe that the design is sound.',
+  'The crew paints walls, doors, frames, and rails.',
+  'Finally, the owner thinks that the work looks good.',
+  'The painters wash brushes prior to storing them.',
+  'Currently, the crew expects that the job ends soon.',
+  'The staff updates the board in order to share news.',
+  'However, the staff confirmed that the board is satisfied.',
+];
+const TEXT = SENTENCES.join(' ');
+const slots = findSlots(TEXT);
+const key = Uint8Array.from({ length: 32 }, (_, i) => (i * 37 + 11) % 256);
+const BLOCK = 'block-v1';
+const ids: CandidateId[] = ['Board member 1', 'Board member 2', 'Board member 3', 'Board member 4', 'Board member 5'].map(
+  candidateIdForLabel,
+);
+const copyOf = (id: CandidateId): string => render(TEXT, slots, codeword(key, id, BLOCK, slots));
+const run = (pasted: string, candidates = ids) => trace(TEXT, slots, pasted, key, BLOCK, candidates);
+
+/** Same ideas, reworded by hand: no sentence keeps its swap phrases in place. */
+const REWRITE = [
+  'Members of the committee studied the proposal and judged the plan reasonable.',
+  'The staff report did flag a number of worries over delivery dates.',
+  'Our view is the schedule is realistic given the resources on hand.',
+  'Crew members gathered every day to follow progress against the plan.',
+  'The supplier has confirmed the parts are ready to ship, and the warehouse holds tools plus filters.',
+  'Each crate gets a close look from the inspectors before it ships, and a log is kept for all of them.',
+  'Some crates came in damaged, so the carrier is fixing its loading dock.',
+  'The manager requested extra staff so the backlog gets cleared; staff accepted overtime for a short while.',
+].join(' ');
+
+describe('trace test text', () => {
+  it('has at least 24 usable slots across at least 2 families (the premise of the naming tests)', () => {
+    const fams = usableFamilies(slots);
+    const usable = [...fams.values()].reduce((n, idx) => n + idx.length, 0);
+    expect(usable).toBeGreaterThanOrEqual(24);
+    expect(fams.size).toBeGreaterThanOrEqual(2);
+    expect(countSentences(TEXT)).toBe(SENTENCES.length);
+  });
+});
+
+describe('trace', () => {
+  it('names the right candidate from a full copy', () => {
+    const r = run(copyOf(ids[2]!));
+    expect(r.verdict).toBe('named');
+    expect(r.named).toBe(ids[2]);
+    expect(r.candidates[0]!.candidateId).toBe(ids[2]);
+    expect(r.candidates[0]!.falseMatch).toBeLessThan(0.001);
+    expect(r.moreSentencesNeeded).toBe(0);
+  });
+
+  it('names each of the five from their own copy', () => {
+    for (const id of ids) expect(run(copyOf(id)).named).toBe(id);
+  });
+
+  it('does not name anyone from the first 3 sentences', () => {
+    const r = run(copyOf(ids[2]!).split(/(?<=\.) /).slice(0, 3).join(' '));
+    expect(r.verdict).not.toBe('named');
+    expect(r.named).toBeNull();
+  });
+
+  it('does not name anyone from a short excerpt of the middle', () => {
+    const c = copyOf(ids[2]!);
+    const r = run(c.slice(400, 900));
+    expect(r.named).toBeNull();
+  });
+
+  it('reads reformatted text the same as the clean copy', () => {
+    const c = copyOf(ids[2]!);
+    let n = 0;
+    const mangled = c
+      .replace(/ /g, () => (++n % 6 === 0 ? '\n' : '\u00A0'))
+      .replace(/,/g, ' ,')
+      .replace(/\./g, '\u200B.');
+    const clean = run(c);
+    const messy = run(mangled);
+    expect(messy.named).toBe(ids[2]);
+    expect(messy.candidates).toEqual(clean.candidates);
+    expect(messy.slots).toEqual(clean.slots);
+  });
+
+  it('is inconclusive for a rewrite', () => {
+    const r = run(REWRITE);
+    expect(r.verdict).toBe('inconclusive');
+    expect(r.named).toBeNull();
+  });
+
+  it('is inconclusive for an empty paste', () => {
+    const r = run('');
+    expect(r.verdict).toBe('inconclusive');
+    expect(r.named).toBeNull();
+    expect(r.slots.found).toBe(0);
+    expect(r.candidates).toHaveLength(ids.length);
+    expect(r.moreSentencesNeeded).toBeGreaterThan(0);
+  });
+
+  it('is inconclusive for unrelated English text', () => {
+    const r = run(
+      'The quarterly newsletter covers the garden club, the library schedule, and the annual bake sale. ' +
+        'Volunteers are welcome, and refreshments are provided.',
+    );
+    expect(r.verdict).toBe('inconclusive');
+    expect(r.named).toBeNull();
+  });
+
+  it('does not name a candidate who is not on the list', () => {
+    const outsider = candidateIdForLabel('Somebody else');
+    const r = run(copyOf(outsider));
+    expect(r.named).toBeNull();
+  });
+
+  it('is inconclusive when the text carries only the original wording', () => {
+    expect(run(TEXT).named).toBeNull();
+  });
+
+  it('does not crash with zero candidates', () => {
+    const r = run(copyOf(ids[2]!), []);
+    expect(r.verdict).toBe('inconclusive');
+    expect(r.named).toBeNull();
+    expect(r.candidates).toEqual([]);
+    expect(r.text.verdict.length).toBeGreaterThan(0);
+  });
+
+  it('does not crash with no slots', () => {
+    const r = trace('Nothing to swap here.', [], 'Nothing to swap here.', key, BLOCK, ids);
+    expect(r.verdict).toBe('inconclusive');
+    expect(r.slots).toEqual({ total: 0, found: 0, setAside: 0 });
+    expect(r.moreSentencesNeeded).toBe(0);
+  });
+
+  it('reports slot counts', () => {
+    const r = run(copyOf(ids[2]!));
+    const usable = [...usableFamilies(slots).values()].reduce((n, idx) => n + idx.length, 0);
+    expect(r.slots.total).toBe(usable);
+    expect(r.slots.found).toBe(r.found);
+    expect(r.slots.setAside).toBe(r.setAside);
+    expect(r.slots.found).toBeLessThanOrEqual(r.slots.total);
+  });
+
+  describe('words', () => {
+    const pastes = {
+      named: copyOf(ids[2]!),
+      inconclusive: '',
+      rewrite: REWRITE,
+      excerpt: copyOf(ids[2]!).slice(400, 900),
+      firstThree: copyOf(ids[2]!).split(/(?<=\.) /).slice(0, 3).join(' '),
+    };
+
+    it('always carries the disclaimer, exactly', () => {
+      for (const p of Object.values(pastes)) expect(run(p).text.disclaimer).toBe('Evidence, not proof.');
+      expect(run(pastes.named, []).text.disclaimer).toBe('Evidence, not proof.');
+    });
+
+    it('never says guilty', () => {
+      for (const p of Object.values(pastes)) {
+        const t = run(p).text;
+        expect(JSON.stringify(t).toLowerCase()).not.toContain('guilty');
+      }
+    });
+
+    it('never says guilty even when a label does', () => {
+      const bad = candidateIdForLabel('Guilty party');
+      const r = trace(TEXT, slots, render(TEXT, slots, codeword(key, bad, BLOCK, slots)), key, BLOCK, [bad, ...ids]);
+      expect(r.named).toBe(bad);
+      expect(r.text.verdict.toLowerCase()).not.toContain('guilty');
+    });
+
+    it('takes numbers from the score strings', () => {
+      const r = run(pastes.named);
+      const best = r.candidates[0]!;
+      expect(r.text.evidence).toContain(best.text.matched);
+      expect(r.text.evidence).toContain(best.text.odds);
+      expect(r.text.verdict).toContain(best.text.odds);
+      const second = r.candidates[1]!;
+      expect(r.text.gap).toContain(second.text.odds);
+    });
+
+    it('says plainly that nothing was named when it is not', () => {
+      expect(run(pastes.rewrite).text.verdict).toMatch(/inconclusive/i);
+      expect(run(pastes.named).text.verdict).toMatch(/named/i);
+    });
+  });
+});
+
+describe('more text needed', () => {
+  it('uses a flip rate of 0.05 and a larger candidate count needs at least as many marks', () => {
+    const five = marksNeeded(5)!;
+    const many = marksNeeded(500)!;
+    expect(five).toBeGreaterThanOrEqual(10);
+    expect(many).toBeGreaterThanOrEqual(five);
+    expect(marksNeeded(5, 0.05)).toBe(five);
+  });
+
+  it('needs more marks when the flip rate is higher', () => {
+    expect(marksNeeded(5, 0.15)!).toBeGreaterThan(marksNeeded(5, 0.05)!);
+  });
+
+  it('gives null when no amount of text can reach the line', () => {
+    expect(marksNeeded(5, 0.5)).toBeNull();
+  });
+
+  it('turns missing marks into whole sentences, rounded up', () => {
+    const need = marksNeeded(5)!;
+    expect(moreSentencesNeeded(need, 1.5, 5)).toBe(0);
+    expect(moreSentencesNeeded(need + 1, 1.5, 5)).toBe(0);
+    expect(moreSentencesNeeded(0, 1, 5)).toBe(need);
+    expect(moreSentencesNeeded(0, 2, 5)).toBe(Math.ceil(need / 2));
+    expect(moreSentencesNeeded(need - 1, 1.5, 5)).toBe(1);
+  });
+
+  it('gives null with no marks per sentence', () => {
+    expect(moreSentencesNeeded(0, 0, 5)).toBeNull();
+  });
+
+  it('asks for more sentences when there are more candidates', () => {
+    expect(moreSentencesNeeded(0, 1, 500)!).toBeGreaterThanOrEqual(moreSentencesNeeded(0, 1, 5)!);
+  });
+
+  it('counts sentences', () => {
+    expect(countSentences('One. Two! Three? Four.')).toBe(4);
+    expect(countSentences('')).toBe(0);
+    expect(countSentences('No full stop')).toBe(1);
+    expect(countSentences('He said "stop." Then left.')).toBe(2);
+  });
+});
