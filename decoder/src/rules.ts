@@ -12,8 +12,6 @@ export interface SwapContext {
   before: string | null;
   /** Up to three words right after the match (lower case), cut at the first punctuation. */
   after: string[];
-  /** The match is the last thing in the text. */
-  atEnd: boolean;
 }
 export type SwapGuard = (c: SwapContext) => boolean;
 
@@ -54,80 +52,138 @@ const CONTENT_PAIRS: Array<[id: string, a: string, b: string]> = [
 
 // ---- Context guards for the content pairs --------------------------------------------------------
 // A content word is only swapped where the neighbouring words show the frame in which both forms
-// are right. Known traps, one line each (all covered by tests):
-//   requests/seeks    noun "requests" (customer requests), "seeks to" / "requests that" (not interchangeable)
-//   additional/further  "further reduces" (adverb), "Further to", "further notice", "an additional"/"a further"
-//   significant/substantial  "statistically significant", "significant other/figures"
+// are right. Every guard is a whitelist (of the word before or the words after), never a blacklist
+// of an open class: when unsure, no slot. Known traps (all covered by tests):
+//   requests/seeks    noun "requests" (customer/change requests), "seeks to", "requests that/for"
+//   additional/further  verb or gerund "further" (further delays/funding), "Further to", "further
+//                     notice", "an additional"/"a further"
+//   significant/substantial  "statistically significant", "no significant difference", "significant other"
 //   main/primary      "primary school/care/key/election/source", "main street/course/office"
 //   plans to/intends to  noun "plans to" (announced plans to, our plans to)
-//   reviewed/examined etc.  "peer reviewed", noun "reviews", "examined the patient/witness",
-//                     "assess a tax", "evaluate an expression", "a reviewed"/"an examined"
-const NOUN_SIGNAL_BEFORE = words(
-  'the a an this that these those our their its his her my your of for with by from in on about at per ' +
-    'no any all some many several various each every other another more most less least new ' +
-    'annual regular periodic peer customer customers performance user users product quarterly monthly weekly ' +
-    'daily internal external independent formal written critical',
+//   reviewed/examined etc.  noun "reviews" (positive/legal reviews), "peer reviewed", passive with a
+//                     person ("the witness was examined"), "examined the patient", "assess a tax",
+//                     "evaluate an expression", "a reviewed"/"an examined", "the review examined"
+//   <verb> that       "I think that price", "I know that works", "that's", "believe that."
+const union = (...sets: ReadonlyArray<ReadonlySet<string>>): ReadonlySet<string> =>
+  new Set(sets.flatMap((s) => [...s]));
+
+// Words before a match that mark a noun (or a noun phrase), so the matched word is not a verb.
+const DETERMINERS = words(
+  'the a an this that these those our their its his her my your no any all some many several various each every other another',
 );
-const SUBJECT_BEFORE = words(
+const PREPOSITIONS = words('of for with by from in on about at per');
+const NOUN_MODIFIERS = words(
+  'more most less least new annual regular periodic peer customer customers performance user users product ' +
+    'quarterly monthly weekly daily internal external independent formal written critical',
+);
+const NOUN_SIGNAL_BEFORE = union(DETERMINERS, PREPOSITIONS, NOUN_MODIFIERS);
+
+// Subjects that make a following "reviews"/"requests"/"plans" a verb. A whitelist: an adjective or a
+// noun modifier before the word ("positive reviews", "change requests") is never listed.
+const SUBJECTS = words(
   'he she it we they who management team company board firm group seller buyer lender committee council ' +
-    'department school government bank agency authority ministry university college society ' +
-    'also now currently still already then',
+    'department school government bank agency ministry university college society counsel treasury finance ' +
+    'principal teacher manager director',
 );
-const REQUEST_OBJECTS = words(
-  'approval authority authorisation authorization permission consent funding guidance advice input ' +
-    'clarification help support assistance feedback information',
+const ADVERBS_BEFORE_VERB = words('also now currently still already then');
+const SUBJECT_BEFORE = union(SUBJECTS, ADVERBS_BEFORE_VERB);
+const PASSIVE_BEFORE = words('was were been being is are be am get gets got gotten');
+
+// Nouns shared between the lists below, so a fix reaches every pair.
+const RISK_NOUNS = words('risk risks concern concerns issue issues findings');
+const INFO_NOUNS = words('information guidance clarification');
+
+const REQUEST_OBJECTS = union(
+  INFO_NOUNS,
+  words(
+    'approval authority authorisation authorization permission consent funding advice input help support ' +
+      'assistance feedback',
+  ),
 );
-const REVIEW_OBJECTS = words(
-  'records record history files file documents document agreements agreement contracts contract leases lease ' +
-    'terms findings results data accounts statements statement reports report proposals proposal plan plans ' +
-    'policy policies budget budgets options option issues issue evidence financials ledger covenants ' +
-    'arrangements quality condition cost risk risks performance progress impact feasibility viability ' +
-    'structure overlap concentration backlog inventory inventories forecast forecasts scenarios strategy ' +
-    'strategies controls systems claims situation position opportunities opportunity merits implications ' +
-    'effectiveness suitability adequacy compliance exposure needs',
+const REVIEW_OBJECTS = union(
+  RISK_NOUNS,
+  words(
+    'records record history files file documents document agreements agreement contracts contract leases lease ' +
+      'terms results data accounts statements statement reports report proposals proposal plan plans ' +
+      'policy policies budget budgets options option evidence financials ledger covenants ' +
+      'arrangements quality condition cost performance progress impact feasibility viability ' +
+      'structure overlap concentration backlog inventory inventories forecast forecasts scenarios strategy ' +
+      'strategies controls systems claims situation position opportunities opportunity merits implications ' +
+      'effectiveness suitability adequacy compliance exposure needs',
+  ),
 );
 const REVIEW_PEOPLE = words(
   'patient patients witness witnesses candidate candidates student students pupil pupils applicant applicants ' +
     'person people child children employee employees staff worker workers body heart eyes throat skin ' +
     'film book movie restaurant hotel',
 );
-const FURTHER_NOUNS = words(
-  'diligence information details detail evidence documentation clarification guidance remediation analysis ' +
-    'discussion discussions investigation investigations questions delays funding capital action actions ' +
-    'expenses resources equipment materials material data findings comments training testing research',
+// Only words that are never a verb: "further delays/details/questions/funding/training" can be
+// "further" as a verb or adverb ("the strike further delays shipments").
+const FURTHER_NOUNS = union(
+  INFO_NOUNS,
+  words('diligence evidence documentation remediation analysis equipment findings capital correspondence'),
 );
-const SIGNIFICANT_NOUNS = words(
-  'share portion proportion part increase increases decrease decreases reduction reductions growth amount ' +
-    'amounts number majority minority investment investments savings improvement improvements gain gains ' +
-    'impact progress difference differences change changes effort efforts risk risks delay delays decline ' +
-    'drop rise profit profits loss losses concern concerns contribution role',
+const SIGNIFICANT_NOUNS = union(
+  RISK_NOUNS,
+  words(
+    'share portion proportion part increase increases decrease decreases reduction reductions growth amount ' +
+      'amounts number majority minority investment investments savings improvement improvements gain gains ' +
+      'impact progress effort efforts delay delays decline drop rise profit profits loss losses ' +
+      'contribution role',
+  ),
 );
-const MAIN_NOUNS = words(
-  'risk risks reason reasons concern concerns finding findings appeal benefit benefits driver drivers ' +
-    'challenge challenges objective objectives goal goals issue issues factor factors cause causes ' +
-    'advantage advantages difference differences purpose point points aim aims theme themes strength ' +
-    'strengths weakness weaknesses obstacle obstacles barrier barriers priority priorities',
+const MAIN_NOUNS = union(
+  RISK_NOUNS,
+  words(
+    'reason reasons appeal benefit benefits driver drivers challenge challenges objective objectives goal goals ' +
+      'factor factors cause causes advantage advantages difference differences purpose point points aim aims ' +
+      'theme themes strength strengths weakness weaknesses obstacle obstacles barrier barriers priority priorities',
+  ),
 );
 const MAIN_MODIFIERS = words(
   'operational financial commercial strategic legal regulatory environmental technical economic practical ' +
-    'immediate underlying ongoing key',
+    'immediate underlying ongoing',
 );
-const THAT_IS_DEMONSTRATIVE = words('is was are were has had does did do have');
+// What can follow "<verb> that" when "that" only links a clause. A noun here could also be "that
+// <noun>" (I know that man), so only determiners, pronouns and a few abstract nouns are listed.
+const CLAUSE_STARTERS = words(
+  'the a an this these those it he she we they you i there our their his her its my your no all some many ' +
+    'most each any both every such more nobody everyone everybody someone anyone',
+);
+const CLAUSE_SUBJECT_NOUNS = words('retention inflation demand uncertainty volatility liquidity profitability');
 
 const stripPossessive = (w: string): string => w.replace(/['’]s$/, '');
+const STEMS = ['revi', 'exam', 'asse', 'eval'];
 
 /** A review/assess verb with a document or abstract object, never a person, a body or a thing reviewed as a product. */
 function objectFollows(after: string[]): boolean {
+  if (after[0] === 'of') return false; // "reviews of the contract": the noun
   const head = after.slice(0, 3).map(stripPossessive);
   return !head.some((w) => REVIEW_PEOPLE.has(w)) && head.some((w) => REVIEW_OBJECTS.has(w));
 }
 
-/** The word before is a likely verb subject or a plain verb context, not a noun signal. */
+/** Not a noun phrase before, and not the same word again ("the review examined the evidence"). */
 function verbBefore(before: string | null): boolean {
-  return before !== null && !NOUN_SIGNAL_BEFORE.has(before) && !/['’]s$/.test(before);
+  return (
+    before !== null &&
+    !NOUN_SIGNAL_BEFORE.has(before) &&
+    !/['’]s$/.test(before) &&
+    !STEMS.some((s) => before.startsWith(s))
+  );
 }
 
-const reviewGuard: SwapGuard = (c) => verbBefore(c.before) && objectFollows(c.after);
+/**
+ * The shared guard for the review and assess pairs. `passive`: the -ed pair, refused after was/were/been
+ * ("the witness was examined": a person's exam, not a review). `pluralNoun`: "reviews" is also a plural
+ * noun, so as the author's own word it needs a listed subject before it ("positive reviews improve").
+ */
+function reviewGuard(opts: { passive?: boolean; pluralNoun?: boolean } = {}): SwapGuard {
+  return (c) =>
+    verbBefore(c.before) &&
+    !(opts.passive && PASSIVE_BEFORE.has(c.before!)) &&
+    !(opts.pluralNoun && c.form === 0 && !SUBJECT_BEFORE.has(c.before!)) &&
+    objectFollows(c.after);
+}
 
 /** One of the first two words after is in the list, the first may be a listed modifier. */
 function nounAfter(after: string[], nouns: ReadonlySet<string>, modifiers?: ReadonlySet<string>): boolean {
@@ -139,29 +195,34 @@ function nounAfter(after: string[], nouns: ReadonlySet<string>, modifiers?: Read
 
 export const GUARDS: Record<string, SwapGuard> = {
   // Only where "requests"/"seeks" both take a plain object ("requests approval", "seeks approval to ...").
-  // Not "seeks to" (= tries to), not "requests that/for", not the noun ("customer requests are logged").
-  'requests-seeks': (c) => verbBefore(c.before) && c.after[0] !== undefined && REQUEST_OBJECTS.has(c.after[0]),
-  'reviewed-examined': (c) => reviewGuard(c) && c.before !== 'well' && c.before !== 'poorly' && c.before !== 'highly',
-  'reviews-examines': reviewGuard,
-  'reviewing-examining': reviewGuard,
-  'assess-evaluate': reviewGuard,
-  'assesses-evaluates': reviewGuard,
-  'assessed-evaluated': reviewGuard,
-  'assessing-evaluating': reviewGuard,
+  // Not "seeks to" (= tries to), not "requests that/for", not the noun ("customer/change requests").
+  'requests-seeks': (c) =>
+    c.after[0] !== undefined &&
+    REQUEST_OBJECTS.has(c.after[0]) &&
+    (c.form === 1 || (c.before !== null && SUBJECT_BEFORE.has(c.before))),
+  'reviewed-examined': (c) =>
+    reviewGuard({ passive: true })(c) && !['well', 'poorly', 'highly'].includes(c.before!),
+  'reviews-examines': reviewGuard({ pluralNoun: true }),
+  'reviewing-examining': reviewGuard(),
+  'assess-evaluate': reviewGuard(),
+  'assesses-evaluates': reviewGuard(),
+  'assessed-evaluated': reviewGuard({ passive: true }),
+  'assessing-evaluating': reviewGuard(),
   // "plans to" is only a verb after a subject. "intends to" is always a verb, so it needs no check.
   'plans-intends': (c) => c.form === 1 || (c.before !== null && SUBJECT_BEFORE.has(c.before)),
   'main-primary': (c) => nounAfter(c.after, MAIN_NOUNS, MAIN_MODIFIERS),
   // "a further" would become "a additional" and "an additional" "an further".
   'additional-further': (c) => c.before !== 'a' && c.before !== 'an' && nounAfter(c.after, FURTHER_NOUNS),
   // Not "statistically significant", not "significant other/figures", not "most significant".
+  // "difference" and "change" are left out: "no significant difference" is the statistical sense.
   'significant-substantial': (c) =>
     !(c.before !== null && (/ly$/.test(c.before) || c.before === 'most' || c.before === 'least')) &&
     nounAfter(c.after, SIGNIFICANT_NOUNS),
-  // Dropping "that" is only right before a clause: not "believe that." and not "know that is true".
+  // Dropping "that" is only right before a clause: not "believe that.", "know that man", "know that works".
   ...Object.fromEntries(
     THAT_VERBS.map((v): [string, SwapGuard] => [
       `that-${v}`,
-      (c) => (c.after.length > 0 ? !THAT_IS_DEMONSTRATIVE.has(c.after[0]!) : c.atEnd),
+      (c) => c.after[0] !== undefined && (CLAUSE_STARTERS.has(c.after[0]) || CLAUSE_SUBJECT_NOUNS.has(c.after[0])),
     ]),
   ),
 };

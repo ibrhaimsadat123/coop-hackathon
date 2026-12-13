@@ -55,7 +55,7 @@ function swapContext(text: string, spans: TokenSpan[], start: number, end: numbe
     after.push(t.text.toLowerCase());
     at = t.end;
   }
-  return { form, before, after, atEnd: text.slice(end).trim() === '' };
+  return { form, before, after };
 }
 
 /** A match glued to a hyphen or an apostrophe is part of another word or contraction: "know that's", "peer-reviewed". */

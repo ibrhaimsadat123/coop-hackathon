@@ -143,6 +143,6 @@ describe('findSlots', () => {
     expect(findSlots('We confirm that that clause is final.')).toEqual([]);
     expect(findSlots('We confirm that   That clause is final.')).toEqual([]);
     expect(findSlots('We confirm that the clause is final.')).toHaveLength(1);
-    expect(findSlots('We confirm that thatched roofs are cheap.')).toHaveLength(1);
+    expect(findSlots('We confirm that the thatched roofs are cheap.')).toHaveLength(1);
   });
 });

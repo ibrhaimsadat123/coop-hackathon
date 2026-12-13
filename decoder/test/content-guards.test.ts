@@ -50,8 +50,8 @@ describe('content swaps keep ordinary English right: the examples from issue #28
   });
 
   it('still proposes the same words where both forms are right', () => {
-    expect(matched('The club requests help with the garden.')).toEqual(['requests']);
-    expect(matched('The club seeks help with the garden.')).toEqual(['seeks']);
+    expect(matched('The school requests help with the garden.')).toEqual(['requests']);
+    expect(matched('The school seeks help with the garden.')).toEqual(['seeks']);
     expect(matched('Staff need any further information before the meeting.')).toEqual(['further']);
     expect(matched('The team saw a significant increase in sales.')).toEqual(['significant']);
     expect(matched('The main reason for the delay is a late shipment.')).toEqual(['main']);
@@ -163,6 +163,84 @@ describe('content swaps: other traps found when checking every pair', () => {
   });
 });
 
+describe('fix round 1: the review sentences', () => {
+  const none = (...sentences: string[]): void => {
+    for (const s of sentences) expect(matched(s), s).toEqual([]);
+  };
+
+  it('"further" before a word that is also a verb or gerund', () => {
+    none(
+      'The strike further delays shipments to the region.',
+      'The report further details the findings of the audit.',
+      'This further questions the assumptions behind the forecast.',
+      'The memo further comments on the proposal.',
+      'The grant is further funding the pilot programme.',
+      'We hope to further discussions with the buyer.',
+      'The funds will be used to further training for staff.',
+      'We want further delays like a hole in the head.',
+    );
+    expect(matched('Staff need any further information before the meeting.')).toEqual(['further']);
+  });
+
+  it('noun "reviews" and "requests" after an adjective or a noun modifier', () => {
+    none(
+      'Positive reviews improve performance in the second year.',
+      'Good reviews boost performance across the market.',
+      'Mixed reviews position the product badly.',
+      'Legal reviews of the contract take two weeks.',
+      'Safety reviews of the systems are done every year.',
+      'Regulatory reviews of the terms take time.',
+      'Client reviews of the proposal were positive.',
+      'Employee reviews of performance are due soon.',
+      'Staff reviews of the records reveal a pattern.',
+      'Change requests approval is handled by the board.',
+      'Incoming requests information is stored in a log.',
+    );
+    expect(matched('The team reviews the records each week.')).toEqual(['reviews']);
+    expect(matched('The team examines the records each week.')).toEqual(['examines']);
+  });
+
+  it('"that" is kept before a demonstrative, a noun or a pronoun-like verb', () => {
+    none(
+      'I think that price is too high.',
+      'I know that man from the bank.',
+      'She said that word again.',
+      'Do you think that meeting went well.',
+      'We know that team well.',
+      'I know that works well.',
+      'I think that helps a lot.',
+      'We note that applies to everyone.',
+      'We know that happened last year.',
+    );
+    expect(matched('We know that the plan works.')).toEqual(['know that']);
+    expect(matched('We think that retention of staff is a risk.')).toEqual(['think that']);
+  });
+
+  it('"that" at the very end of the text is not a slot', () => {
+    none('Do you believe that', 'We believe that');
+  });
+
+  it('a passive with a person as the subject', () => {
+    none(
+      'The witness was examined on the terms of the agreement.',
+      'The candidate was examined on the policy last week.',
+      'The patient was examined for risk factors.',
+      'The accounts were reviewed by the board.',
+    );
+    expect(matched('The board has examined the records.')).toEqual(['examined']);
+  });
+
+  it('the statistical "significant difference" and other minor cases', () => {
+    none(
+      'No significant difference was found between groups.',
+      'A significant difference emerged between the groups.',
+      'The review examined the evidence.',
+      'The assessment assessed the evidence.',
+      'The primary key issues were fixed in the database.',
+    );
+  });
+});
+
 // About thirty sentences of ordinary business and school English. Several of them are traps (noun or
 // verb use, fixed phrases, articles). The only slots are the eleven below, and each one's swapped
 // sentence is still right English.
@@ -200,7 +278,7 @@ const TRAP_TEXT =
   'The students examined the frog in biology class. ' +
   'The new teacher seeks to improve reading skills. ' +
   'The principal requests that parents sign the form. ' +
-  'The club requests help with the garden. ' +
+  'The school requests help with the garden. ' +
   'The finance team reviewed the budget and the board examined the contract. ' +
   'The main reason for the delay is a late shipment. ' +
   'Staff need any further information before the meeting. ' +
@@ -212,7 +290,7 @@ const TRAP_TEXT =
   'The board plans to meet in the hall.';;
 
 const EXPECTED: Array<{ family: string; matched: string; swapped: string }> = [
-  { family: 'content-a', matched: 'requests', swapped: 'The club seeks help with the garden.' },
+  { family: 'content-a', matched: 'requests', swapped: 'The school seeks help with the garden.' },
   { family: 'content-b', matched: 'reviewed', swapped: 'The finance team examined the budget and the board examined the contract.' },
   { family: 'content-a', matched: 'examined', swapped: 'The finance team reviewed the budget and the board reviewed the contract.' },
   { family: 'content-b', matched: 'main', swapped: 'The primary reason for the delay is a late shipment.' },
