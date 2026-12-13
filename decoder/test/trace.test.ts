@@ -95,6 +95,21 @@ describe('trace', () => {
     expect(r.moreSentencesNeeded).toBe(0);
   });
 
+  it('still names from a full copy that is cut a few characters in at either end', () => {
+    const c = copyOf(ids[2]!);
+    expect(run(c.slice(1)).named).toBe(ids[2]);
+    expect(run(c.slice(0, -3)).named).toBe(ids[2]);
+    expect(run(c.slice(7, -9)).named).toBe(ids[2]);
+  });
+
+  it('counts a slot cut at the very start or end of the paste as missing, not as a mark', () => {
+    const c = copyOf(ids[2]!);
+    const full = run(c);
+    const cut = run(c.slice(c.indexOf(' ') + 1));
+    expect(cut.slots.found).toBeLessThanOrEqual(full.slots.found);
+    expect(cut.candidates.find((x) => x.candidateId === ids[2])!.matched).toBe(cut.slots.found - cut.setAside);
+  });
+
   it('names each of the five from their own copy', () => {
     for (const id of ids) expect(run(copyOf(id)).named).toBe(id);
   });

@@ -215,8 +215,8 @@ describe('align', () => {
     const flipped = render(t, s, v);
     expect(flipped.startsWith('To close,')).toBe(true);
     expect(align(t, s, flipped)[0]).toBe(1);
-    // A lower-case paste reads the same.
-    expect(align(t, s, flipped.toLowerCase())[0]).toBe(1);
+    // A lower-case "to close" at the very start could be a cut of "in order to close": missing, not 1.
+    expect(align(t, s, flipped.toLowerCase())[0]).toBeNull();
   });
 
   it('reads a slot next to another slot, whatever the neighbour says', () => {
@@ -246,5 +246,212 @@ describe('align', () => {
   it('does not crash with no slots', () => {
     expect(align('Nothing to swap here.', [], 'Nothing to swap here.')).toEqual([]);
     expect(align('', [], '')).toEqual([]);
+  });
+});
+
+/** Fix round 1: every case here used to return a definite 0 or 1 where the right answer was the other value or null. */
+describe('align: never misreads an edge, repeated or duplicated context', () => {
+  const orig = (t: string) => {
+    const sl = findSlots(t);
+    return { sl, cw: Uint8Array.from(sl, (x) => x.original) };
+  };
+
+  describe('a slot at the start or end of the document (review I1, Gemini 5 and 8)', () => {
+    const t = 'In order to close the deal quickly, we agreed on terms. The board met later in the day.';
+    const { sl } = orig(t);
+
+    it('reads the full text and the capitalised short form', () => {
+      expect(sl[0]!.family).toBe('in-order-to');
+      expect(align(t, sl, t)[0]).toBe(0);
+      expect(align(t, sl, t.replace('In order to', 'To'))[0]).toBe(1);
+    });
+
+    it.each(['order to close', 'er to close', 'to close', 'n order to close', 'ln order to close'])(
+      'reads null when the paste starts at "%s"',
+      (start) => {
+        const pasted = t.slice(t.indexOf('close')).replace(/^close/, start);
+        expect(align(t, sl, pasted)[0]).toBeNull();
+      },
+    );
+
+    it('reads null at the end of the document when the paste is cut before "that"', () => {
+      const e = 'The deal closed late. We agreed on terms and we also said that';
+      const es = findSlots(e);
+      expect(es.some((x) => x.family === 'that')).toBe(true);
+      expect(align(e, es, e)[es.length - 1]).toBe(0);
+      expect(align(e, es, e.replace(/ that$/, ''))[es.length - 1]).toBeNull();
+      expect(align(e, es, 'The deal closed late. We agreed on terms and we also said th')[es.length - 1]).toBeNull();
+    });
+
+    describe('Gemini 5, exact inputs', () => {
+      const g = 'In order to close the deal quickly, we met with the board.';
+      const gs = findSlots(g);
+      it.each([
+        ['I read as l (OCR)', 'ln order to close the deal quickly, we met with the board.'],
+        ['cut in a word', 'n order to close the deal quickly, we met with the board.'],
+        ['cut before "order"', 'rder to close the deal quickly, we met with the board.'],
+        ['cut before "to"', 'to close the deal quickly, we met with the board.'],
+        ['Gmail quote wrap', '> In order\n> to close the deal quickly, we met with the board.'],
+        ['line-end hyphenation', 'In or-\nder to close the deal quickly, we met with the board.'],
+        ['soft hyphen and newline', 'In or\u00AD\nder to close the deal quickly, we met with the board.'],
+      ])('%s reads null', (_n, pasted) => {
+        expect(gs).toHaveLength(1);
+        expect(align(g, gs, pasted)[0]).toBeNull();
+      });
+      it('the clean text still reads 0', () => {
+        expect(align(g, gs, g)[0]).toBe(0);
+      });
+    });
+
+    describe('Gemini 8, exact inputs', () => {
+      // "confirmed that" is not a swap rule (only "confirm that" is), so the same shape with "said that".
+      it('"The board said that" cut to "The board said th"', () => {
+        const g = 'The board said that';
+        const gs = findSlots(g);
+        expect(gs).toHaveLength(1);
+        expect(align(g, gs, g)[0]).toBe(0);
+        expect(align(g, gs, 'The board said th')[0]).toBeNull();
+        expect(align(g, gs, 'The board said')[0]).toBeNull();
+      });
+      it('"However," cut to "However"', () => {
+        const g = 'However,';
+        const gs = findSlots(g);
+        expect(gs).toHaveLength(1);
+        expect(align(g, gs, 'However')[0]).toBeNull();
+      });
+    });
+
+    it('a document too short to give 8 characters of context reads null', () => {
+      const short = 'We said that it works.';
+      const ss = findSlots(short);
+      expect(ss.length).toBeGreaterThan(0);
+      expect(align(short, ss, short).every((o) => o === null)).toBe(true);
+    });
+  });
+
+  describe('a context that is not unique in the original (review I2, Gemini 4)', () => {
+    const S =
+      'The finance team reconciled management accounts to the underlying sales ledger in order to assess the quality of reported earnings.';
+    it('review I2: the same sentence twice, only one of them pasted', () => {
+      const t = `${S} Other filler text goes here for a while. ${S}`;
+      const sl = findSlots(t);
+      expect(sl).toHaveLength(2);
+      const copy = render(t, sl, Uint8Array.of(1, 0));
+      expect(align(t, sl, copy)).toEqual([null, null]);
+      const second = copy.slice(copy.lastIndexOf('The finance'));
+      expect(align(t, sl, second)).toEqual([null, null]);
+      expect(align(t, sl, copy.slice(0, copy.indexOf('Other')))).toEqual([null, null]);
+    });
+
+    it('Gemini 4A: two slots with the same 30+30 context, only paragraph 1 pasted', () => {
+      const p1 = 'In Q1, the audit team reviewed records in order to verify compliance with policy. Revenue rose.';
+      const p2 = 'In Q2, the audit team reviewed records in order to verify compliance with policy. Costs fell.';
+      const t = `${p1}\n\n${p2}`;
+      const sl = findSlots(t);
+      expect(sl).toHaveLength(2);
+      const obs = align(t, sl, p1);
+      expect(obs[1]).toBeNull();
+      expect(obs).toEqual([null, null]);
+    });
+
+    it('Gemini 4B: one slot and one non-slot short form, only the short one pasted', () => {
+      const p1 = 'In Q1, the audit team reviewed records in order to verify compliance with policy.';
+      const p2 = 'In Q2, the audit team reviewed records to verify compliance with policy.';
+      const t = `${p1}\n\n${p2}`;
+      const sl = findSlots(t);
+      expect(sl).toHaveLength(1);
+      expect(align(t, sl, p2)).toEqual([null]);
+    });
+
+    it('a unique context still reads (the memo)', () => {
+      const obs = align(memo, slots, copy);
+      expect(obs.filter((o) => o !== null).length).toBeGreaterThan(slots.length / 2);
+    });
+  });
+
+  describe('a duplicate with the other form whose long context spans a sentence edge (Gemini 2)', () => {
+    const A = 'The committee reviewed the proposal and found the approach sound.';
+    const B = 'However, the staff report raised several concerns about delivery.';
+    const Bn = 'However the staff report raised several concerns about delivery.';
+    const C = 'We believe that the schedule is realistic given current resources.';
+    const t = `${A} ${B} ${C}`;
+    const sl = findSlots(t);
+    const at = sl.findIndex((x) => x.family === 'intro-comma');
+
+    it('finds the slots', () => {
+      expect(at).toBeGreaterThanOrEqual(0);
+      expect(sl.some((x) => x.family === 'that')).toBe(true);
+    });
+
+    it('sentence 2 pasted twice with both forms reads null', () => {
+      expect(align(t, sl, `${A} ${B} ${Bn} ${C}`)[at]).toBeNull();
+      expect(align(t, sl, `${A} ${Bn} ${B} ${C}`)[at]).toBeNull();
+    });
+
+    it('the same sentence pasted twice with the same form still reads', () => {
+      expect(align(t, sl, `${A} ${B} ${B} ${C}`)[at]).toBe(0);
+    });
+
+    it('serial comma near the end of a sentence (the mirror case)', () => {
+      const W = 'The warehouse holds tools, filters, gaskets, and spare cables.';
+      const Wn = 'The warehouse holds tools, filters, gaskets and spare cables.';
+      const u = `Staff checked the dock before noon. ${W} Drivers loaded the trucks quickly.`;
+      const us = findSlots(u);
+      const sc = us.findIndex((x) => x.family === 'serial-comma');
+      expect(sc).toBeGreaterThanOrEqual(0);
+      const pre = 'Staff checked the dock before noon. ';
+      const post = ' Drivers loaded the trucks quickly.';
+      expect(align(u, us, `${pre}${W} ${Wn}${post}`)[sc]).toBeNull();
+      expect(align(u, us, `${pre}${Wn} ${W}${post}`)[sc]).toBeNull();
+      expect(align(u, us, `${pre}${W}${post}`)[sc]).toBe(0);
+    });
+
+    it('a short context that is not unique in the original does not null a slot by itself', () => {
+      const x1 = 'The quarterly review of the board said that the budget works well enough.';
+      const x2 = 'An unrelated annual review of the board said that the budget works well enough.';
+      const xt = `${x1} ${x2}`;
+      const xs = findSlots(xt);
+      expect(xs).toHaveLength(2);
+      const mixed = render(xt, xs, Uint8Array.of(0, 1));
+      expect(align(xt, xs, mixed)).toEqual([0, 1]);
+    });
+  });
+
+  describe('"<verb> that" followed by "that" (Gemini 7)', () => {
+    const g = 'We believe that that schedule is realistic given current resources.';
+    it('Gemini 7, exact input: the slot reads null', () => {
+      const gs = findSlots(g);
+      expect(gs.some((x) => x.family === 'that')).toBe(true);
+      expect(align(g, gs, 'We believe that schedule is realistic given current resources.')[0]).toBeNull();
+      expect(align(g, gs, g)[0]).toBeNull();
+    });
+    it('also in the middle of a text', () => {
+      const t = `The committee reviewed the proposal and found the approach sound. ${g}`;
+      const ts = findSlots(t);
+      const i = ts.findIndex((x) => x.family === 'that');
+      expect(i).toBeGreaterThanOrEqual(0);
+      const edited = t.replace('believe that that schedule', 'believe that schedule');
+      expect(align(t, ts, edited)[i]).toBeNull();
+      expect(align(t, ts, t)[i]).toBeNull();
+    });
+  });
+
+  describe('Private Use characters in the original (Gemini 9)', () => {
+    it('Gemini 9, exact input: reads null, never 1', () => {
+      const g = '\uE001 In order to close the deal quickly, we met.';
+      const gs = findSlots(g);
+      expect(align(g, gs, '\u2022 ln order to close the deal quickly, we met.')).not.toContain(1);
+    });
+
+    it('in the middle of a text, the slot still reads and a changed bullet does not', () => {
+      const t = 'We reviewed the plan carefully. \uE000\uE001 In order to close the deal quickly, we met with the board.';
+      const ts = findSlots(t);
+      const i = ts.findIndex((x) => x.family === 'in-order-to');
+      expect(i).toBeGreaterThanOrEqual(0);
+      expect(align(t, ts, t)[i]).toBe(0);
+      expect(align(t, ts, t.replace('\uE000\uE001', '\u2022'))[i]).toBeNull();
+      const flipped = render(t, ts, Uint8Array.from(ts, () => 1));
+      expect(align(t, ts, flipped)[i]).toBe(1);
+    });
   });
 });
