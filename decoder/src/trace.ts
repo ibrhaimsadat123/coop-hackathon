@@ -4,7 +4,7 @@
  * strings come from score.ts (matched text, odds from formatOdds) and nowhere else.
  */
 import { align } from './align.js';
-import { codeword, usableFamilies, type CandidateId, type Codeword } from './codeword.js';
+import { codeword, usableFamilies, type Candidate, type CandidateId, type Codeword } from './codeword.js';
 import { logFamilyMatchDist, logTailAtLeast } from './odds.js';
 import { NAMING_LINE, score, type Score } from './score.js';
 import type { Slot } from './types.js';
@@ -76,9 +76,27 @@ export function countSentences(text: string): number {
   return text.split(/(?<=[.!?]["')\]]*)\s+/).filter((s) => s.trim() !== '').length;
 }
 
-/** A candidate id as it appears in a sentence. A label that says "guilty" is not repeated. */
-function who(id: CandidateId): string {
-  return /guilty/i.test(id) ? 'the named candidate' : id;
+/** What a sentence says when the author gave a candidate no name. */
+const NO_NAME = '(no name)';
+
+/**
+ * The words that stand for each candidate in a sentence: the name as given. A blank name reads
+ * "(no name)". If several candidates share a name (compared without regard to case or spacing),
+ * each gets its number in the list, "Alex (1)", "Alex (2)", so a sentence never leaves it unclear
+ * which one it means. The raw id never appears.
+ */
+function displayNames(candidates: Candidate[]): Map<CandidateId, string> {
+  const shown = candidates.map((c) => c.name.trim().replace(/\s+/g, ' ') || NO_NAME);
+  const folded = shown.map((n) => n.toLowerCase());
+  const seen = new Map<string, number>();
+  const out = new Map<CandidateId, string>();
+  candidates.forEach((c, i) => {
+    const same = folded.filter((f) => f === folded[i]).length;
+    const nth = (seen.get(folded[i]!) ?? 0) + 1;
+    seen.set(folded[i]!, nth);
+    out.set(c.id, same > 1 ? `${shown[i]} (${nth})` : shown[i]!);
+  });
+  return out;
 }
 
 export function trace(
@@ -87,10 +105,15 @@ export function trace(
   pasted: string,
   key: Uint8Array,
   blockVersionId: string,
-  candidateIds: CandidateId[],
+  candidates: Candidate[],
 ): TraceResult {
+  const ids = candidates.map((c) => c.id);
+  const dup = ids.find((id, i) => ids.indexOf(id) !== i);
+  if (dup !== undefined) throw new RangeError(`trace: candidate id listed twice: ${dup}`);
+  const names = displayNames(candidates);
+  const who = (id: CandidateId): string => names.get(id) ?? NO_NAME;
   const codewords = new Map<CandidateId, Codeword>(
-    candidateIds.map((id) => [id, codeword(key, id, blockVersionId, slots)]),
+    ids.map((id) => [id, codeword(key, id, blockVersionId, slots)]),
   );
   const result = score(slots, align(text, slots, pasted), codewords);
 
@@ -99,7 +122,7 @@ export function trace(
   const more =
     result.verdict === 'named'
       ? 0
-      : moreSentencesNeeded(result.found - result.setAside, marksPerSentence, candidateIds.length);
+      : moreSentencesNeeded(result.found - result.setAside, marksPerSentence, candidates.length);
 
   const best = result.candidates[0];
   const runner = result.candidates[1];
@@ -115,7 +138,7 @@ export function trace(
     evidence = `Best match: ${best!.text.matched}, odds of a wrong match ${best!.text.odds}. Not enough to name one copy.`;
   } else {
     verdict =
-      candidateIds.length === 0
+      candidates.length === 0
         ? 'Inconclusive: there are no candidates to compare with.'
         : readNothing
           ? 'Inconclusive: no marks could be read from the pasted text.'

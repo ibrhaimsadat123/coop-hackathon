@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { candidateIdForLabel, codeword, usableFamilies, type CandidateId } from '../src/codeword.js';
+import { candidateIdForLabel, codeword, usableFamilies, type Candidate, type CandidateId } from '../src/codeword.js';
 import { NAMING_LINE } from '../src/score.js';
 import { render } from '../src/render.js';
 import { findSlots } from '../src/slots.js';
@@ -63,8 +63,9 @@ const BLOCK = 'block-v1';
 const ids: CandidateId[] = ['Board member 1', 'Board member 2', 'Board member 3', 'Board member 4', 'Board member 5'].map(
   candidateIdForLabel,
 );
+const cands: Candidate[] = ids.map((id, i) => ({ id, name: `Board member ${i + 1}` }));
 const copyOf = (id: CandidateId): string => render(TEXT, slots, codeword(key, id, BLOCK, slots));
-const run = (pasted: string, candidates = ids) => trace(TEXT, slots, pasted, key, BLOCK, candidates);
+const run = (pasted: string, candidates: Candidate[] = cands) => trace(TEXT, slots, pasted, key, BLOCK, candidates);
 
 /** Same ideas, reworded by hand: no sentence keeps its swap phrases in place. */
 const REWRITE = [
@@ -168,7 +169,7 @@ describe('trace', () => {
     expect(r.verdict).toBe('inconclusive');
     expect(r.named).toBeNull();
     expect(r.slots.found).toBe(0);
-    expect(r.candidates).toHaveLength(ids.length);
+    expect(r.candidates).toHaveLength(cands.length);
     expect(r.moreSentencesNeeded).toBeGreaterThan(0);
   });
 
@@ -200,7 +201,7 @@ describe('trace', () => {
   });
 
   it('does not crash with no slots', () => {
-    const r = trace('Nothing to swap here.', [], 'Nothing to swap here.', key, BLOCK, ids);
+    const r = trace('Nothing to swap here.', [], 'Nothing to swap here.', key, BLOCK, cands);
     expect(r.verdict).toBe('inconclusive');
     expect(r.slots).toEqual({ total: 0, found: 0, setAside: 0 });
     expect(r.moreSentencesNeeded).toBe(0);
@@ -236,11 +237,12 @@ describe('trace', () => {
       }
     });
 
-    it('never says guilty even when a label does', () => {
+    it('writes a name as the author gave it, even one that says guilty (the decoder adds no such word itself)', () => {
       const bad = candidateIdForLabel('Guilty party');
-      const r = trace(TEXT, slots, render(TEXT, slots, codeword(key, bad, BLOCK, slots)), key, BLOCK, [bad, ...ids]);
+      const withBad: Candidate[] = [{ id: bad, name: 'Guilty party' }, ...cands];
+      const r = trace(TEXT, slots, render(TEXT, slots, codeword(key, bad, BLOCK, slots)), key, BLOCK, withBad);
       expect(r.named).toBe(bad);
-      expect(r.text.verdict.toLowerCase()).not.toContain('guilty');
+      expect(r.text.verdict).toContain('Named: Guilty party.');
     });
 
     it('takes numbers from the score strings', () => {
@@ -257,6 +259,105 @@ describe('trace', () => {
       expect(run(pastes.rewrite).text.verdict).toMatch(/inconclusive/i);
       expect(run(pastes.named).text.verdict).toMatch(/named/i);
     });
+  });
+});
+
+describe('candidates and names', () => {
+  const mixed: Candidate[] = [
+    { id: 'acct:712020:9f1c-aaaa', name: 'Dana Reyes' },
+    { id: candidateIdForLabel('Law firm, partner 2'), name: 'Law firm, partner 2' },
+    { id: 'acct:557058:77de-bbbb', name: 'a viewer whose account can\'t be looked up' },
+    { id: candidateIdForLabel('Board member 4'), name: 'Board member 4' },
+    { id: 'acct:712020:0042-cccc', name: 'Sam Okafor' },
+  ];
+  const sentences = copyOf(mixed[0]!.id).split(/(?<=\.) /);
+  const copy = (c: Candidate): string => copyOf(c.id);
+
+  /** Every ready-made string in a result, in one list. */
+  const strings = (r: ReturnType<typeof run>): string[] => Object.values(r.text);
+
+  it('names the candidate by id and writes the name, never the id, in every string', () => {
+    const r = run(copy(mixed[2]!), mixed);
+    expect(r.verdict).toBe('named');
+    expect(r.named).toBe(mixed[2]!.id);
+    expect(r.text.verdict).toContain(mixed[2]!.name);
+    expect(r.text.evidence).toContain(mixed[2]!.name);
+    const runner = mixed.find((m) => m.id === r.candidates[1]!.candidateId)!;
+    expect(r.text.gap).toContain(runner.name);
+  });
+
+  it('never prints an acct: or label: id, for every verdict', () => {
+    const seen = new Set<string>();
+    const pastes: [string, Candidate[]][] = [
+      [copy(mixed[0]!), mixed],
+      [copy(mixed[4]!), mixed],
+      ['', mixed],
+      [REWRITE, mixed],
+      [copy(mixed[0]!), []],
+      [TEXT, mixed],
+    ];
+    // Growing excerpts reach the shortlist band on the way to a full copy.
+    for (let k = 1; k <= sentences.length; k++) pastes.push([sentences.slice(0, k).join(' '), mixed]);
+    for (let k = 1; k <= sentences.length; k++) pastes.push([sentences.slice(-k).join(' '), mixed]);
+    for (const [pasted, who] of pastes) {
+      const r = run(pasted, who);
+      seen.add(r.verdict);
+      for (const str of strings(r)) {
+        expect(str).not.toMatch(/acct:|label:/);
+        for (const c of mixed) expect(str).not.toContain(c.id);
+      }
+      // Where a sentence speaks of a candidate, it uses the name.
+      if (r.verdict !== 'inconclusive') {
+        const shown = mixed.find((m) => m.id === r.candidates[0]!.candidateId)!.name;
+        expect(r.text.verdict).toContain(shown);
+      }
+    }
+    expect([...seen].sort()).toEqual(['inconclusive', 'named', 'shortlist']);
+  });
+
+  it('writes every candidate of a shortlist by name', () => {
+    for (let k = 1; k <= sentences.length; k++) {
+      const r = run(sentences.slice(0, k).join(' '), mixed);
+      if (r.verdict !== 'shortlist') continue;
+      for (const c of r.candidates) {
+        expect(r.text.verdict).toContain(mixed.find((m) => m.id === c.candidateId)!.name);
+      }
+      return;
+    }
+    throw new Error('no excerpt reached a shortlist');
+  });
+
+  it('refuses a candidate id listed twice, even with different names', () => {
+    const twice: Candidate[] = [...cands, { id: cands[1]!.id, name: 'Somebody else' }];
+    expect(() => run(copyOf(ids[2]!), twice)).toThrow(RangeError);
+    expect(() => run(copyOf(ids[2]!), twice)).toThrow(/listed twice/);
+  });
+
+  it('allows an empty name and says "(no name)"', () => {
+    const blank: Candidate[] = cands.map((c, i) => (i === 2 ? { ...c, name: '  ' } : c));
+    const r = run(copyOf(ids[2]!), blank);
+    expect(r.named).toBe(ids[2]);
+    expect(r.text.verdict).toContain('(no name)');
+    expect(r.text.verdict).not.toContain('label:');
+  });
+
+  it('allows two candidates with the same name, and numbers them so a sentence is not unclear', () => {
+    const same: Candidate[] = cands.map((c, i) => (i === 2 || i === 3 ? { ...c, name: i === 2 ? 'Alex' : ' alex ' } : c));
+    const r = run(copyOf(ids[3]!), same);
+    expect(r.named).toBe(ids[3]);
+    expect(r.text.verdict).toContain('Named: alex (2).');
+    expect(r.text.gap).not.toContain('(2)');
+    const r2 = run(copyOf(ids[2]!), same);
+    expect(r2.text.verdict).toContain('Named: Alex (1).');
+    // names that are not shared are untouched
+    expect(r2.text.gap).toMatch(/Board member|Alex/);
+  });
+
+  it('matches on id, not on the order of the list or the name', () => {
+    const swapped: Candidate[] = cands.map((c, i) => ({ id: c.id, name: `Name ${(i + 3) % 5}` }));
+    const r = run(copyOf(ids[2]!), [...swapped].reverse());
+    expect(r.named).toBe(ids[2]);
+    expect(r.text.verdict).toContain(`Name ${(2 + 3) % 5}`);
   });
 });
 
@@ -312,7 +413,7 @@ describe('the two-page demo document (sim/fixtures/demo-memo.txt)', () => {
   const memo = readFileSync(new URL('../../sim/fixtures/demo-memo.txt', import.meta.url), 'utf8');
   const memoSlots = findSlots(memo);
   const memoCopy = (id: CandidateId): string => render(memo, memoSlots, codeword(key, id, BLOCK, memoSlots));
-  const memoRun = (pasted: string) => trace(memo, memoSlots, pasted, key, BLOCK, ids);
+  const memoRun = (pasted: string) => trace(memo, memoSlots, pasted, key, BLOCK, cands);
 
   it('has enough usable marks in all four families', () => {
     const fams = usableFamilies(memoSlots);
