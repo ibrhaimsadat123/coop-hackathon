@@ -113,7 +113,9 @@ rendered per reader at view time, with odds attached and an AI helper that expla
      they don't want), and a meter: "N marks, tells apart M copies at 1 in 100,000, a leak needs about
      X sentences". M and X assume the 5% flip rate, not a perfect leak. The candidate count is every
      copy issued so far, or the author's expected audience if that is larger (default 50). It turns
-     amber when the issued count goes past the expected audience.
+     amber when the issued count goes past the expected audience, or when `capacity` returns its
+     `warn` level (marks under 1.5 times what is needed). `capacity`'s `refuse` level shows red with
+     its reason.
   2. **Issue copy:** type a label, get a plain-text box with a Copy button, and the notice line
      shown separately.
   3. **Trace:** a paste box, then a verdict card and an evidence table, both labelled "evidence, not
@@ -217,7 +219,7 @@ leaker at 1 in 100,000.
 
 - `verdict`: `named` | `shortlist` | `inconclusive`
 - slot counts: in the block, found in the paste, and set aside as missing
-- for each candidate: candidate id, matched, found, and the odds of a wrong match
+- for each candidate: candidate id, display name, matched, found, and the odds of a wrong match
 - the gap to the runner-up
 - how much more text is needed
 - **ready-made strings** ("matched 14 of 16 marks", "about 1 in 50,000")
