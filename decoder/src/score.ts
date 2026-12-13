@@ -39,7 +39,7 @@ const COLLAPSE_MIN_FOUND = 5;
 const COLLAPSE_NUM = 9;
 const COLLAPSE_DEN = 10;
 /** Fewer kept found slots than this is always inconclusive. */
-const MIN_KEPT = 10;
+export const MIN_KEPT = 10;
 /** The naming line: 1 in 100,000 (ADR 0001, point 5). The only place it is written. */
 export const NAMING_LINE = 1e-5;
 const NAME_GAP = 100;

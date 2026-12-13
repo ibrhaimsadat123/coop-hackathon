@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { candidateIdForLabel, codeword, usableFamilies, type Candidate, type CandidateId } from '../src/codeword.js';
 import { NAMING_LINE } from '../src/score.js';
 import { render } from '../src/render.js';
+import { capacity } from '../src/capacity.js';
 import { readableFamilies } from '../src/readable.js';
 import { findSlots } from '../src/slots.js';
 import { countSentences, trace } from '../src/trace.js';
@@ -363,6 +364,153 @@ describe('candidates and names', () => {
   });
 });
 
+describe('names are unique, clean and on every row', () => {
+  const alex = (names: string[]): Candidate[] => names.map((name, i) => ({ id: `label:x${i}` as CandidateId, name }));
+  const shown = (names: string[]): string[] => {
+    const cs = alex(names);
+    const pasted = copyOf(cs[0]!.id);
+    return run(pasted, cs).candidates.map((c) => c.name);
+  };
+  const fold = (x: string): string => x.toLowerCase().replace(/\s+/g, ' ').trim();
+
+  it('never shows two candidates under one display name, even when a literal name is "Alex (1)"', () => {
+    const names = ['Alex', 'alex ', 'Alex (1)'];
+    const out = shown(names);
+    expect(new Set(out.map(fold)).size).toBe(3);
+    // the candidate literally called "Alex (1)" keeps that name
+    const cs = alex(names);
+    const r = run(copyOf(cs[2]!.id), cs);
+    expect(r.candidates.find((c) => c.candidateId === cs[2]!.id)!.name).toBe('Alex (1)');
+    expect(r.text.verdict).toBe(`Named: Alex (1). The odds of a wrong match are ${r.candidates[0]!.text.odds}.`);
+  });
+
+  it('numbers only the names that are shared, and keeps every display name unique', () => {
+    for (const names of [
+      ['Sam', 'sam', 'SAM ', 'Sam (2)', 'Sam (3)'],
+      ['A', 'a (1)', 'A', 'a (1)', 'a (2)'],
+      ['x', 'y', 'x (1)', 'x', 'Y'],
+    ]) {
+      const out = shown(names);
+      expect(new Set(out.map(fold)).size, names.join('|')).toBe(names.length);
+    }
+    expect(shown(['Dana', 'Eli', 'Dana']).sort()).toEqual(['Dana (1)', 'Dana (2)', 'Eli']);
+  });
+
+  it('puts the display name on every candidate row, matching the strings', () => {
+    const r = run(copyOf(mixedC[0]!.id), mixedC);
+    expect(r.candidates).toHaveLength(mixedC.length);
+    for (const c of r.candidates) expect(c.name).toBe(mixedC.find((m) => m.id === c.candidateId)!.name);
+    expect(r.text.verdict).toContain(r.candidates[0]!.name);
+    expect(r.text.gap).toContain(r.candidates[1]!.name);
+    // a shortlist's rows carry names too
+    const sentencesC = copyOf(mixedC[0]!.id).split(/(?<=\.) /);
+    for (let k = 1; k <= sentencesC.length; k++) {
+      const sr = run(sentencesC.slice(0, k).join(' '), mixedC);
+      for (const c of sr.candidates) expect(c.name.length).toBeGreaterThan(0);
+      if (sr.verdict === 'shortlist') for (const c of sr.candidates) expect(sr.text.verdict).toContain(c.name);
+    }
+  });
+
+  const mixedC: Candidate[] = [
+    { id: 'acct:712020:9f1c-aaaa', name: 'Dana Reyes' },
+    { id: candidateIdForLabel('Law firm, partner 2'), name: 'Law firm, partner 2' },
+    { id: 'acct:557058:77de-bbbb', name: 'Sam Okafor' },
+  ];
+
+  it('strips bidi controls and zero-width characters, collapses space, and caps at 80 characters', () => {
+    const [a, b, d] = shown(['Sa\u202Em\u200B  Ok\n\tafor\u2066', '\u200B\u200E\uFEFF', 'x'.repeat(3000)]);
+    expect(a).toBe('Sam Ok afor');
+    expect(b).toBe('(no name)');
+    expect(shown(['x', '  ', 'y'])[1]).toBe('(no name)');
+    // two blank names are two candidates with the same words, so they are numbered
+    expect(new Set(shown(['\u200B', ' ', 'z'])).size).toBe(3);
+    expect([...d!]).toHaveLength(80);
+    expect(d!.endsWith('…')).toBe(true);
+    const cs = alex(['Sa\u202Em\u200B Ok\u200Bafor', 'z'.repeat(500)]);
+    const r = run(copyOf(cs[0]!.id), cs);
+    const all = JSON.stringify([r.text, r.candidates.map((x) => x.name)]);
+    expect(all).not.toMatch(/[\u202A-\u202E\u2066-\u2069\u200B-\u200F\uFEFF]/);
+    expect(r.text.verdict).toContain('Named: Sam Okafor.');
+  });
+
+  it('two long names that are the same after the cut are numbered, not merged', () => {
+    const out = shown(['q'.repeat(200), 'q'.repeat(300)]);
+    expect(out[0]).not.toBe(out[1]);
+  });
+});
+
+describe('small wording fixes', () => {
+  const many: Candidate[] = Array.from({ length: 11 }, (_, i) => ({ id: candidateIdForLabel(`copy ${i}`), name: `Copy ${i}` }));
+
+  it('a shortlist of one does not claim there is no other candidate when others exist', () => {
+    const c = copyOf(many[3]!.id).split(/(?<=\.) /);
+    let seen = false;
+    for (let k = 1; k <= c.length; k++) {
+      const r = trace(TEXT, slots, c.slice(0, k).join(' '), key, BLOCK, many);
+      if (r.verdict === 'shortlist' && r.candidates.length === 1) {
+        seen = true;
+        expect(r.text.gap).not.toMatch(/no other candidate/i);
+        expect(r.text.gap).toMatch(/No other copy comes close/);
+      }
+    }
+    // with a single candidate the old line is still right
+    const solo = trace(TEXT, slots, copyOf(many[3]!.id), key, BLOCK, [many[3]!]);
+    expect(solo.text.gap).toMatch(/no other candidate/i);
+    if (!seen) expect(solo.candidates).toHaveLength(1);
+  });
+
+  it('with no candidates, a paste that was read does not say "No usable marks were read"', () => {
+    const r = run(copyOf(ids[2]!), []);
+    expect(r.found).toBeGreaterThan(0);
+    expect(r.text.evidence).not.toMatch(/No usable marks/);
+    expect(r.text.evidence).toMatch(/no copies to compare/i);
+    // and an empty paste with no candidates still says nothing was read
+    expect(run('', []).text.evidence).toMatch(/No usable marks/);
+  });
+});
+
+describe('trace and the meter give one answer', () => {
+  const memo = readFileSync(new URL('../../sim/fixtures/demo-memo.txt', import.meta.url), 'utf8');
+  const memoSlots = findSlots(memo);
+  const people = (n: number): Candidate[] =>
+    Array.from({ length: n }, (_, i) => ({ id: candidateIdForLabel(`person ${i}`), name: `Person ${i}` }));
+
+  it('on an empty paste, "more sentences" is exactly the meter\'s figure, for the demo and for the test text', () => {
+    for (const n of [1, 5, 50, 500]) {
+      const x = capacity(memo, memoSlots, n).leakSentencesNeeded;
+      expect(x).not.toBeNull();
+      expect(trace(memo, memoSlots, '', key, BLOCK, people(n)).moreSentencesNeeded, `demo, ${n}`).toBe(x);
+    }
+    const x = capacity(TEXT, slots, 5).leakSentencesNeeded;
+    if (x !== null) expect(run('').moreSentencesNeeded).toBe(x);
+  });
+
+  it('on a partial paste, sentences pasted plus "more" is at least the meter\'s figure', () => {
+    const sentences = memo.split(/(?<=[.!?]) +/);
+    let checked = 0;
+    for (const n of [5, 50]) {
+      const cs = people(n);
+      const copy = render(memo, memoSlots, codeword(key, cs[2]!.id, BLOCK, memoSlots));
+      const parts = copy.split(/(?<=[.!?]["')\]]*)\s+/);
+      const x = capacity(memo, memoSlots, n).leakSentencesNeeded!;
+      for (const len of [2, 4, 7, 10, 15, 20, 25, 30, 35, 40, 50]) {
+        for (let from = 0; from + len <= parts.length; from += 5) {
+          const pasted = parts.slice(from, from + len).join(' ');
+          const r = trace(memo, memoSlots, pasted, key, BLOCK, cs);
+          if (r.verdict === 'named') {
+            expect(r.moreSentencesNeeded).toBe(0);
+            continue;
+          }
+          checked++;
+          expect(countSentences(pasted) + r.moreSentencesNeeded, `${n} candidates, ${len} sentences from ${from}`).toBeGreaterThanOrEqual(x);
+        }
+      }
+    }
+    expect(sentences.length).toBeGreaterThan(40);
+    expect(checked).toBeGreaterThan(40);
+  });
+});
+
 describe('more text needed', () => {
   const one = (marks: number): FamilyReach[] => [{ n: marks, readable: marks }];
 
@@ -401,13 +549,11 @@ describe('more text needed', () => {
     expect(leakNeeded(one(54), 54, 1e12)).toBeNull();
   });
 
-  it('a trace of an inconclusive paste says how many more sentences, from the same figures as the meter', () => {
-    const r = run('');
+  it('a trace of an empty paste says the meter\'s number of sentences', () => {
     const fams = readableFamilies(TEXT, slots);
-    const marks = fams.reduce((n, f) => n + f.readable, 0);
     const need = leakNeeded(fams, SENTENCES.length, cands.length)!;
-    expect(r.moreSentencesNeeded).toBe(Math.ceil(need.marks / (marks / SENTENCES.length)));
-    expect(r.moreSentencesNeeded).toBeGreaterThan(0);
+    expect(run('').moreSentencesNeeded).toBe(need.sentences);
+    expect(run('').moreSentencesNeeded).toBeGreaterThan(0);
   });
 
   it('counts sentences', () => {

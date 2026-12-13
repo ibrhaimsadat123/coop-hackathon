@@ -10,12 +10,10 @@
  * and `flipRate` of those marks come back changed. The best candidate matches all the rest.
  */
 import { logCombine, logFamilyMatchDist, logTailAtLeast } from './odds.js';
-import { NAMING_LINE } from './score.js';
+import { MIN_KEPT, NAMING_LINE } from './score.js';
 
 /** Until the real copy tests (Task 10) measure it: 1 mark in 20 changes on the way. */
 export const DEFAULT_FLIP_RATE = 0.05;
-/** score.ts never names anyone with fewer kept marks than this. */
-export const MIN_MARKS = 10;
 /** Above this many copies the meter just says "more than". */
 export const MAX_COPIES = 1e9;
 
@@ -35,7 +33,7 @@ export interface LeakNeeded {
 /** ln(candidates x chance that an innocent codeword matches this well), when `seen[i]` marks of family i are read. */
 function logFalseMatch(families: FamilyReach[], seen: number[], candidates: number, flipRate: number): number | null {
   const total = seen.reduce((a, b) => a + b, 0);
-  if (total < MIN_MARKS) return null;
+  if (total < MIN_KEPT) return null;
   const dists = families.map((f, i) =>
     seen[i]! > 0 ? logFamilyMatchDist({ n: f.n, ones: Math.ceil(seen[i]! / 2), zeros: Math.floor(seen[i]! / 2) }) : [],
   );
@@ -80,4 +78,27 @@ export function copiesDistinguishable(families: FamilyReach[], flipRate: number 
   const logLimit = Math.log(NAMING_LINE) - logOne;
   if (logLimit >= Math.log(MAX_COPIES)) return MAX_COPIES;
   return Math.max(0, Math.ceil(Math.exp(logLimit) - 1e-9) - 1);
+}
+
+/**
+ * Sentences of leaked text still to come before a leak would name one candidate, for a paste that
+ * is `pastedSentences` long and has given `keptMarks` readable marks. The paste counts for the
+ * fewer of its own sentences and the sentences those marks are worth at the text's density, so
+ * pasted + still needed is never less than leakNeeded's figure, and an empty paste needs exactly
+ * that figure. Null if even the whole text could not reach the line.
+ */
+export function sentencesStillNeeded(
+  families: FamilyReach[],
+  sentences: number,
+  candidateCount: number,
+  keptMarks: number,
+  pastedSentences: number,
+  flipRate: number = DEFAULT_FLIP_RATE,
+): number | null {
+  const need = leakNeeded(families, sentences, candidateCount, flipRate);
+  if (need === null) return null;
+  const density = families.reduce((n, f) => n + f.readable, 0) / sentences;
+  const worth = Math.floor(Math.max(0, keptMarks) / density + 1e-9);
+  const have = Math.min(Math.max(0, Math.floor(pastedSentences)), worth);
+  return Math.max(0, need.sentences - have);
 }

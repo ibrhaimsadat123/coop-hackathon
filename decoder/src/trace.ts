@@ -5,12 +5,20 @@
  */
 import { align } from './align.js';
 import { codeword, usableFamilies, type Candidate, type CandidateId, type Codeword } from './codeword.js';
-import { leakNeeded } from './reach.js';
+import { sentencesStillNeeded } from './reach.js';
 import { checkSlots, readableFamilies } from './readable.js';
-import { score, type Score } from './score.js';
+import { score, type CandidateScore, type Score } from './score.js';
 import type { Slot } from './types.js';
 
+/** One row of the evidence table: the score, and the name the author sees for that candidate. */
+export interface TraceCandidate extends CandidateScore {
+  /** The display name, the same one the ready-made strings use. Never an id. */
+  name: string;
+}
+
 export interface TraceResult extends Score {
+  /** Sorted by falseMatch ascending; for a shortlist, only its members. Each row carries its display name. */
+  candidates: TraceCandidate[];
   /** total: slots in usable families (the ones that can carry a mark); found and setAside as in Score. */
   slots: { total: number; found: number; setAside: number };
   /** Whole sentences of leaked text still needed to name one candidate; 0 if named or if more text cannot help. */
@@ -29,25 +37,51 @@ export function countSentences(text: string): number {
   return text.split(/(?<=[.!?]["')\]]*)\s+/).filter((s) => s.trim() !== '').length;
 }
 
-/** What a sentence says when the author gave a candidate no name. */
+/** What a sentence says when the author gave a candidate no name, or only invisible characters. */
 const NO_NAME = '(no name)';
+/** A name longer than this many characters is cut and ends in an ellipsis. */
+const MAX_NAME = 80;
 
 /**
- * The words that stand for each candidate in a sentence: the name as given. A blank name reads
- * "(no name)". If several candidates share a name (compared without regard to case or spacing),
- * each gets its number in the list, "Alex (1)", "Alex (2)", so a sentence never leaves it unclear
- * which one it means. The raw id never appears.
+ * A name as the author should see it: white space (line breaks included) collapsed to single
+ * spaces, bidi controls and zero-width and other invisible format characters removed (they could
+ * reorder or hide text in a sentence), cut to 80 characters, and "(no name)" if nothing is left.
+ */
+function cleanName(raw: string): string {
+  const name = raw.replace(/\s+/gu, ' ').replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/gu, ' ').trim();
+  const chars = [...name];
+  const cut = chars.length > MAX_NAME ? `${chars.slice(0, MAX_NAME - 1).join('').trimEnd()}…` : name;
+  return cut || NO_NAME;
+}
+
+/**
+ * The words that stand for each candidate in a sentence and in the evidence table. Names are
+ * cleaned (cleanName). Candidates that share a name, compared without regard to case or spacing,
+ * are numbered in list order: "Alex (1)", "Alex (2)". A number that would equal any candidate's own
+ * name ("Alex (1)" typed as a label) is skipped, so no two candidates ever show the same words.
+ * The raw id never appears.
  */
 function displayNames(candidates: Candidate[]): Map<CandidateId, string> {
-  const shown = candidates.map((c) => c.name.trim().replace(/\s+/g, ' ') || NO_NAME);
-  const folded = shown.map((n) => n.toLowerCase());
-  const seen = new Map<string, number>();
+  const fold = (x: string): string => x.toLowerCase();
+  const base = candidates.map((c) => cleanName(c.name));
+  const count = new Map<string, number>();
+  for (const b of base) count.set(fold(b), (count.get(fold(b)) ?? 0) + 1);
+  const taken = new Set(base.map(fold));
+  const last = new Map<string, number>();
   const out = new Map<CandidateId, string>();
   candidates.forEach((c, i) => {
-    const same = folded.filter((f) => f === folded[i]).length;
-    const nth = (seen.get(folded[i]!) ?? 0) + 1;
-    seen.set(folded[i]!, nth);
-    out.set(c.id, same > 1 ? `${shown[i]} (${nth})` : shown[i]!);
+    const b = base[i]!;
+    if (count.get(fold(b)) === 1) {
+      out.set(c.id, b);
+      return;
+    }
+    let n = last.get(fold(b)) ?? 0;
+    let shown: string;
+    do shown = `${b} (${++n})`;
+    while (taken.has(fold(shown)));
+    last.set(fold(b), n);
+    taken.add(fold(shown));
+    out.set(c.id, shown);
   });
   return out;
 }
@@ -72,20 +106,23 @@ export function trace(
   const result = score(slots, align(text, slots, pasted), codewords);
 
   const usable = [...usableFamilies(slots).values()].reduce((n, idx) => n + idx.length, 0);
-  // The marks a leak needs come from the real families, readable ones only: the same figure the
-  // capacity meter uses. What is still missing is turned into sentences at the text's own density.
-  const families = readableFamilies(text, slots);
-  const readable = families.reduce((n, f) => n + f.readable, 0);
-  const sentenceCount = Math.max(1, countSentences(text));
-  const need = leakNeeded(families, sentenceCount, candidates.length);
+  const kept = result.found - result.setAside;
+  // How much more of the leak is needed comes from reach.ts, the same function and the same
+  // figures as the capacity meter: an empty paste needs exactly the meter's number of sentences.
   const more =
-    result.verdict === 'named' || need === null
+    result.verdict === 'named'
       ? null
-      : Math.ceil(Math.max(0, need.marks - (result.found - result.setAside)) / (readable / sentenceCount));
+      : sentencesStillNeeded(
+          readableFamilies(text, slots),
+          Math.max(1, countSentences(text)),
+          candidates.length,
+          kept,
+          countSentences(pasted),
+        );
 
   const best = result.candidates[0];
   const runner = result.candidates[1];
-  const readNothing = !best || best.found === 0;
+  const readNothing = kept === 0;
 
   let verdict: string;
   let evidence: string;
@@ -104,15 +141,19 @@ export function trace(
           : 'Inconclusive: the pasted text does not point to any one copy.';
     evidence = readNothing
       ? 'No usable marks were read from the pasted text.'
-      : `Closest match: ${best.text.matched}, odds of a wrong match ${best.text.odds}. Not enough to name anyone.`;
+      : !best
+        ? `${kept} ${kept === 1 ? 'mark was' : 'marks were'} read from the pasted text, but there are no copies to compare ${kept === 1 ? 'it' : 'them'} with.`
+        : `Closest match: ${best.text.matched}, odds of a wrong match ${best.text.odds}. Not enough to name anyone.`;
   }
 
-  const gap =
-    result.verdict === 'inconclusive' || !runner
-      ? runner
-        ? 'No copy stands out from the others.'
-        : 'There is no other candidate to compare with.'
-      : `Next closest: ${who(runner.candidateId)}, ${runner.text.matched}, odds of a wrong match ${runner.text.odds}.`;
+  // A shortlist lists only its members, so "no runner" can also mean the others are far behind.
+  const gap = runner
+    ? result.verdict === 'inconclusive'
+      ? 'No copy stands out from the others.'
+      : `Next closest: ${who(runner.candidateId)}, ${runner.text.matched}, odds of a wrong match ${runner.text.odds}.`
+    : candidates.length < 2
+      ? 'There is no other candidate to compare with.'
+      : 'No other copy comes close.';
 
   const moreText =
     result.verdict === 'named'
@@ -125,6 +166,7 @@ export function trace(
 
   return {
     ...result,
+    candidates: result.candidates.map((c) => ({ ...c, name: who(c.candidateId) })),
     slots: { total: usable, found: result.found, setAside: result.setAside },
     moreSentencesNeeded: more ?? 0,
     text: { verdict, evidence, gap, moreText, disclaimer: 'Evidence, not proof.' },

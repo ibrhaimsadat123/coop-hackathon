@@ -12,7 +12,7 @@ import type { Slot } from './types.js';
 export { capacity, type CapacityReport } from './capacity.js';
 export { candidateIdForLabel, codeword, type Candidate, type CandidateId, type Codeword } from './codeword.js';
 export { render } from './render.js';
-export { trace, type TraceResult } from './trace.js';
+export { trace, type TraceCandidate, type TraceResult } from './trace.js';
 export type { Slot } from './types.js';
 
 /**
