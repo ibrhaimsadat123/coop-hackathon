@@ -43,6 +43,11 @@ so a biased channel could produce a **wrong** naming, not just a weaker one.
 - Slightly harder maths than the 50/50 coin model, all inside `decoder/`.
 - A biased channel costs capacity (families get set aside) but cannot frame an innocent. The
   biased-channel simulation on the kill list checks this.
+- **Four families (decided 13 Dec 2026).** Content-word swaps are split into two families by
+  alternating slots in document order, so one biased channel sets aside about half the content marks
+  instead of all of them. In simulation this raised naming on the biased two-page document from about
+  92.6% to 98.5% per run, with no innocents named. A channel that pushes both content families
+  together is not yet measured.
 - The model still treats families as independent of each other. Correlation between families (for
   example, a channel that rewrites both commas and "that"s) is measured in the real copy tests and fed
   into the simulations.

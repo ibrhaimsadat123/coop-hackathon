@@ -75,9 +75,12 @@ rendered per reader at view time, with odds attached and an AI helper that expla
   (requests/seeks, reviewed/examined, plans/intends, assess/evaluate, main/primary). The decoder
   proposes them per block and the author approves them with the rest. No British/American spelling
   pairs, and no pair where editors push one form toward the other (utilize/use, purchase/buy).
-- Swaps are pooled into three *families*: `word` (in order to, prior to, optional that), `content`
-  (synonyms) and `comma` (serial and introductory commas). Three families limit what one biased
-  channel can take away. List order is not used.
+- Swaps are pooled into four *families*: `word` (in order to, prior to, optional that), two content
+  families `content-a` and `content-b` (synonyms, split by alternating slots in document order), and
+  `comma` (serial and introductory commas). Four families limit what one biased channel can take
+  away. The content split was decided 13 Dec 2026: one biased channel on a single content family
+  set aside all its marks, and the two-page kill test passed 19 of 20 runs only about 55% of the
+  time. With the split it passes about 97% of the time, with no innocents named. List order is not used.
 - English only. The meter refuses other languages and says why.
 
 ### Rules
