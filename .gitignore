@@ -2,3 +2,7 @@
 .env.*
 node_modules/
 .DS_Store
+
+sim/out/*
+!sim/out/kill-report.md
+!sim/out/flip-rates.json
