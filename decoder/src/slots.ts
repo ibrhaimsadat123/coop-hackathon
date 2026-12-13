@@ -71,6 +71,54 @@ function glued(text: string, start: number, end: number): boolean {
 }
 
 /**
+ * The stretches of text inside quotation marks, as [start, end) with the marks included. A quote is
+ * someone's exact words, so no swap may touch it (decided 13 Dec 2026). A quote never spans a blank
+ * line: one that is not closed runs to the next blank line or the end of the text (the safe side).
+ * Straight single quotes are also apostrophes, so one opens a quote only after the start, whitespace
+ * or an opening bracket and before a letter, and closes at the next one before whitespace, punctuation
+ * or the end. Curly single quotes close the same way, since the closing mark is also an apostrophe.
+ */
+export function quotedRanges(text: string): Array<[number, number]> {
+  const ranges: Array<[number, number]> = [];
+  const paragraphEnd = (from: number): number => {
+    const m = /\n[^\S\n]*\n/g;
+    m.lastIndex = from;
+    const hit = m.exec(text);
+    return hit ? hit.index : text.length;
+  };
+  const closesSingle = (i: number): boolean => !/[\p{L}\p{N}]/u.test(text[i + 1] ?? '');
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i]!;
+    let end = -1;
+    const limit = paragraphEnd(i);
+    if (ch === '"' || ch === '\u201C') {
+      const closer = ch === '"' ? '"' : '\u201D';
+      const at = text.indexOf(closer, i + 1);
+      end = at !== -1 && at < limit ? at + 1 : limit;
+    } else if (
+      (ch === "'" && /(^|[\s(\[{])$/.test(text.slice(Math.max(0, i - 1), i)) && /\p{L}/u.test(text[i + 1] ?? '')) ||
+      ch === '\u2018'
+    ) {
+      end = limit;
+      for (let j = i + 1; j < limit; j++) {
+        if ((text[j] === "'" || text[j] === '\u2019') && closesSingle(j)) {
+          end = j + 1;
+          break;
+        }
+      }
+    }
+    if (end === -1) {
+      i++;
+      continue;
+    }
+    ranges.push([i, end]);
+    i = Math.max(end, i + 1);
+  }
+  return ranges;
+}
+
+/**
  * Propose slots in the AUTHOR'S text. Run it on the author's original only, never on a rendered copy:
  * several guards depend on which form the author wrote ("reviews" needs a subject before it, "plans to"
  * does too, "examines" does not), so a copy can give a different slot list than the original.
@@ -79,6 +127,7 @@ function glued(text: string, start: number, end: number): boolean {
 export function findSlots(text: string, rules: SwapRule[] = RULES): Slot[] {
   const spans = tokenSpans(text);
   const found: Candidate[] = [];
+  const quoted = quotedRanges(text);
   for (const rule of rules) {
     for (const original of [0, 1] as const) {
       if (original === 1 && !rule.shortDetectable) continue;
@@ -91,6 +140,7 @@ export function findSlots(text: string, rules: SwapRule[] = RULES): Slot[] {
         const rejected =
           touchesLocked(text, spans, start, end) ||
           glued(text, start, end) ||
+          quoted.some(([qs, qe]) => start < qe && qs < end) ||
           (guard !== undefined && !guard(swapContext(text, spans, start, end, original)));
         found.push({ start, end, rule, original, rejected });
       }

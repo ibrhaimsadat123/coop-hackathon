@@ -146,3 +146,63 @@ describe('findSlots', () => {
     expect(findSlots('We confirm that the thatched roofs are cheap.')).toHaveLength(1);
   });
 });
+
+describe('findSlots never proposes a swap inside quotation marks', () => {
+  const words = (t: string): string[] => findSlots(t).map((s) => t.slice(s.start, s.end));
+
+  it('word family: a that-slot inside straight double quotes is refused, the same slot outside is kept', () => {
+    expect(words('He said "we believe that the plan is sound" yesterday.')).toEqual([]);
+    expect(words('He said we believe that the plan is sound yesterday.')).toEqual(['believe that']);
+  });
+
+  it('comma family: ", and" and an opening "However," inside quotes are refused', () => {
+    expect(words('She wrote "the work is done, and the team is happy" today.')).toEqual([]);
+    expect(words('She wrote "However, it is done" today.')).toEqual([]);
+    expect(words('The work is done, and the team is happy.')).toEqual([', and']);
+  });
+
+  it('content family: a content word inside quotes is refused', () => {
+    expect(words('The memo called it "the main risk" for us.')).toEqual([]);
+    expect(words('The memo called it the main risk for us.')).toEqual(['main']);
+  });
+
+  it('curly double quotes are quotes', () => {
+    expect(words('He said \u201Cwe believe that the plan is sound\u201D yesterday.')).toEqual([]);
+    expect(words('The memo called it \u201Cthe main risk\u201D for us.')).toEqual([]);
+  });
+
+  it('curly single quotes are quotes', () => {
+    expect(words('The memo called it the \u2018main risk\u2019 for us.')).toEqual([]);
+  });
+
+  it('straight single quotes around words are quotes', () => {
+    expect(words("The memo called it the 'main risk' for us.")).toEqual([]);
+    expect(words("He said ('we believe that it works') twice.")).toEqual([]);
+  });
+
+  it('a slot just outside a closing quote still works', () => {
+    expect(words('He said "stop" and we believe that the plan is sound.')).toEqual(['believe that']);
+    expect(words('He said "stop." We believe that the plan is sound.')).toEqual(['believe that']);
+    expect(words('He said "we agree", and then he left.')).toEqual([', and']);
+  });
+
+  it('an unclosed quote runs to the next blank line, then slots work again', () => {
+    const t = 'He said "we believe that it is sound.\nWe note that it is fine.\n\nWe expect that it works.';
+    expect(words(t)).toEqual(['expect that']);
+  });
+
+  it('an unclosed quote runs to the end of the text', () => {
+    expect(words('He said "we believe that it is sound and the main risk is low.')).toEqual([]);
+  });
+
+  it('a quote does not span a blank line: a later quote mark does not close an earlier one', () => {
+    const t = 'He said "we believe that it is sound.\n\nWe expect that it works.\n\nThen we note that it ends.';
+    expect(words(t)).toEqual(['expect that', 'note that']);
+  });
+
+  it('apostrophes do not start a quote', () => {
+    expect(words("We don't know, but we think that the plan is sound.")).toEqual(['think that']);
+    expect(words("The patients' records show that the main risk is low.")).toEqual(['main']);
+    expect(words("We don't know. The patients' records are in. We believe that it works.")).toEqual(['believe that']);
+  });
+});
