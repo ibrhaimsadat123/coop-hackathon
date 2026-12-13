@@ -1,12 +1,18 @@
 import type { Codeword } from './codeword.js';
+import { checkSlots } from './readable.js';
 import type { Slot } from './types.js';
 
 /**
  * Replace each slot span with the form the codeword picks. Nothing else changes.
  * An unflipped slot keeps the author's exact text, so the original codeword
- * reproduces the input for any casing.
+ * reproduces the input for any casing. Throws RangeError if the slots do not fit the text or the
+ * codeword is not one value per slot, because a copy made from the wrong pieces must never go out.
  */
 export function render(text: string, slots: Slot[], cw: Codeword): string {
+  checkSlots(text, slots);
+  if (cw.length !== slots.length) {
+    throw new RangeError(`render: the codeword has ${cw.length} values for ${slots.length} slots`);
+  }
   let out = text;
   for (let i = slots.length - 1; i >= 0; i--) {
     const s = slots[i]!;

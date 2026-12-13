@@ -30,14 +30,18 @@ export function readableMarks(text: string, slots: Slot[]): number {
 }
 
 /**
- * Refuses a slot list that cannot belong to this text: a span outside it, or spans out of order
- * or overlapping. The stored list was made from a text, and handing it a different one would
- * otherwise read garbage (or run for a long time) instead of failing.
+ * Refuses a slot list that cannot belong to this text: a span outside it, spans out of order or
+ * overlapping, or a span that does not hold one of the slot's two stored forms (compared without
+ * regard to case, as align reads them). The stored list was made from a text, and handing it a
+ * different one would otherwise read garbage, or put a marked copy together out of the wrong
+ * pieces, instead of failing.
  */
 export function checkSlots(text: string, slots: Slot[]): void {
   let end = 0;
   for (const s of slots) {
-    if (!(s.start >= end && s.end > s.start && s.end <= text.length)) {
+    const fits = s.start >= end && s.end > s.start && s.end <= text.length;
+    const span = fits ? text.slice(s.start, s.end).toLowerCase() : '';
+    if (!fits || (span !== s.forms[0].toLowerCase() && span !== s.forms[1].toLowerCase())) {
       throw new RangeError(`slot ${s.id} (${s.start} to ${s.end}) does not fit this text of ${text.length} characters`);
     }
     end = s.end;
