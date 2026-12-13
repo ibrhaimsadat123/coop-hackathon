@@ -14,9 +14,11 @@ Kill list replaced 13 Dec 2026 (Leak Tracer targets a whole page, not a paragrap
    through a *biased channel* (a family pushed one way, like dropped commas), at the flip rate measured
    in the real copy tests. Each run pastes the full document's copy. Kill if the leaker is named in
    fewer than 19 of 20 runs.
-2. **Innocents (Ibrahim).** 100,000 simulated traces of the same document and channel: any innocent
-   named means a kill. Traces always run against every copy ever issued, so the leaker is always
-   among the *candidates*.
+2. **Innocents (Ibrahim).** 100,000 simulated traces of the same document and channel, with the
+   leaker among the *candidates*: any innocent named means a kill. Only these runs count, because
+   traces always run against every copy ever issued, so the leaker is always a candidate. The
+   report also gives the rate with the leaker left out (about 1 in 100,000, as the naming line
+   predicts), but that rate is not a kill item (decided 13 Dec 2026).
 3. **Forge (Abdullah).** Kill if the Forge side is not working by 15 Dec.
 
 No longer kill items, still tested and reported: leak routes (#12), real copy tests (they measure the
