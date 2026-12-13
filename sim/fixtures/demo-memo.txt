@@ -2,16 +2,42 @@ PRIVATE BOARD MEMORANDUM
 Proposed acquisition of Alder Components
 13 December 2026
 
-Management requests authority to submit a revised offer for Alder Components at an enterprise value of $48 million. The offer assumes a cash-free, debt-free transaction with a customary working capital adjustment. We believe that the revised valuation reflects the cost of replacing aging production equipment. The seller has asked for a response by 18 December.
+Recommendation
 
-The target manufactures precision housings for industrial controls and medical equipment. Its largest customer accounted for 24% of revenue in the last fiscal year. The commercial team reviewed renewal history, customer concentration, and the backlog supporting next year's production plan. However, the backlog includes orders that customers are free to cancel. We expect that the renewal discussions underway this quarter provide a better indication of demand.
+Management requests authority to submit a revised offer for Alder Components at an enterprise value of $48 million. The offer assumes a cash-free, debt-free transaction with a customary working capital adjustment. We believe that the revised valuation reflects the cost of replacing aging production equipment. The seller has asked for a response by 18 December. This memorandum summarizes the diligence completed to date, the main findings, and the questions that remain open.
 
-The finance team reconciled management accounts to the underlying sales ledger in order to assess the quality of reported earnings. The review identified $1.3 million in expedited freight and outside processing costs. We note that these expenses recur during periods of high factory utilization. The base case treats them as operating costs. Additionally, the forecast assumes higher spending on maintenance during the transition.
+Strategic rationale
 
-The site visit with Mara Chen focused on machine availability and the apprenticeship program. The operations team examined maintenance records, spare parts inventories, and the staffing plan for the night shift. We believe that retention of experienced supervisors is the main operational risk. Management proposes meeting the shift leads prior to finalizing the integration plan. Meanwhile, the plant manager is preparing a schedule for deferred maintenance.
+Alder supplies precision housings for industrial controls and medical equipment. Its main appeal is a stable customer base, a skilled workforce, and a plant with room to grow. Our own plant is running near capacity, and lead times have lengthened over recent quarters. The acquisition would give us a second site close to our largest customers. Our advisers note that the price is consistent with recent transactions in the sector. Management plans to run both sites for the foreseeable future.
 
-The seller has agreed to provide access to its insurance files and open claims register. Counsel reviewed the leases, employment agreements, and environmental reports available in the data room. We understand that the seller intends to retain responsibility for the legacy remediation claim. The draft agreement provides for an escrow to cover the claim and related defense costs. The deal team plans to review the escrow terms prior to circulating the final purchase agreement.
+Commercial diligence
 
-The financing proposal includes $28 million in term debt. Treasury has obtained indicative pricing from the lender and reviewed covenants, amortization, and the proposed collateral package. We expect that the lender's credit review will focus on the target's customer concentration. The financing timetable includes a contingency for additional diligence on receivables.
+The target's largest customer accounted for 24% of revenue in the last fiscal year. The commercial team reviewed renewal history, customer concentration, and the backlog supporting next year's production plan. However, the backlog includes orders that customers are free to cancel. We expect that the renewal discussions underway this quarter provide a better indication of demand. The team also interviewed six customers by telephone. Most described the target as a reliable supplier, a responsive partner, and a consistent source of quality. Two of them raised concerns about delivery times during peak season. Management intends to address those concerns in the first year.
 
-Management seeks approval to submit the revised offer and continue negotiations within the proposed valuation range. Final approval of the purchase agreement remains reserved to the board. The deal team plans to circulate a summary of the outstanding issues ahead of the next meeting.
+Financial diligence
+
+The finance team reconciled management accounts to the underlying sales ledger in order to assess the quality of reported earnings. The review identified $1.3 million in expedited freight and outside processing costs. We note that these expenses recur during periods of high factory utilization. The base case treats them as operating costs. Additionally, the forecast assumes higher spending on maintenance during the transition. Adjusted operating profit was $7.9 million last year. The seller's advisers calculated a higher figure by excluding those costs. We do not accept that adjustment, since the costs are a regular feature of the business. Early discussions indicate that the seller prefers a quick closing.
+
+Operations and site visit
+
+The site visit with Mara Chen focused on machine availability and the apprenticeship program. The operations team examined maintenance records, spare parts inventories, and the staffing plan for the night shift. We think that retention of experienced supervisors is the main operational risk. Management proposes meeting the shift leads prior to finalizing the integration plan. Meanwhile, the plant manager is preparing a schedule for deferred maintenance. An independent engineer evaluates the condition of the largest presses. The maintenance backlog is modest, and the engineer's early findings support that view. Several machines are close to the end of their working lives. Therefore, we have included a reserve for replacement tooling.
+
+Legal and environmental
+
+Counsel reviewed the leases, employment agreements, and environmental reports available in the data room. In the data room, the seller has provided its insurance files, open claims register, and tax filings. We understand that the seller intends to retain responsibility for the legacy remediation claim. The draft agreement provides for an escrow to cover the claim, related defense costs, and any further remediation work. The deal team plans to review the escrow terms prior to circulating the final purchase agreement. Our lawyers are also reviewing the pension arrangements. No litigation is pending against the target. The environmental survey found contamination at a single location. The seller's consultant has examined the survey findings and proposed a remediation plan. Prior to signing, the seller must deliver a clean title report for each site.
+
+Financing
+
+The financing proposal includes $28 million in term debt. Treasury has obtained indicative pricing from the lender and reviewed covenants, amortization, and the proposed collateral package. The lender has said that its credit review will focus on the target's customer concentration. The financing timetable includes a contingency for additional diligence on receivables. The remaining $20 million would come from existing cash. Leverage at closing would remain within our policy limit.
+
+Integration
+
+Integration planning has begun with a small team from each business. The team examines customer overlap, supplier contracts, and shared systems. Currently, the target runs its own enterprise software and payroll. Employees have not been told about the transaction. The clean team works separately in order to protect competitively sensitive information. To ensure that the plan is realistic, the team assesses the cost of each workstream.
+
+Risks
+
+The primary risk is the loss of the largest customer after closing. To reduce that risk, the seller has offered a transition period. A significant share of the target's output depends on two contracts. Our treasury and legal advisers confirm that the escrow covers the known exposure.
+
+Decision requested
+
+Management seeks approval to submit the revised offer and continue negotiations within the proposed valuation range. Final approval of the purchase agreement remains reserved to the board. Our deal team plans to circulate a summary of the outstanding issues ahead of the next meeting. Finally, we ask directors to treat this memorandum as strictly confidential.
