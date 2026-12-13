@@ -99,11 +99,10 @@ export function quotedRanges(text: string): Array<[number, number]> {
   const isAlnum = (c: string | undefined): boolean => /[\p{L}\p{N}]/u.test(c ?? '');
   /** Words that start with an apostrophe and are not quotes: 'til, 'cause, 'em, 'tis. */
   const ELIDED = new Set(['til', 'till', 'cause', 'em', 'tis', 'twas', 'twere', 'round', 'bout', 'kay', 'sup']);
-  const opensStraightSingle = (i: number): boolean => {
-    if (text[i] !== "'" || !/^[\s(\[{]?$/.test(text.slice(Math.max(0, i - 1), i)) || !isLetter(text[i + 1])) return false;
-    const word = /^\p{L}+/u.exec(text.slice(i + 1, i + 9))?.[0].toLowerCase() ?? '';
-    return !ELIDED.has(word);
-  };
+  const elidedAt = (i: number): boolean => ELIDED.has(/^\p{L}+/u.exec(text.slice(i + 1, i + 9))?.[0].toLowerCase() ?? '');
+  // Known rare gap: a straight-quoted quote that starts with an elided word ('cause we ...') is missed.
+  const opensStraightSingle = (i: number): boolean =>
+    text[i] === "'" && /^[\s(\[{]?$/.test(text.slice(Math.max(0, i - 1), i)) && isLetter(text[i + 1]) && !elidedAt(i);
   let i = 0;
   while (i < text.length) {
     const ch = text[i]!;
@@ -120,9 +119,9 @@ export function quotedRanges(text: string): Array<[number, number]> {
       const limit = paragraphEnd(i);
       const at = text.indexOf("''", i + 2);
       end = at !== -1 && at < limit ? at + 2 : limit;
-    } else if (opensStraightSingle(i) || ch === '\u2018') {
+    } else if (opensStraightSingle(i) || (ch === '\u2018' && !elidedAt(i))) {
       const limit = paragraphEnd(i);
-      // A mark right after a letter and before whitespace ("the patients' records") might close the
+      // A mark right after an "s" and before whitespace ("the patients' records") might close the
       // quote or might be a plural possessive. We cannot tell, so we keep scanning and close at the
       // last such mark before the next single-quote opener or the paragraph end (safe side). Any other
       // mark not followed by a letter or digit ("risk'," "risk'.") closes at once.
@@ -130,13 +129,13 @@ export function quotedRanges(text: string): Array<[number, number]> {
       end = limit;
       for (let j = i + 1; j < limit; j++) {
         const c = text[j];
-        if (c === '\u2018' || (c === "'" && opensStraightSingle(j))) {
+        if ((c === '\u2018' && !elidedAt(j)) || (c === "'" && opensStraightSingle(j))) {
           if (lastAmbiguous !== -1) {
             end = lastAmbiguous + 1;
             break;
           }
         } else if ((c === "'" || c === '\u2019') && !isAlnum(text[j + 1])) {
-          if (isLetter(text[j - 1]) && /\s/.test(text[j + 1] ?? '')) {
+          if (/[sS]/.test(text[j - 1] ?? '') && /\s/.test(text[j + 1] ?? '')) {
             lastAmbiguous = j;
           } else {
             end = j + 1;
