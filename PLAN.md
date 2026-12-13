@@ -172,18 +172,39 @@ Teamwork Graph "viewed page" data.
 
 ## Shared contracts
 
-The decoder is a pure TypeScript package with no Forge imports. The Forge app calls only these four functions, and only from server code.
+The decoder is a pure TypeScript package with no Forge imports. The Forge app calls only these five functions, and only from server code (updated 13 Dec 2026).
 
 ```ts
 type CandidateId = `acct:${string}` | `label:${string}`;
+type Candidate = { id: CandidateId; name: string };       // name: what the author sees
 
-capacity(text, swaps, candidateCount): CapacityReport
-codeword(key, candidateId, blockVersionId): Codeword    // balanced per family
-render(text, swaps, codeword): string                   // the marked copy, notice line not included
-trace(text, swaps, pasted, key, blockVersionId, candidateIds): TraceResult
+findSlots(text): Slot[]                                      // proposed slots, each with its family
+capacity(text, slots, candidateCount): CapacityReport
+codeword(key, candidateId, blockVersionId, slots): Codeword  // balanced per family
+render(text, slots, codeword): string                        // the marked copy, notice line not included
+trace(text, slots, pasted, key, blockVersionId, candidates: Candidate[]): TraceResult
 ```
 
+**Slots are stored, never recomputed.** `findSlots` proposes slots once. The author unticks any slot
+they don't want, and the approved list (each slot with its family) is stored with the block version.
+Every later call to `capacity`, `codeword`, `render` and `trace` gets that same stored list. Running
+`findSlots` again with a changed rule list would move slots between families, and old copies could
+no longer be traced. An unticked slot is simply left out of the list.
+
 `trace` rebuilds every candidate's code with the same `codeword()` that `render` uses, so the two can never drift apart.
+
+**Names in trace strings (decided 13 Dec 2026).** The author sees names, never raw ids. The Forge
+server builds `candidates` at trace time:
+- for a label, `name` is the label as the author typed it;
+- for a viewer, `name` is the account's display name, looked up then and never stored (ADR 0002:
+  only account ids are stored);
+- if a lookup fails, use "a viewer whose account can't be looked up".
+
+`trace` matches on `id` and writes `name` in its strings.
+
+`capacity` returns ready-made strings too. It counts only marks that the decoder can read back from a
+copy, uses every issued copy as the candidate count, and says how much text is needed to name one
+leaker at 1 in 100,000.
 
 **TraceResult** is the only source of numbers. It holds:
 
