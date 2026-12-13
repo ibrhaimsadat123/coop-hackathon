@@ -10,8 +10,10 @@ export interface SwapContext {
   form: 0 | 1;
   /** The word right before the match (lower case; the same as beforeWords[0]), or null at a sentence start, after punctuation or a hyphen. */
   before: string | null;
-  /** Up to three words right before the match, nearest first (lower case), cut at the first punctuation. */
+  /** Up to four words right before the match, nearest first (lower case), cut at the first punctuation. */
   beforeWords: string[];
+  /** The words before stopped at a comma (not at the start, a full stop or a paragraph break). */
+  commaBefore: boolean;
   /** Up to six words right after the match (lower case), cut at the first punctuation. */
   after: string[];
 }
@@ -85,19 +87,23 @@ const NOUN_SIGNAL_BEFORE = union(DETERMINERS, PREPOSITIONS, NOUN_MODIFIERS);
 const SUBJECTS = words(
   'he she it we they who management team company board firm group seller buyer lender committee council ' +
     'department school government bank agency ministry university college society counsel treasury finance ' +
-    'principal teacher manager director',
+    'principal teacher manager director auditor analyst regulator inspector panel court tribunal landlord ' +
+    'tenant insurer vendor supplier officer supervisor executive chair charity organisation organization ' +
+    'reviewer examiner study report memo',
 );
 const ADVERBS_BEFORE_VERB = words('also now currently still already then');
 const SUBJECT_BEFORE = union(SUBJECTS, ADVERBS_BEFORE_VERB);
 const PASSIVE_BEFORE = words('was were been being is are be am get gets got gotten');
-// Words that can sit between the auxiliary and the participle: "was briefly/later/also examined".
-const PASSIVE_ADVERBS = union(ADVERBS_BEFORE_VERB, words('later just soon often always very'));
 
-/** "was (thoroughly) examined": an auxiliary, with at most two adverbs between it and the match. */
-function passiveBefore(beforeWords: string[]): boolean {
-  let i = 0;
-  while (i < 2 && beforeWords[i] !== undefined && (/ly$/.test(beforeWords[i]!) || PASSIVE_ADVERBS.has(beforeWords[i]!))) i++;
-  return beforeWords[i] !== undefined && PASSIVE_BEFORE.has(beforeWords[i]!);
+/**
+ * "was (thoroughly, and carefully) examined": an auxiliary anywhere in the four words before, whatever
+ * sits between. Also the reduced passive after a comma ("The student, thoroughly examined on ...").
+ */
+function passiveBefore(c: SwapContext): boolean {
+  return (
+    c.beforeWords.some((w) => PASSIVE_BEFORE.has(w)) ||
+    (c.commaBefore && c.before !== null && /ly$/.test(c.before))
+  );
 }
 
 // Nouns shared between the lists below, so a fix reaches every pair.
@@ -108,7 +114,7 @@ const REQUEST_OBJECTS = union(
   INFO_NOUNS,
   words(
     'approval authority authorisation authorization permission consent funding advice input help support ' +
-      'assistance feedback',
+      'assistance feedback payment access reimbursement compensation',
   ),
 );
 const REVIEW_OBJECTS = union(
@@ -162,6 +168,11 @@ const CLAUSE_STARTERS = words(
     'most each any both every such more nobody everyone everybody someone anyone',
 );
 const NOUN_AGREEMENT_VERBS = words('is are was were has have had');
+const IRREGULAR_PAST = words('drew led took made went saw came gave rose fell met began ran won lost sent set put');
+/** A finite verb later in the clause ("School plans to cut jobs sparked protests"): is/are/..., -ed, or a common irregular past. */
+const finiteVerb = (w: string): boolean =>
+  NOUN_AGREEMENT_VERBS.has(w) || IRREGULAR_PAST.has(w) || (w.length >= 5 && w.endsWith('ed'));
+const EVIDENCE_NOUN_FOLLOW = words('of for to in on from about and or is was are were before after by with at as when if because until');
 const CLAUSE_SUBJECT_NOUNS = words('retention inflation demand uncertainty volatility liquidity profitability');
 // ... and only when a verb or "of/for" follows the noun, not another noun ("that demand curve").
 const CLAUSE_SUBJECT_FOLLOW = words('of for is was has had are were fell rose grew remains remained');
@@ -187,8 +198,9 @@ function verbBefore(before: string | null): boolean {
 }
 
 /**
- * The shared guard for the review and assess pairs. `passive`: the -ed pair, refused after was/were/been,
- * also through up to two adverbs ("the witness was thoroughly examined": a person's exam, not a review).
+ * The shared guard for the review and assess pairs. `passive`: the reviewed/examined pair, refused in a passive
+ * ("the witness was thoroughly examined": a person's exam, not a review). assessed/evaluated is fine
+ * in the passive for a person, so it does not set this.
  * `pluralNoun`: "reviews" is also a plural noun, so as the author's own word it needs a listed subject
  * before it AND a determiner or a direct object right after ("team reviews improve" is the noun, "the
  * team reviews the records" the verb).
@@ -196,7 +208,7 @@ function verbBefore(before: string | null): boolean {
 function reviewGuard(opts: { passive?: boolean; pluralNoun?: boolean } = {}): SwapGuard {
   return (c) =>
     verbBefore(c.before) &&
-    !(opts.passive && passiveBefore(c.beforeWords)) &&
+    !(opts.passive && passiveBefore(c)) &&
     !(opts.pluralNoun && c.form === 0 && !(SUBJECT_BEFORE.has(c.before!) && objectStarts(c.after[0]))) &&
     objectFollows(c.after);
 }
@@ -220,6 +232,7 @@ export const GUARDS: Record<string, SwapGuard> = {
   'requests-seeks': (c) =>
     c.after[0] !== undefined &&
     REQUEST_OBJECTS.has(c.after[0]) &&
+    (c.after[0] !== 'access' || c.after[1] === 'to' || c.after[1] === undefined) && // not "access forms"
     (c.form === 1 || (c.before !== null && SUBJECT_BEFORE.has(c.before))),
   'reviewed-examined': (c) =>
     reviewGuard({ passive: true })(c) && !['well', 'poorly', 'highly'].includes(c.before!),
@@ -227,22 +240,23 @@ export const GUARDS: Record<string, SwapGuard> = {
   'reviewing-examining': reviewGuard(),
   'assess-evaluate': reviewGuard(),
   'assesses-evaluates': reviewGuard(),
-  'assessed-evaluated': reviewGuard({ passive: true }),
+  'assessed-evaluated': reviewGuard(),
   'assessing-evaluating': reviewGuard(),
   // "plans to" is only a verb after a subject. "intends to" is always a verb, so it needs no check.
-  // A verb "plans to" has no is/are/was/were/has/have/had later in the clause ("School plans to extend
-  // the day were announced" is the noun).
+  // A verb "plans to" has no finite verb (is/are/has/..., -ed, drew/led/...) later in the clause
+  // ("School plans to extend the day were announced", "School plans to cut jobs sparked ..." are the noun).
   'plans-intends': (c) =>
     c.form === 1 ||
-    (c.before !== null && SUBJECT_BEFORE.has(c.before) && !c.after.slice(1).some((w) => NOUN_AGREEMENT_VERBS.has(w))),
+    (c.before !== null && SUBJECT_BEFORE.has(c.before) && !c.after.slice(1).some(finiteVerb)),
   'main-primary': (c) => nounAfter(c.after, MAIN_NOUNS, MAIN_MODIFIERS),
   // "a further" would become "a additional" and "an additional" "an further".
-  // "evidence" is also a verb: "the figures further evidence the trend".
+  // "evidence" is also a verb ("the figures further evidence the trend"): the noun needs a following word
+  // from a whitelist, or none.
   'additional-further': (c) =>
     c.before !== 'a' &&
     c.before !== 'an' &&
     nounAfter(c.after, FURTHER_NOUNS) &&
-    !(c.after[0] === 'evidence' && ['the', 'that', 'a', 'an'].includes(c.after[1] ?? '')),
+    !(c.after[0] === 'evidence' && c.after[1] !== undefined && !EVIDENCE_NOUN_FOLLOW.has(c.after[1])),
   // Not "statistically significant", not "significant other/figures", not "most significant".
   // "difference" and "change" are left out: "no significant difference" is the statistical sense.
   'significant-substantial': (c) =>

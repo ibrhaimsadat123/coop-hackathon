@@ -271,9 +271,10 @@ describe('fix round 2: the re-review sentences', () => {
       'The patient was later examined for risk factors.',
       'The candidate was formally examined on the policy last week.',
       'The student was very carefully examined on the records.',
-      'The accounts were also assessed against the budget.',
     );
     expect(matched('She quickly reviewed the contract.')).toEqual(['reviewed']);
+    // assessed/evaluated is right for a person too ("was assessed on the risk").
+    expect(matched('The accounts were also assessed against the budget.')).toEqual(['assessed']);
   });
 
   it('noun-compound "plans to" with a plural verb later in the clause', () => {
@@ -313,13 +314,88 @@ describe('fix round 2: the re-review sentences', () => {
 
   it('findSlots is for the author\'s text only: a rendered copy can give another slot list', () => {
     // The author wrote "examines" (no subject check). The copy says "reviews", which is also a plural
-    // noun, so the guard asks for a listed subject, and "panel" is not one.
-    const original = 'The panel examines the claims each week.';
+    // noun, so the guard asks for a listed subject, and "adjuster" is not one.
+    const original = 'The adjuster examines the claims each week.';
     const slots = findSlots(original);
     expect(slots).toHaveLength(1);
     const copy = render(original, slots, Uint8Array.from([slots[0]!.original === 0 ? 1 : 0]));
-    expect(copy).toBe('The panel reviews the claims each week.');
+    expect(copy).toBe('The adjuster reviews the claims each week.');
     expect(findSlots(copy)).toEqual([]);
+  });
+});
+
+describe('fix round 3: the second re-review sentences', () => {
+  const none = (...sentences: string[]): void => {
+    for (const s of sentences) expect(matched(s), s).toEqual([]);
+  };
+  const one = (sentence: string, word: string): void => expect(matched(sentence), sentence).toEqual([word]);
+
+  it('a passive with any word between the auxiliary and "examined" (N1)', () => {
+    none(
+      'The witness was again examined on the terms of the contract.',
+      'The witnesses were both examined on the evidence.',
+      'The defendant was first examined on the contract by the judge.',
+      'The patient was twice examined for risk factors last week.',
+      'The applicant was thoroughly and carefully examined on the policy.',
+      'The student, thoroughly examined on the records, passed.',
+      "The student, thoroughly and carefully examined on the records, passed.",
+      "The student was 'thoroughly' examined on the records.",
+      'The student was "thoroughly" examined on the records.',
+      'The student was \u2018thoroughly\u2019 examined on the records.',
+    );
+  });
+
+  it('"assessed"/"evaluated" are fine in the passive', () => {
+    one('The applicant was then assessed on the risk of default.', 'assessed');
+    one('The applicant was evaluated on the risk of default.', 'evaluated');
+  });
+
+  it('a noun compound "plans to" followed by a past-tense verb (N2)', () => {
+    none(
+      'The company plans to relocate offices caused concern.',
+      'School plans to cut jobs sparked protests across the district.',
+      'Bank plans to merge drew criticism.',
+    );
+    one('The school plans to cut costs this year.', 'plans to');
+  });
+
+  it('"further evidence" needs a listed word after it (N3)', () => {
+    none(
+      'The figures further evidence our view of the market.',
+      'The study provides further evidence that the model works.',
+      'The figures further evidence their case.',
+    );
+    one('The study offers further evidence for the claim.', 'further');
+    one('The team wants further evidence before it decides.', 'further');
+    one('The team wants further evidence.', 'further');
+  });
+
+  it('context does not cross a paragraph break (N4)', () => {
+    none('The board\n\nreviews the records.', 'We believe that\n\nthe plan is sound.', 'The board\n \n reviews the records.');
+    one('We believe that\nthe plan is sound.', 'believe that');
+    expect(matched('The board reviews the records.\n\nThe board examines the file.')).toEqual(['reviews', 'examines']);
+  });
+
+  it('everyday agents are subjects, and "reviews" + verb stays blocked', () => {
+    one('The auditor reviews the accounts every spring.', 'reviews');
+    one('The auditor requests approval for the revised plan.', 'requests');
+    one('The panel reviews the findings each year.', 'reviews');
+    one('The regulator reviews the records of each lender.', 'reviews');
+    one('The inspector requests access to the files.', 'requests');
+    one('The landlord requests permission to enter.', 'requests');
+    one('The insurer requests information about the claim.', 'requests');
+    one('The vendor seeks payment for the delivery.', 'seeks');
+    none(
+      'Auditor reviews improve quality across the firm.',
+      'Panel reviews show the results of each pupil.',
+      'Court reviews raise concerns about the terms.',
+      'Regulator reviews have shown risks in the plan.',
+      'Team reviews improve performance across the firm.',
+      'School reviews show the results of each pupil.',
+      'Finance reviews identify issues early.',
+      'Landlord reviews of the lease take weeks.',
+      'Inspector requests access forms are on the wiki.',
+    );
   });
 });
 

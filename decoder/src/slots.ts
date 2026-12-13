@@ -34,25 +34,35 @@ function touchesLocked(text: string, spans: TokenSpan[], start: number, end: num
   return [...left, ...right].some((t) => tokenLocked(t.text) || isNameAt(text, t));
 }
 
-/** The neighbouring words a rule's guard looks at. Words must be joined by whitespace only. */
+/** Words are joined by whitespace (and quote marks) only, and a blank line (a paragraph break) is not a join. */
+const joined = (gap: string): boolean => /^[\s'"\u2018\u2019\u201C\u201D]*$/.test(gap) && /\s/.test(gap) && !/\n[^\S\n]*\n/.test(gap);
+/** A word as the guards read it: lower case, without quote marks around it ("'thoroughly'"). */
+const bare = (w: string): string => w.toLowerCase().replace(/^['’]+|['’]+$/g, '');
+
+/** The neighbouring words a rule's guard looks at. */
 function swapContext(text: string, spans: TokenSpan[], start: number, end: number, form: 0 | 1): SwapContext {
   const earlier = spans.filter((t) => t.end <= start);
   const beforeWords: string[] = [];
   let to = start;
-  for (let i = earlier.length - 1; i >= 0 && beforeWords.length < 3; i--) {
+  let commaBefore = false;
+  for (let i = earlier.length - 1; i >= 0 && beforeWords.length < 4; i--) {
     const t = earlier[i]!;
-    if (!/^\s+$/.test(text.slice(t.end, to))) break;
-    beforeWords.push(t.text.toLowerCase());
+    const gap = text.slice(t.end, to);
+    if (!joined(gap)) {
+      commaBefore = gap.includes(',');
+      break;
+    }
+    beforeWords.push(bare(t.text));
     to = t.start;
   }
   const after: string[] = [];
   let at = end;
   for (const t of spans.filter((x) => x.start >= end)) {
-    if (after.length === 6 || !/^\s+$/.test(text.slice(at, t.start))) break;
-    after.push(t.text.toLowerCase());
+    if (after.length === 6 || !joined(text.slice(at, t.start))) break;
+    after.push(bare(t.text));
     at = t.end;
   }
-  return { form, before: beforeWords[0] ?? null, beforeWords, after };
+  return { form, before: beforeWords[0] ?? null, beforeWords, commaBefore, after };
 }
 
 /** A match glued to a hyphen or an apostrophe is part of another word or contraction: "know that's", "peer-reviewed". */
