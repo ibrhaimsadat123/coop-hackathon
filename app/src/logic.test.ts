@@ -54,8 +54,14 @@ describe("decideView", () => {
 });
 
 describe("renderPlaceholder", () => {
-  it("adds the first 4 characters of the account id", () => {
-    expect(renderPlaceholder("hello", "abcdef")).toBe("hello [abcd]");
+  it("adds the last 4 characters of the account id", () => {
+    expect(renderPlaceholder("hello", "abcdef")).toBe("hello [cdef]");
+  });
+
+  it("gives different copies to two real-style ids that share the 712020: prefix", () => {
+    const a = "712020:3f1c9a2e-7b4d-4e8a-9c01-5d6e7f80a1b2";
+    const b = "712020:8e2d4c6b-1a3f-4b5c-8d9e-0f1a2b3c4d5e";
+    expect(renderPlaceholder("hello", a)).not.toBe(renderPlaceholder("hello", b));
   });
 
   it("gives two accounts different copies", () => {

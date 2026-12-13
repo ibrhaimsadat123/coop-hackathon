@@ -26,9 +26,12 @@ export type View =
 
 export type Check = { ok: true } | { ok: false; reason: string };
 
-/** Placeholder copy until #13 swaps in the decoder's render(). */
+/**
+ * Placeholder copy until #13 swaps in the decoder's render().
+ * Uses the last 4 characters: real Atlassian ids share the "712020:" prefix.
+ */
 export function renderPlaceholder(text: string, accountId: string): string {
-  return `${text} [${accountId.slice(0, 4)}]`;
+  return `${text} [${accountId.slice(-4)}]`;
 }
 
 export function decideView(
