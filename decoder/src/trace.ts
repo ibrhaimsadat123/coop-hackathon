@@ -6,6 +6,7 @@
 import { align } from './align.js';
 import { codeword, usableFamilies, type Candidate, type CandidateId, type Codeword } from './codeword.js';
 import { logFamilyMatchDist, logTailAtLeast } from './odds.js';
+import { checkSlots, readableMarks } from './readable.js';
 import { NAMING_LINE, score, type Score } from './score.js';
 import type { Slot } from './types.js';
 
@@ -71,6 +72,26 @@ export function moreSentencesNeeded(
   return Math.ceil(Math.max(0, need - marksHave) / marksPerSentence);
 }
 
+/** Above this many copies the meter just says "more than". */
+export const MAX_COPIES = 1e9;
+
+/**
+ * The largest number of copies a text with this many readable marks can tell apart at the naming
+ * line, when a full leak of it has `flipRate` of its marks changed on the way. The inverse of
+ * marksNeeded, from the same exact odds. 0 if the marks are too few to name anyone at all (fewer
+ * than MIN_MARKS); MAX_COPIES if it is more than that.
+ */
+export function copiesDistinguishable(marks: number, flipRate: number = DEFAULT_FLIP_RATE): number {
+  const m = Math.min(Math.floor(marks), MAX_MARKS);
+  if (!(flipRate >= 0 && flipRate < 0.5) || !(m >= MIN_MARKS)) return 0;
+  const flips = Math.ceil(m * flipRate - 1e-9);
+  const dist = logFamilyMatchDist({ n: m, ones: Math.ceil(m / 2), zeros: Math.floor(m / 2) });
+  // n copies pass while n * tail < NAMING_LINE.
+  const logLimit = Math.log(NAMING_LINE) - logTailAtLeast(dist, m - flips);
+  if (logLimit >= Math.log(MAX_COPIES)) return MAX_COPIES;
+  return Math.max(0, Math.ceil(Math.exp(logLimit) - 1e-9) - 1);
+}
+
 /** Sentences end at . ! or ? (and any closing quote or bracket) followed by white space. */
 export function countSentences(text: string): number {
   return text.split(/(?<=[.!?]["')\]]*)\s+/).filter((s) => s.trim() !== '').length;
@@ -107,6 +128,7 @@ export function trace(
   blockVersionId: string,
   candidates: Candidate[],
 ): TraceResult {
+  checkSlots(text, slots);
   const ids = candidates.map((c) => c.id);
   const dup = ids.find((id, i) => ids.indexOf(id) !== i);
   if (dup !== undefined) throw new RangeError(`trace: candidate id listed twice: ${dup}`);
@@ -118,7 +140,8 @@ export function trace(
   const result = score(slots, align(text, slots, pasted), codewords);
 
   const usable = [...usableFamilies(slots).values()].reduce((n, idx) => n + idx.length, 0);
-  const marksPerSentence = usable / Math.max(1, countSentences(text));
+  // Marks per sentence counts only marks align can read, the same count the capacity meter uses.
+  const marksPerSentence = readableMarks(text, slots) / Math.max(1, countSentences(text));
   const more =
     result.verdict === 'named'
       ? 0
