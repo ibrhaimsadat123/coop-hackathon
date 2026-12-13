@@ -13,6 +13,12 @@ describe('isLocked', () => {
     }
   });
 
+  it('locks spelled-out numbers', () => {
+    for (const p of ['seven', 'twenty', 'hundred', 'million', 'percent', 'half', 'quarter']) {
+      expect(isLocked(p)).toBe(true);
+    }
+  });
+
   it('locks a phrase when any word in it is locked', () => {
     expect(isLocked('we must go')).toBe(true);
     expect(isLocked("don't")).toBe(true);

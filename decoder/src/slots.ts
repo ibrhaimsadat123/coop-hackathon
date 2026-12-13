@@ -1,4 +1,5 @@
-import { tokens, isLocked } from './locked.js';
+import { atSentenceStart, isNameAt, tokenLocked, tokenSpans } from './locked.js';
+import type { TokenSpan } from './locked.js';
 import { RULES } from './rules.js';
 import type { Slot, SwapRule } from './types.js';
 
@@ -9,6 +10,7 @@ interface Candidate {
   end: number;
   rule: SwapRule;
   original: 0 | 1;
+  rejected: boolean;
 }
 
 function escape(s: string): string {
@@ -22,17 +24,14 @@ function formRegex(form: string): RegExp {
   return new RegExp(`${before}${escape(form)}${after}`, 'gi');
 }
 
-function atSentenceStart(text: string, index: number): boolean {
-  return /(^|[.!?]["')\]]*\s+|\n\s*)$/.test(text.slice(0, index));
-}
-
-function touchesLocked(text: string, start: number, end: number): boolean {
-  const left = tokens(text.slice(0, start)).slice(-WINDOW);
-  const right = tokens(text.slice(end)).slice(0, WINDOW);
-  return isLocked(left.join(' ')) || isLocked(right.join(' '));
+function touchesLocked(text: string, spans: TokenSpan[], start: number, end: number): boolean {
+  const left = spans.filter((t) => t.end <= start).slice(-WINDOW);
+  const right = spans.filter((t) => t.start >= end).slice(0, WINDOW);
+  return [...left, ...right].some((t) => tokenLocked(t.text) || isNameAt(text, t));
 }
 
 export function findSlots(text: string, rules: SwapRule[] = RULES): Slot[] {
+  const spans = tokenSpans(text);
   const found: Candidate[] = [];
   for (const rule of rules) {
     for (const original of [0, 1] as const) {
@@ -41,8 +40,8 @@ export function findSlots(text: string, rules: SwapRule[] = RULES): Slot[] {
         const start = m.index!;
         const end = start + m[0].length;
         if (rule.family === 'intro-comma' && !atSentenceStart(text, start)) continue;
-        if (touchesLocked(text, start, end)) continue;
-        found.push({ start, end, rule, original });
+        // A rejected match still blocks shorter matches inside it.
+        found.push({ start, end, rule, original, rejected: touchesLocked(text, spans, start, end) });
       }
     }
   }
@@ -52,6 +51,9 @@ export function findSlots(text: string, rules: SwapRule[] = RULES): Slot[] {
   const kept: Candidate[] = [];
   for (const c of found) {
     if (!kept.some((k) => c.start < k.end && k.start < c.end)) kept.push(c);
+  }
+  for (let i = kept.length - 1; i >= 0; i--) {
+    if (kept[i]!.rejected) kept.splice(i, 1);
   }
   kept.sort((a, b) => a.start - b.start);
 

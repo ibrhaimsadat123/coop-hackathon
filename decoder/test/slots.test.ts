@@ -38,13 +38,8 @@ describe('findSlots', () => {
     expect(s.map((x) => text.slice(x.start, x.end))).toEqual(['in order to']);
   });
 
-  it('proposes a bare short form where the rule allows it', () => {
-    const text = 'We left to rest before dawn.';
-    const s = findSlots(text);
-    expect(s.map((x) => [text.slice(x.start, x.end), x.family, x.original])).toEqual([
-      ['to', 'in-order-to', 1],
-      ['before', 'prior-to', 1],
-    ]);
+  it('never proposes bare "to" or "before"', () => {
+    expect(findSlots('We left to rest before dawn.')).toEqual([]);
   });
 
   it('does not propose bare short forms the rule marks as not detectable', () => {
@@ -63,7 +58,22 @@ describe('findSlots', () => {
   });
 
   it('treats a lock three words away as touching but four as clear', () => {
-    expect(findSlots('Pay $5 now one, and three four five.')).toHaveLength(0);
-    expect(findSlots('Pay $5 now one two, and three four five.')).toHaveLength(1);
+    expect(findSlots('Pay $5 now red, and blue green pink.')).toHaveLength(0);
+    expect(findSlots('Pay $5 now red blue, and green pink teal.')).toHaveLength(1);
+  });
+
+  it('treats a capitalised word mid-sentence as a locked name', () => {
+    expect(findSlots('Send it to Acme Corp in order to settle.')).toEqual([]);
+  });
+
+  it('still proposes slots that start a sentence', () => {
+    const text = 'In order to win, we left. However, we came back.';
+    const s = findSlots(text);
+    expect(s.map((x) => text.slice(x.start, x.end))).toEqual(['In order to', 'However,']);
+  });
+
+  it('a long form rejected by a nearby lock does not leave a short form behind', () => {
+    expect(findSlots('We will go in order to rest.')).toEqual([]);
+    expect(findSlots('However, we paid $5.')).toEqual([]);
   });
 });

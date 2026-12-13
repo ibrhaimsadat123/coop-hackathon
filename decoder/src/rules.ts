@@ -9,8 +9,8 @@ const INTRO_WORDS = ['However', 'Therefore', 'Additionally', 'Meanwhile', 'Final
 
 // 'whether or not' / 'whether' is left out: the long form contains the locked word "not".
 export const RULES: SwapRule[] = [
-  { id: 'in-order-to', family: 'in-order-to', forms: ['in order to', 'to'], shortDetectable: true },
-  { id: 'prior-to', family: 'prior-to', forms: ['prior to', 'before'], shortDetectable: true },
+  { id: 'in-order-to', family: 'in-order-to', forms: ['in order to', 'to'], shortDetectable: false },
+  { id: 'prior-to', family: 'prior-to', forms: ['prior to', 'before'], shortDetectable: false },
   ...THAT_VERBS.map((v): SwapRule => ({
     id: `that-${v}`,
     family: 'that',
