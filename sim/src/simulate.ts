@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+import { align } from '../../decoder/src/align.js';
 import { usableFamilies, type CandidateId } from '../../decoder/src/codeword.js';
-import { score } from '../../decoder/src/score.js';
+import { NAMING_LINE, score } from '../../decoder/src/score.js';
 import { findSlots } from '../../decoder/src/slots.js';
 import type { Slot } from '../../decoder/src/types.js';
 import { applyChannel, drawTrialCopy, excerpt, seededRng, type ChannelModel } from './channel.js';
@@ -12,15 +13,22 @@ type Source = { kind: 'memo' } | { kind: 'synthetic'; marksPerSentence: number; 
 const out = new URL('../out/', import.meta.url);
 const strengths = [0.8, 0.9, 1.0];
 
-function loadDocument(source: Source): { slots: Slot[]; sentenceStarts: number[] } {
+function loadDocument(source: Source): { slots: Slot[]; sentenceStarts: number[]; unreadable: Set<number> } {
   if (source.kind === 'memo') {
+    // The whole file, as the decoder sees it: the date line next to "Recommendation" locks the first
+    // "requests", so slots found on the body alone would differ from the real document.
     const memo = readFileSync(new URL('../fixtures/demo-memo.txt', import.meta.url), 'utf8');
-    const body = memo.split(/\r?\n\r?\n/).slice(1).join('\n\n').trim();
     const sentenceStarts = [0];
-    for (const match of body.matchAll(/[.!?]+\s+/g)) {
-      sentenceStarts.push(match.index + match[0].length);
+    for (const match of memo.matchAll(/[.!?]+\s+/g)) {
+      // The file ends with a full stop and a line break: that is the end, not another sentence.
+      if (match.index + match[0].length < memo.trimEnd().length) sentenceStarts.push(match.index + match[0].length);
     }
-    return { slots: findSlots(body), sentenceStarts };
+    const slots = findSlots(memo);
+    // A slot the real align cannot read even on a clean copy never gives a mark, so the channel hides it.
+    const unreadable = new Set(
+      align(memo, slots, memo).flatMap((observation, index) => (observation === null ? [index] : [])),
+    );
+    return { slots, sentenceStarts, unreadable };
   }
 
   const slots: Slot[] = [];
@@ -37,7 +45,7 @@ function loadDocument(source: Source): { slots: Slot[]; sentenceStarts: number[]
     }
     return start;
   });
-  return { slots, sentenceStarts };
+  return { slots, sentenceStarts, unreadable: new Set() };
 }
 
 function defaultFlipRate(): number {
@@ -67,15 +75,17 @@ function range(first: number, last: number, step = 1): number[] {
 
 function createSimulation(options: Omit<RunOptions, 'trials'>) {
   const { source, mode, candidates, flipRate, seed, leakerAbsent } = options;
-  const { slots, sentenceStarts } = loadDocument(source);
+  const { slots, sentenceStarts, unreadable } = loadDocument(source);
   const sentenceCount = sentenceStarts.length;
-  const memoLengths = [...new Set([5, 10, 15, 20, 25, 30].map((length) => Math.min(length, sentenceCount)))];
+  // Up to the whole document: at the 1 in 100,000 line a leak needs about 40 sentences of the two pages.
+  const memoLengths = [...new Set([5, 10, 15, 20, 25, 30, 40, 50, 60, sentenceCount].map((length) => Math.min(length, sentenceCount)))];
   const families = [...usableFamilies(slots).keys()];
   const usableSlots = slots.filter((slot) => families.includes(slot.family)).length;
   const ids = Array.from({ length: candidates }, (_, index): CandidateId => `label:candidate-${index}`);
   let trialCount = 0;
 
-  function run(lengths: number[], trials: number, rng: () => number) {
+  /** namedFalseMatch, if given, collects the falseMatch of the top candidate whenever the true leaker is named. */
+  function run(lengths: number[], trials: number, rng: () => number, namedFalseMatch?: number[]) {
     const below = (limit: number) => Math.floor(rng() * limit);
     const byLength = lengths.map((sentences) => ({
       sentences, trials: 0, trueLeakerNamed: 0, innocentsNamed: 0,
@@ -94,10 +104,13 @@ function createSimulation(options: Omit<RunOptions, 'trials'>) {
         };
       }
       const observations = applyChannel(leakerCodeword, slots, channel, rng)
-        .map((mark, index) => inExcerpt[index] ? mark : null);
-      const { named } = score(slots, observations, codewords);
+        .map((mark, index) => inExcerpt[index] && !unreadable.has(index) ? mark : null);
+      const { named, candidates: scored } = score(slots, observations, codewords);
       row.trials++;
-      if (named === leaker) row.trueLeakerNamed++;
+      if (named === leaker) {
+        row.trueLeakerNamed++;
+        namedFalseMatch?.push(scored[0].falseMatch);
+      }
       else if (named !== null) row.innocentsNamed++;
     }
 
@@ -105,7 +118,7 @@ function createSimulation(options: Omit<RunOptions, 'trials'>) {
       ...row, correctNamingRate: row.trials ? row.trueLeakerNamed / row.trials : null,
     }));
   }
-  return { run, sentenceCount, usableSlots, memoLengths, rng: seededRng(seed) };
+  return { run, sentenceCount, usableSlots, memoLengths, unreadableSlots: unreadable.size, rng: seededRng(seed) };
 }
 
 const memoNote = 'memo cannot name anyone: innocents = 0 by construction';
@@ -122,6 +135,26 @@ function simulate(options: RunOptions, minSyntheticLength = 1) {
     innocentsNamed,
     trialsNamedAnyone: results.reduce((sum, row) => sum + row.trueLeakerNamed, innocentsNamed),
     results, elapsedSeconds: (performance.now() - started) / 1000,
+  };
+}
+
+/** Full-document leaks of the memo through the biased channel, the leaker always among the candidates. */
+function fullDocument(runs: number, candidates: number, flipRate: number, seed: number) {
+  const started = performance.now();
+  const { run, sentenceCount, usableSlots, unreadableSlots, rng } = createSimulation({
+    source: { kind: 'memo' }, mode: 'biased', candidates, flipRate, seed, leakerAbsent: false,
+  });
+  const falseMatches: number[] = [];
+  const [row] = run([sentenceCount], runs, rng, falseMatches);
+  falseMatches.sort((a, b) => a - b);
+  return {
+    runs, candidates, flipRate, seed, biasStrengths: strengths, sentenceCount, usableSlots, unreadableSlots,
+    leakerNamed: row.trueLeakerNamed, innocentsNamed: row.innocentsNamed,
+    notNamed: runs - row.trueLeakerNamed - row.innocentsNamed,
+    worstFalseMatch: falseMatches.at(-1) ?? null,
+    medianFalseMatch: falseMatches[Math.floor(falseMatches.length / 2)] ?? null,
+    namingLine: NAMING_LINE,
+    elapsedSeconds: (performance.now() - started) / 1000,
   };
 }
 
@@ -161,7 +194,7 @@ function estimateThreshold(options: Omit<RunOptions, 'trials'>) {
   const [lower, upper] = wilson95(rate, threshold.trials);
   const percent = (fraction: number) => (fraction * 100).toFixed(2) + '%';
   return {
-    summary: `${threshold.sentences} (${percent(rate)}, ${percent(lower)}â€“${percent(upper)})`,
+    summary: `${threshold.sentences} (${percent(rate)}, ${percent(lower)} to ${percent(upper)})`,
     innocentsNamed,
   };
 }
@@ -185,7 +218,9 @@ const { values } = parseArgs({
     'marks-per-sentence': { type: 'string' },
     families: { type: 'string' },
     table: { type: 'boolean' },
+    'table-source': { type: 'string' },
     official: { type: 'boolean' },
+    'fulldoc-runs': { type: 'string' },
     'leaker-absent': { type: 'boolean' },
   },
 });
@@ -204,8 +239,17 @@ if (flipRate > 1 || seed > 0xffffffff || candidates < 1 || trials < 1) {
 }
 
 mkdirSync(out, { recursive: true });
-if (values.table) {
-  const sources: Source[] = [
+if (values['fulldoc-runs'] !== undefined) {
+  const runs = numberOption('fulldoc-runs', values['fulldoc-runs'], 20, true);
+  if (runs < 1) throw new Error('Use --fulldoc-runs with a positive number');
+  const result = fullDocument(runs, candidates, flipRate, seed);
+  writeFileSync(new URL(`sim-fulldoc-${runs}.json`, out), JSON.stringify(result, null, 2) + '\n');
+  console.log(JSON.stringify(result, null, 2));
+} else if (values.table || values['table-source'] !== undefined) {
+  // --table-source memo gives just the memo row (the synthetic rows take a long time).
+  const memoOnly = values['table-source'] === 'memo';
+  if (values['table-source'] !== undefined && !memoOnly) throw new Error('Use --table-source memo');
+  const sources: Source[] = memoOnly ? [{ kind: 'memo' }] : [
     { kind: 'memo' },
     ...[0.48, 0.7, 0.84, 1.0, 1.1, 1.2, 1.5].map((marksPerSentence): Source => ({
       kind: 'synthetic', marksPerSentence, families: 2,
@@ -236,7 +280,7 @@ if (values.table) {
     lines.push(`| ${label} | ${random.summary} | ${biased.summary} | ${random.innocentsNamed} | ${biased.innocentsNamed} |`);
   }
   const markdown = lines.join('\n') + '\n';
-  writeFileSync(new URL('sentences-needed.md', out), markdown);
+  writeFileSync(new URL(memoOnly ? 'sentences-needed-memo.md' : 'sentences-needed.md', out), markdown);
   console.log(markdown);
 } else if (values.official) {
   const options = { mode, trials: 100_000, candidates: 5, flipRate, seed } as const;

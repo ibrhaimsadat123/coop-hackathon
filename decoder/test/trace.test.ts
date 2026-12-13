@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { candidateIdForLabel, codeword, usableFamilies, type CandidateId } from '../src/codeword.js';
 import { NAMING_LINE } from '../src/score.js';
@@ -6,8 +7,9 @@ import { findSlots } from '../src/slots.js';
 import { countSentences, marksNeeded, moreSentencesNeeded, trace } from '../src/trace.js';
 
 /**
- * A purpose-built leak: the demo memo has too few usable marks to ever name anyone under today's rules,
- * so the naming tests use this text instead. It is plain prose with many long-form swap phrases.
+ * A purpose-built leak for the detailed trace tests (cuts, repeats, reformatting, wording). It is plain prose
+ * with many long-form swap phrases and fixed sentences, so each case is easy to reason about. The two-page
+ * demo document has its own full-copy test at the end of this file.
  */
 const SENTENCES = [
   'The committee reviewed the proposal and found the approach sound.',
@@ -113,7 +115,7 @@ describe('trace', () => {
 
   it('still reads most marks of a full copy; slots whose short context repeats ("However, the" twice) are missing', () => {
     const r = run(copyOf(ids[2]!));
-    // 35 of 47 today. This text repeats its sentence openers on purpose, so it loses more than a real memo.
+    // About 35 of 47. This text repeats its sentence openers on purpose, so it loses more than the two-page document.
     expect(r.slots.found).toBeGreaterThanOrEqual(30);
   });
 
@@ -303,5 +305,41 @@ describe('more text needed', () => {
     expect(countSentences('')).toBe(0);
     expect(countSentences('No full stop')).toBe(1);
     expect(countSentences('He said "stop." Then left.')).toBe(2);
+  });
+});
+
+describe('the two-page demo document (sim/fixtures/demo-memo.txt)', () => {
+  const memo = readFileSync(new URL('../../sim/fixtures/demo-memo.txt', import.meta.url), 'utf8');
+  const memoSlots = findSlots(memo);
+  const memoCopy = (id: CandidateId): string => render(memo, memoSlots, codeword(key, id, BLOCK, memoSlots));
+  const memoRun = (pasted: string) => trace(memo, memoSlots, pasted, key, BLOCK, ids);
+
+  it('has enough usable marks in all three families', () => {
+    const fams = usableFamilies(memoSlots);
+    expect([...fams.keys()].sort()).toEqual(['comma', 'content', 'word']);
+    const usable = [...fams.values()].reduce((n, idx) => n + idx.length, 0);
+    expect(usable).toBeGreaterThanOrEqual(45);
+  });
+
+  it('a full copy traced against 5 issued label copies names the right one, below the naming line', () => {
+    const r = memoRun(memoCopy(ids[2]!));
+    expect(r.verdict).toBe('named');
+    expect(r.named).toBe(ids[2]);
+    expect(r.candidates[0]!.candidateId).toBe(ids[2]);
+    expect(r.candidates[0]!.falseMatch).toBeLessThan(NAMING_LINE);
+    expect(r.candidates[0]!.falseMatch).toBeLessThan(1e-5);
+    expect(r.moreSentencesNeeded).toBe(0);
+  });
+
+  it('names each of the five from their own full copy', () => {
+    for (const id of ids) {
+      const r = memoRun(memoCopy(id));
+      expect(r.named, String(id)).toBe(id);
+      expect(r.candidates[0]!.falseMatch, String(id)).toBeLessThan(NAMING_LINE);
+    }
+  });
+
+  it('does not name anyone from the original, unmarked text', () => {
+    expect(memoRun(memo).named).toBeNull();
   });
 });
