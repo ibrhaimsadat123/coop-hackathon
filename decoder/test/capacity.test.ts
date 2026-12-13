@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { capacity, looksEnglish, MIN_SENTENCES, MIN_WORDS } from '../src/capacity.js';
-import { codeword } from '../src/codeword.js';
+import { codeword, usableFamilies } from '../src/codeword.js';
 import { align } from '../src/align.js';
 import { render } from '../src/render.js';
 import { findSlots } from '../src/slots.js';
@@ -85,6 +85,8 @@ describe('capacity on the two-page demo document', () => {
     expect(warn.refused).toBeNull();
     expect(warn.text.meter).toMatch(METER);
     expect(warn.text.warning).toMatch(/Marginal/);
+    expect(warn.text.warning).toMatch(/about 72% of the text \(48 of 67 sentences\)/);
+    expect(warn.text.warning).not.toMatch(/almost the whole/);
     const refuse = capacity(memo, memoSlots, 1e9);
     expect(refuse.level).toBe('refuse');
     expect(refuse.refused).toMatch(/Too few marks/);
@@ -202,6 +204,28 @@ describe('capacity refuses', () => {
     expect(marginal.text.warning).toMatch(/Marginal/);
   });
 
+  it('says why when every family is too small to carry a mark', () => {
+    const parts = memo.split(/(?<=\.) /);
+    // the longest opening in which no family has reached 4 slots yet
+    let opening = '';
+    for (let n = 5; n <= 12; n++) {
+      const candidate = parts.slice(0, n).join(' ');
+      if (usableFamilies(findSlots(candidate)).size > 0) break;
+      opening = candidate;
+    }
+    const s = findSlots(opening);
+    expect(s.length).toBeGreaterThan(0);
+    expect(opening.split(/\s+/).length).toBeGreaterThanOrEqual(MIN_WORDS);
+    expect(usableFamilies(s).size).toBe(0);
+    const r = capacity(opening, s, 5);
+    expect(r.level).toBe('refuse');
+    expect(r.refused).toMatch(/fewer than 4 slots/);
+    expect(r.refused).not.toMatch(/no readable marks/);
+    // slots whose contexts repeat are a different reason
+    const twice = `${memo}\n${memo}`;
+    expect(capacity(twice, findSlots(twice), 5).refused).toMatch(/no readable marks/);
+  });
+
   it('a text with no slots at all', () => {
     const r = capacity(memo, [], 5);
     expect(r.level).toBe('refuse');
@@ -226,18 +250,37 @@ describe('slots that do not fit the text', () => {
     const [a, b] = [memoSlots[0]!, memoSlots[1]!];
     expect(() => capacity(memo, [b, a], 5)).toThrow(/does not fit/);
   });
+
+  it('an edited text of about the same length is refused too: each span must hold one of its two forms', () => {
+    const s = memoSlots[10]!;
+    const edited = memo.slice(0, s.start) + 'x'.repeat(s.end - s.start) + memo.slice(s.end);
+    expect(edited).toHaveLength(memo.length);
+    const key = new Uint8Array(32);
+    expect(() => capacity(edited, memoSlots, 5)).toThrow(/does not fit/);
+    expect(() => trace(edited, memoSlots, edited, key, 'bv', [])).toThrow(/does not fit/);
+    expect(() => render(edited, memoSlots, new Uint8Array(memoSlots.length))).toThrow(/does not fit/);
+    // a changed span that is the other stored form is fine
+    const f = memoSlots.find((x) => x.forms[1].length > 0)!;
+    const alt = memo.slice(0, f.start) + f.forms[1 - f.original] + memo.slice(f.end);
+    expect(() => readableFamilies(alt, [{ ...f, end: f.start + f.forms[1 - f.original].length }])).not.toThrow();
+  });
 });
 
 describe('capacity on unticked slots', () => {
-  it('works on any subset, and its mark count is what a render and align of that subset read back', () => {
+  it('works on any subset, and its mark count is exactly what a render and align of that subset read back', () => {
     const subset = memoSlots.filter((_, i) => i % 5 !== 2);
     const r = capacity(memo, subset, 5);
     expect(r.usableMarks).toBe(readableMarks(memo, subset));
-    const cw = codeword(new Uint8Array(32).fill(9), 'label:x', 'bv', subset);
-    const read = align(memo, subset, render(memo, subset, cw));
-    const readable = read.filter((v) => v !== null).length;
-    // every slot of a family of 4 or more that capacity counts is read back from a real copy too
-    expect(readable).toBeGreaterThanOrEqual(r.usableMarks);
+    const usable = new Set([...usableFamilies(subset).values()].flat());
+    for (const fill of [1, 2, 3]) {
+      const cw = codeword(new Uint8Array(32).fill(fill), `label:x${fill}`, 'bv', subset);
+      const read = align(memo, subset, render(memo, subset, cw));
+      const readIndexes = read.flatMap((v, i) => (v !== null && usable.has(i) ? [i] : []));
+      // the same slots, not just as many: every slot a real copy gives back is one capacity counted
+      expect(readIndexes).toHaveLength(r.usableMarks);
+      const clean = align(memo, subset, memo).flatMap((v, i) => (v !== null && usable.has(i) ? [i] : []));
+      expect(readIndexes).toEqual(clean);
+    }
   });
 
   it('counts fewer marks as more slots are dropped', () => {

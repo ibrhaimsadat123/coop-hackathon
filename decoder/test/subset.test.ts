@@ -17,6 +17,12 @@ const BLOCK = 'bv-subset';
 const candidates: Candidate[] = ['a', 'b', 'c', 'd', 'e'].map((x) => ({ id: `label:board ${x}`, name: `Board ${x.toUpperCase()}` }));
 const leaker = candidates[3]!;
 
+/** A codeword for the full list: the subset's marks, and the author's own wording for every dropped slot. */
+const expandTo = (subset: Slot[], cw: Uint8Array, full: Slot[]): Uint8Array => {
+  const at = new Map(subset.map((s, k) => [s.id, cw[k]!]));
+  return Uint8Array.from(full, (s) => at.get(s.id) ?? s.original);
+};
+
 const without = (drop: Iterable<number>): Slot[] => {
   const gone = new Set(drop);
   return all.filter((_, i) => !gone.has(i));
@@ -49,9 +55,19 @@ describe('unticked slots', () => {
     for (let i = 0; i < all.length; i++) {
       const subset = without([i]);
       const { cw, copy, read, result } = leakOf(subset);
-      // the dropped slot's span keeps the author's own wording
-      const dropped = all[i]!;
-      expect(copy, `slot ${i}`).toContain(memo.slice(dropped.start, dropped.end));
+      // the dropped slot's span keeps the author's own wording: the copy is exactly the full list
+      // rendered with the dropped slot pinned to what the author wrote
+      const expanded = expandTo(subset, cw, all);
+      expect(copy, `slot ${i}`).toBe(render(memo, all, expanded));
+      // the comparison would catch a copy that had marked the dropped slot
+      const marked = Uint8Array.from(expanded);
+      marked[i] = (1 - all[i]!.original) as 0 | 1;
+      expect(render(memo, all, marked), `slot ${i}`).not.toBe(copy);
+      // and each family of the subset is still balanced
+      for (const idxs of usableFamilies(subset).values()) {
+        const ones = idxs.filter((k) => cw[k] === 1).length;
+        expect([Math.floor(idxs.length / 2), Math.ceil(idxs.length / 2)], `slot ${i}`).toContain(ones);
+      }
       // every slot align can read comes back as the codeword says
       read.forEach((v, k) => {
         if (v !== null) expect(v, `slot ${i}, position ${k}`).toBe(cw[k]);
@@ -68,10 +84,13 @@ describe('unticked slots', () => {
     const drop = [...idx('content-a', 1), ...idx('content-b', 2), ...idx('word', 3), ...idx('comma', 0)];
     expect(drop.length).toBeGreaterThanOrEqual(10);
     const subset = without(drop);
-    const { cw, read, result } = leakOf(subset);
+    const { cw, copy, read, result } = leakOf(subset);
     read.forEach((v, k) => {
       if (v !== null) expect(v, `position ${k}`).toBe(cw[k]);
     });
+    expect(copy).toBe(render(memo, all, expandTo(subset, cw, all)));
+    // no dropped slot was marked: none of them differs from the author's wording at its own place
+    expect(copy.length).toBe(render(memo, subset, cw).length);
     expect(result.named).toBe(leaker.id);
     // the codeword is balanced in the families the author kept
     for (const idxs of usableFamilies(subset).values()) {
@@ -90,11 +109,12 @@ describe('unticked slots', () => {
     const subset = without(comma.slice(3));
     expect(subset.filter((s) => s.family === 'comma')).toHaveLength(3);
     expect(usableFamilies(subset).has('comma')).toBe(false);
-    const { copy, result } = leakOf(subset);
+    const { cw, copy, result } = leakOf(subset);
     // the three left-over comma slots keep the author's wording in every copy
-    for (const s of subset.filter((x) => x.family === 'comma')) {
-      expect(copy).toContain(memo.slice(s.start, s.end));
-    }
+    subset.forEach((s, k) => {
+      if (s.family === 'comma') expect(cw[k], `slot ${s.id}`).toBe(s.original);
+    });
+    expect(copy).toBe(render(memo, all, expandTo(subset, cw, all)));
     expect(result.named).toBe(leaker.id);
     expect(result.slots.total).toBe(subset.length - 3);
   });

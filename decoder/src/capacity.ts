@@ -9,7 +9,7 @@ import { countSentences } from './trace.js';
 import type { Slot } from './types.js';
 
 export interface CapacityReport {
-  /** False when the text does not read as English (see looksEnglish), or has no words at all. */
+  /** Whether the text reads as English (see looksEnglish). Only checked in earnest on texts long enough to refuse on: a refusal for length comes first. */
   english: boolean;
   /** Why the text is refused, or null. Equals text.warning when level is "refuse". */
   refused: string | null;
@@ -37,31 +37,55 @@ export const MIN_SENTENCES = 5;
 export const MIN_WORDS = 100;
 /** A full text under this many times the marks a leak needs is "warn". */
 const WARN_BELOW = 1.5;
-/** Share of words that must be on the English list for a text to count as English. */
-const ENGLISH_SHARE = 0.25;
-
 /**
- * Fifty common English words that are rare in French, Spanish, German, Italian and Portuguese
- * (it leaves out look-alikes such as "a", "in", "on", "an", "or", "was", "is", "as", "so", "do", "he").
+ * English function words: articles, pronouns, prepositions, conjunctions and auxiliaries. Words
+ * that are also common in French, Spanish, German, Italian, Danish or Dutch are left out, so a
+ * foreign text scores close to 0: "a", "i", "in", "an", "or", "so", "do", "no", "he", "me", "my",
+ * "us", "was", "had", "of", "is", "for", "at", "over", "under", "man". Ordinary English scores
+ * 8% to 46% (the lowest are numbers-heavy KPI text and all-caps headings); the foreign samples
+ * score 0%. The bar sits between, see test/english.test.ts for the calibration.
  */
 const ENGLISH_WORDS = new Set(
   (
-    'the of and to that it for with this have from not but we they will has their which all would can ' +
-    'been were more if our its she you there about also than may had at these those such into other ' +
-    'who are be by what when your them'
+    'the and to that this these those with from not but we they will would can could should must may might ' +
+    'has have been being were are be by their there which who whom whose what when where while why how ' +
+    'our your its his she you them then than also into about after before between through during against ' +
+    'within without such other another each every any some more most many much both only very if because ' +
+    'since until although though whether however therefore shall does did done it him up out again too yet ' +
+    'still even now here own same upon off as on'
   ).split(' '),
 );
 
 /**
- * A simple, fixed test for English: at least a quarter of the words are on a list of 50 common
- * English words. Ordinary English prose scores 35 to 50 percent. It is a guard against marking a
- * text whose swaps were designed for English and could not be trusted in another language, not a
- * language detector: a mixed text with enough English in it passes.
+ * The share of a text's words that are on the English list. Only lowercased alphabetic words are
+ * counted: numbers, symbols and bullet markers are not words, and an all-caps word of two letters
+ * or more (a heading, an acronym) is left out of both sides, because a heading says little about
+ * the language of the text under it. 0 when there is no such word.
+ */
+export function englishShare(text: string): number {
+  const words: string[] = [];
+  for (const m of text.matchAll(/\p{L}+(?:'\p{L}+)?/gu)) {
+    const w = m[0];
+    // letters stuck to a figure ("4.2M", "Q3", "1.4x") are units, not words
+    if (/\p{N}/u.test(text[m.index! - 1] ?? '') || /\p{N}/u.test(text[m.index! + w.length] ?? '')) continue;
+    if (w.length > 1 && w === w.toUpperCase() && w !== w.toLowerCase()) continue;
+    words.push(w.toLowerCase());
+  }
+  if (words.length === 0) return 0;
+  return words.filter((w) => ENGLISH_WORDS.has(w)).length / words.length;
+}
+
+/** The share of English function words at or above which a text counts as English. See the calibration table in the tests. */
+export const ENGLISH_BAR = 0.03;
+
+/**
+ * A simple, fixed test for English: the share of function words (englishShare) is at least
+ * ENGLISH_BAR. It guards against marking a text whose swaps were designed for English and could not
+ * be trusted in another language; it is not a language detector, and it is only used on texts long
+ * enough for the share to mean something (capacity checks the length first).
  */
 export function looksEnglish(text: string): boolean {
-  const words = text.toLowerCase().match(/[\p{L}']+/gu) ?? [];
-  if (words.length === 0) return false;
-  return words.filter((w) => ENGLISH_WORDS.has(w)).length / words.length >= ENGLISH_SHARE;
+  return englishShare(text) >= ENGLISH_BAR;
 }
 
 const plural = (n: number, one: string, many: string): string => (n === 1 ? one : many);
@@ -102,15 +126,21 @@ export function capacity(text: string, slots: Slot[], candidateCount: number): C
   }
 
   if (words === 0) return refuse('There is no text to mark.', 'No capacity figure: there is no text.');
+  if (sentences < MIN_SENTENCES || words < MIN_WORDS) {
+    return refuse(
+      `This text is too short to mark (${fmt(sentences)} ${plural(sentences, 'sentence', 'sentences')}, ${fmt(words)} ${plural(words, 'word', 'words')}; at least ${MIN_SENTENCES} sentences and ${MIN_WORDS} words are needed). A leak of it could not carry enough marks to name one copy.`,
+    );
+  }
   if (!english) {
     return refuse(
       'This text does not look like English. The swaps are English-only, so the app cannot promise its marks would survive in another language.',
       'No capacity figure: the text is not English.',
     );
   }
-  if (sentences < MIN_SENTENCES || words < MIN_WORDS) {
+  if (usableMarks === 0 && slots.length > 0 && families.length === 0) {
     return refuse(
-      `This text is too short to mark (${fmt(sentences)} ${plural(sentences, 'sentence', 'sentences')}, ${fmt(words)} ${plural(words, 'word', 'words')}; at least ${MIN_SENTENCES} sentences and ${MIN_WORDS} words are needed). A leak of it could not carry enough marks to name one copy.`,
+      `Every family of swaps has fewer than 4 slots in this text, so none of them can carry a mark. Add swaps or tick more of the proposed ones.`,
+      'No capacity figure: every family has fewer than 4 slots.',
     );
   }
   if (usableMarks === 0) {
@@ -128,7 +158,7 @@ export function capacity(text: string, slots: Slot[], candidateCount: number): C
       level: 'warn',
       text: {
         meter: numbers(),
-        warning: `Marginal: a leak would have to include almost the whole text (about ${fmt(need.sentences)} of ${fmt(sentences)} sentences) to name one of ${fmt(candidates)} ${plural(candidates, 'copy', 'copies')}. Add swaps or give fewer copies.`,
+        warning: `Marginal: a leak would have to include about ${Math.round((100 * need.sentences) / sentences)}% of the text (${fmt(need.sentences)} of ${fmt(sentences)} sentences) to name one of ${fmt(candidates)} ${plural(candidates, 'copy', 'copies')}. Add swaps or give fewer copies.`,
       },
     };
   }
