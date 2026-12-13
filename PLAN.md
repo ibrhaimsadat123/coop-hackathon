@@ -80,7 +80,7 @@ rendered per reader at view time, with odds attached and an AI helper that expla
   `comma` (serial and introductory commas). Four families limit what one biased channel can take
   away. The content split was decided 13 Dec 2026: one biased channel on a single content family
   set aside all its marks, and the two-page kill test passed 19 of 20 runs only about 55% of the
-  time. With the split it passes about 97% of the time, with no innocents named. List order is not used.
+  time. With the split it passes about 96% of the time, with no innocents named. List order is not used.
 - English only. The meter refuses other languages and says why.
 
 ### Rules
