@@ -4,6 +4,9 @@ import { RULES } from './rules.js';
 import type { Slot, SwapRule } from './types.js';
 
 const WINDOW = 3;
+/** The rules' family for synonym swaps. A slot never carries it: findSlots splits it in two. */
+export const CONTENT_FAMILY = 'content';
+export const CONTENT_HALVES = ['content-a', 'content-b'] as const;
 
 interface Candidate {
   start: number;
@@ -69,13 +72,18 @@ export function findSlots(text: string, rules: SwapRule[] = RULES): Slot[] {
   }
   kept.sort((a, b) => a.start - b.start);
 
+  // Content-word slots alternate between two families in document order (decided 13 Dec 2026), so
+  // one biased channel can set aside only half of the content marks. Everything downstream (codewords,
+  // odds, align, trace) reads the family from the slot, so this is the only place that splits.
+  let contentSlots = 0;
   return kept.map((c, id) => {
     const first = text[c.start]!;
+    const family = c.rule.family === CONTENT_FAMILY ? CONTENT_HALVES[contentSlots++ % 2]! : c.rule.family;
     return {
       id,
       start: c.start,
       end: c.end,
-      family: c.rule.family,
+      family,
       forms: c.rule.forms,
       original: c.original,
       capitalised: first !== first.toLowerCase(),

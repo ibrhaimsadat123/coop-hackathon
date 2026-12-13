@@ -20,7 +20,7 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-// Families are word, content and comma now, so a test picks a slot by its rule (its forms), not by family.
+// Families are word, content-a, content-b and comma now, so a test picks a slot by its rule (its forms), not by family.
 const isInOrderTo = (x: Slot): boolean => x.forms[0] === 'in order to';
 const isThat = (x: Slot): boolean => x.forms[0] === `${x.forms[1]} that`;
 const isIntro = (x: Slot): boolean => x.family === 'comma' && x.forms[0] === `${x.forms[1]},`;

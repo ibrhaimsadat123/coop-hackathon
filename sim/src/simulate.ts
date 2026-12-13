@@ -138,17 +138,22 @@ function simulate(options: RunOptions, minSyntheticLength = 1) {
   };
 }
 
-/** Full-document leaks of the memo through the biased channel, the leaker always among the candidates. */
-function fullDocument(runs: number, candidates: number, flipRate: number, seed: number) {
+/**
+ * Full-document leaks of the memo, through the biased channel unless --mode random is given. The leaker
+ * is among the candidates unless --leaker-absent is given.
+ */
+function fullDocument(
+  runs: number, candidates: number, flipRate: number, seed: number, mode: Mode, leakerAbsent: boolean,
+) {
   const started = performance.now();
   const { run, sentenceCount, usableSlots, unreadableSlots, rng } = createSimulation({
-    source: { kind: 'memo' }, mode: 'biased', candidates, flipRate, seed, leakerAbsent: false,
+    source: { kind: 'memo' }, mode, candidates, flipRate, seed, leakerAbsent,
   });
   const falseMatches: number[] = [];
   const [row] = run([sentenceCount], runs, rng, falseMatches);
   falseMatches.sort((a, b) => a - b);
   return {
-    runs, candidates, flipRate, seed, biasStrengths: strengths, sentenceCount, usableSlots, unreadableSlots,
+    runs, mode, leakerAbsent, candidates, flipRate, seed, biasStrengths: strengths, sentenceCount, usableSlots, unreadableSlots,
     leakerNamed: row.trueLeakerNamed, innocentsNamed: row.innocentsNamed,
     notNamed: runs - row.trueLeakerNamed - row.innocentsNamed,
     worstFalseMatch: falseMatches.at(-1) ?? null,
@@ -209,7 +214,7 @@ function numberOption(flag: string, value: string | undefined, fallback: number,
 
 const { values } = parseArgs({
   options: {
-    mode: { type: 'string', default: 'random' },
+    mode: { type: 'string' },
     source: { type: 'string', default: 'memo' },
     trials: { type: 'string' },
     candidates: { type: 'string' },
@@ -225,7 +230,7 @@ const { values } = parseArgs({
   },
 });
 
-const { mode } = values;
+const mode = values.mode ?? (values['fulldoc-runs'] !== undefined ? 'biased' : 'random');
 if (mode !== 'random' && mode !== 'biased') throw new Error('Use --mode random or biased');
 if (values.source !== 'memo' && values.source !== 'synthetic') {
   throw new Error('Use --source memo or synthetic');
@@ -242,8 +247,10 @@ mkdirSync(out, { recursive: true });
 if (values['fulldoc-runs'] !== undefined) {
   const runs = numberOption('fulldoc-runs', values['fulldoc-runs'], 20, true);
   if (runs < 1) throw new Error('Use --fulldoc-runs with a positive number');
-  const result = fullDocument(runs, candidates, flipRate, seed);
-  writeFileSync(new URL(`sim-fulldoc-${runs}.json`, out), JSON.stringify(result, null, 2) + '\n');
+  const leakerAbsent = values['leaker-absent'] ?? false;
+  const result = fullDocument(runs, candidates, flipRate, seed, mode, leakerAbsent);
+  const suffix = `${mode === 'biased' ? '' : `-${mode}`}${leakerAbsent ? '-absent' : ''}`;
+  writeFileSync(new URL(`sim-fulldoc-${runs}${suffix}.json`, out), JSON.stringify(result, null, 2) + '\n');
   console.log(JSON.stringify(result, null, 2));
 } else if (values.table || values['table-source'] !== undefined) {
   // --table-source memo gives just the memo row (the synthetic rows take a long time).

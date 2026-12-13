@@ -314,9 +314,16 @@ describe('the two-page demo document (sim/fixtures/demo-memo.txt)', () => {
   const memoCopy = (id: CandidateId): string => render(memo, memoSlots, codeword(key, id, BLOCK, memoSlots));
   const memoRun = (pasted: string) => trace(memo, memoSlots, pasted, key, BLOCK, ids);
 
-  it('has enough usable marks in all three families', () => {
+  it('has enough usable marks in all four families', () => {
     const fams = usableFamilies(memoSlots);
-    expect([...fams.keys()].sort()).toEqual(['comma', 'content', 'word']);
+    expect([...fams.keys()].sort()).toEqual(['comma', 'content-a', 'content-b', 'word']);
+    // The content slots (about 23 or 24) are split in halves that differ by at most one.
+    const a = fams.get('content-a')!.length;
+    const b = fams.get('content-b')!.length;
+    expect(a + b).toBeGreaterThanOrEqual(22);
+    expect(Math.abs(a - b)).toBeLessThanOrEqual(1);
+    expect(a).toBeGreaterThanOrEqual(11);
+    expect(b).toBeGreaterThanOrEqual(11);
     const usable = [...fams.values()].reduce((n, idx) => n + idx.length, 0);
     expect(usable).toBeGreaterThanOrEqual(45);
   });
