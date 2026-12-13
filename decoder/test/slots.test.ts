@@ -7,9 +7,9 @@ describe('findSlots', () => {
   it('finds the long forms in the sample text', () => {
     const s = findSlots(t);
     expect(s.map((x) => t.slice(x.start, x.end))).toEqual(['In order to', 'said that', ', and']);
-    expect(s[0]).toMatchObject({ family: 'in-order-to', original: 0, capitalised: true });
-    expect(s[1]).toMatchObject({ family: 'that', original: 0, capitalised: false });
-    expect(s[2]).toMatchObject({ family: 'serial-comma', original: 0, capitalised: false });
+    expect(s[0]).toMatchObject({ family: 'word', original: 0, capitalised: true });
+    expect(s[1]).toMatchObject({ family: 'word', original: 0, capitalised: false });
+    expect(s[2]).toMatchObject({ family: 'comma', original: 0, capitalised: false });
   });
 
   it('does not propose a slot next to a locked word', () => {
@@ -75,5 +75,38 @@ describe('findSlots', () => {
   it('a long form rejected by a nearby lock does not leave a short form behind', () => {
     expect(findSlots('We will go in order to rest.')).toEqual([]);
     expect(findSlots('However, we paid $5.')).toEqual([]);
+  });
+
+  it('finds content-word swaps in either form', () => {
+    const text = 'The commercial team reviewed the backlog and the operations team examined the leases.';
+    const s = findSlots(text);
+    expect(s.map((x) => text.slice(x.start, x.end))).toEqual(['reviewed', 'examined']);
+    expect(s[0]).toMatchObject({ family: 'content', original: 0, forms: ['reviewed', 'examined'] });
+    expect(s[1]).toMatchObject({ family: 'content', original: 1, forms: ['reviewed', 'examined'] });
+  });
+
+  it('finds the inflected content forms as separate rules', () => {
+    const text = 'Counsel reviews the leases while finance is examining the ledger and reviewing covenants.';
+    const s = findSlots(text);
+    expect(s.map((x) => text.slice(x.start, x.end))).toEqual(['reviews', 'examining', 'reviewing']);
+    expect(s.every((x) => x.family === 'content')).toBe(true);
+  });
+
+  it('binds plans/intends to the word "to" so the noun "plans" is left alone', () => {
+    const verb = 'The deal team plans to review the terms.';
+    expect(findSlots(verb).map((x) => verb.slice(x.start, x.end))).toEqual(['plans to']);
+    expect(findSlots('The plans for the integration are ready.')).toEqual([]);
+  });
+
+  it('keeps a content word out of a slot when a locked word is close by', () => {
+    expect(findSlots('The main risk is $5 now.')).toEqual([]);
+    expect(findSlots('The main risk is the supplier base.')).toHaveLength(1);
+  });
+
+  it('never proposes a "<verb> that" slot directly followed by "that"', () => {
+    expect(findSlots('We confirm that that clause is final.')).toEqual([]);
+    expect(findSlots('We confirm that   That clause is final.')).toEqual([]);
+    expect(findSlots('We confirm that the clause is final.')).toHaveLength(1);
+    expect(findSlots('We confirm that thatched roofs are cheap.')).toHaveLength(1);
   });
 });
