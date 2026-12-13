@@ -55,6 +55,20 @@ describe('codeword', () => {
     expect(four).toBeLessThanOrEqual(600);
   });
 
+  it('gives each slot a one in about half the codewords', () => {
+    const counts = new Array<number>(slots.length).fill(0);
+    for (let n = 0; n < 1000; n++) {
+      const w = codeword(key, `label:s${n}`, 'bv1', slots);
+      w.forEach((v, i) => {
+        counts[i]! += v;
+      });
+    }
+    for (const i of range(0, 13)) {
+      expect(counts[i]).toBeGreaterThanOrEqual(400);
+      expect(counts[i]).toBeLessThanOrEqual(600);
+    }
+  });
+
   it('lists only usable families', () => {
     const f = usableFamilies(slots);
     expect([...f.keys()].sort()).toEqual(['serial-comma', 'that']);

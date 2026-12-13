@@ -46,4 +46,19 @@ describe('render', () => {
     });
     expect(strip(out, outSpans)).toBe(strip(t, slots.map((s) => [s.start, s.end] as [number, number])));
   });
+
+  it('reproduces all-caps and title-case spans for the original codeword', () => {
+    for (const txt of ['IN ORDER TO close, we met.', 'We met Prior To the call.', 'We met PRIOR TO the call.']) {
+      const sl = findSlots(txt);
+      expect(sl.length).toBeGreaterThan(0);
+      expect(render(txt, sl, Uint8Array.from(sl.map((x) => x.original)))).toBe(txt);
+    }
+  });
+
+  it('uppercases the whole replacement when an all-caps span is flipped', () => {
+    const txt = 'IN ORDER TO close, we met.';
+    const sl = findSlots(txt);
+    const cw = Uint8Array.from(sl.map((x) => 1 - x.original));
+    expect(render(txt, sl, cw).startsWith('TO close')).toBe(true);
+  });
 });
