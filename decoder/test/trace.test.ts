@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { candidateIdForLabel, codeword, usableFamilies, type CandidateId } from '../src/codeword.js';
+import { NAMING_LINE } from '../src/score.js';
 import { render } from '../src/render.js';
 import { findSlots } from '../src/slots.js';
 import { countSentences, marksNeeded, moreSentencesNeeded, trace } from '../src/trace.js';
@@ -91,7 +92,7 @@ describe('trace', () => {
     expect(r.verdict).toBe('named');
     expect(r.named).toBe(ids[2]);
     expect(r.candidates[0]!.candidateId).toBe(ids[2]);
-    expect(r.candidates[0]!.falseMatch).toBeLessThan(0.001);
+    expect(r.candidates[0]!.falseMatch).toBeLessThan(NAMING_LINE);
     expect(r.moreSentencesNeeded).toBe(0);
   });
 
@@ -264,6 +265,12 @@ describe('more text needed', () => {
     expect(five).toBeGreaterThanOrEqual(10);
     expect(many).toBeGreaterThanOrEqual(five);
     expect(marksNeeded(5, 0.05)).toBe(five);
+  });
+
+  it('targets 1 in 100,000: a perfect single family needs 21 marks for 5 candidates', () => {
+    // 21 is odd, so the extra slot can sit in either state: 5 / (2 * C(21,10)) = 7.1e-6 < 1e-5.
+    // 20 marks give 5 / C(20,10) = 2.7e-5, not enough. The old 1 in 1,000 line needed only 15.
+    expect(marksNeeded(5, 0)).toBe(21);
   });
 
   it('needs more marks when the flip rate is higher', () => {
