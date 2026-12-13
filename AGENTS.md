@@ -17,6 +17,13 @@ Two humans work on this repo, Ibrahim and Abdullah, each with their own AI agent
 - In the pull request, write what changed and how to check it, in plain words.
 - Never commit secrets. Keys and passwords go in .env, which is git-ignored.
 
+## Coordination
+- GitHub is how Ibrahim and Abdullah coordinate. Nobody relays messages by hand.
+- Before starting work, run `gh issue view 3 --comments` and read the latest comments.
+- Post decisions, findings that change the plan, and PRs that need review as a comment on issue #3,
+  tagging the other person (@abdullahhabibb or @ibrhaimsadat123). Say what changed, why, and what
+  they need to do, if anything.
+
 ## Agent skills
 
 ### Issue tracker
