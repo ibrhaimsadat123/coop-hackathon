@@ -1,6 +1,7 @@
 import { atSentenceStart, isNameAt, tokenLocked, tokenSpans } from './locked.js';
 import type { TokenSpan } from './locked.js';
-import { RULES } from './rules.js';
+import { GUARDS, RULES } from './rules.js';
+import type { SwapContext } from './rules.js';
 import type { Slot, SwapRule } from './types.js';
 
 const WINDOW = 3;
@@ -43,6 +44,25 @@ function followedByThat(text: string, end: number): boolean {
   return /^\s+that(?![A-Za-z0-9])/i.test(text.slice(end));
 }
 
+/** The neighbouring words a rule's guard looks at. Words must be joined by whitespace only. */
+function swapContext(text: string, spans: TokenSpan[], start: number, end: number, form: 0 | 1): SwapContext {
+  const prev = spans.filter((t) => t.end <= start).at(-1);
+  const before = prev !== undefined && /^\s+$/.test(text.slice(prev.end, start)) ? prev.text.toLowerCase() : null;
+  const after: string[] = [];
+  let at = end;
+  for (const t of spans.filter((x) => x.start >= end)) {
+    if (after.length === 3 || !/^\s+$/.test(text.slice(at, t.start))) break;
+    after.push(t.text.toLowerCase());
+    at = t.end;
+  }
+  return { form, before, after, atEnd: text.slice(end).trim() === '' };
+}
+
+/** A match glued to a hyphen or an apostrophe is part of another word or contraction: "know that's", "peer-reviewed". */
+function glued(text: string, start: number, end: number): boolean {
+  return /[-'’]/.test(text[start - 1] ?? '') || /[-'’]/.test(text[end] ?? '');
+}
+
 export function findSlots(text: string, rules: SwapRule[] = RULES): Slot[] {
   const spans = tokenSpans(text);
   const found: Candidate[] = [];
@@ -54,8 +74,12 @@ export function findSlots(text: string, rules: SwapRule[] = RULES): Slot[] {
         const end = start + m[0].length;
         if (rule.id.startsWith('intro-') && !atSentenceStart(text, start)) continue;
         // A rejected match still blocks shorter matches inside it.
+        const guard = GUARDS[rule.id];
         const rejected =
-          touchesLocked(text, spans, start, end) || (isThatRule(rule) && followedByThat(text, end));
+          touchesLocked(text, spans, start, end) ||
+          (isThatRule(rule) && followedByThat(text, end)) ||
+          glued(text, start, end) ||
+          (guard !== undefined && !guard(swapContext(text, spans, start, end, original)));
         found.push({ start, end, rule, original, rejected });
       }
     }
