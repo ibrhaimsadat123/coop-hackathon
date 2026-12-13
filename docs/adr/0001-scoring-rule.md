@@ -17,8 +17,10 @@ so a biased channel could produce a **wrong** naming, not just a weaker one.
    no bias.
 2. **Tiny families are ignored.** Families with fewer than 4 slots are skipped, in both the capacity
    meter and the decoder.
-3. **Missing, not mismatched.** A slot not found in the paste is missing. If 90% or more of a
-   family's found slots are in one state, the whole family is treated as missing.
+3. **Missing, not mismatched.** A slot not found in the paste is missing. If a family has 5 or more
+   found slots and 90% or more of them are in one state, the whole family is treated as missing.
+   With fewer than 5 found slots an honest copy is often uniform, and marks are too scarce to throw
+   away (decided 13 Dec 2026).
 4. **Exact odds.** For each candidate, the chance that an innocent balanced codeword matches at
    least this well is calculated exactly, family by family (a counting formula per family, then the
    families combined), covering both splits of odd families. That chance is multiplied by the number
