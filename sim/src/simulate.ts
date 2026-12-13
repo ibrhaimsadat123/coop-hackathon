@@ -2,10 +2,14 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { align } from '../../decoder/src/align.js';
 import { usableFamilies, type CandidateId } from '../../decoder/src/codeword.js';
-import { NAMING_LINE, score } from '../../decoder/src/score.js';
+import { CONTENT_HALVES } from '../../decoder/src/slots.js';
+import { NAMING_LINE, score, type Score } from '../../decoder/src/score.js';
 import { findSlots } from '../../decoder/src/slots.js';
 import type { Slot } from '../../decoder/src/types.js';
-import { applyChannel, drawTrialCopy, excerpt, seededRng, type ChannelModel } from './channel.js';
+import type { Observation } from '../../decoder/src/score.js';
+import {
+  applyChannel, chooseBias, drawTrialCopy, excerpt, seededRng, type BiasGroups, type ChannelModel,
+} from './channel.js';
 
 type Mode = 'random' | 'biased';
 type Source = { kind: 'memo' } | { kind: 'synthetic'; marksPerSentence: number; families: number };
@@ -67,6 +71,15 @@ interface RunOptions {
   flipRate: number;
   seed: number;
   leakerAbsent: boolean;
+  groups: BiasGroups;
+}
+
+/** What one trial looked like, for callers that want to tally it. */
+interface TrialInfo {
+  leaker: string;
+  bias: ChannelModel['bias'];
+  observations: Observation[];
+  result: Score;
 }
 
 function range(first: number, last: number, step = 1): number[] {
@@ -74,7 +87,7 @@ function range(first: number, last: number, step = 1): number[] {
 }
 
 function createSimulation(options: Omit<RunOptions, 'trials'>) {
-  const { source, mode, candidates, flipRate, seed, leakerAbsent } = options;
+  const { source, mode, candidates, flipRate, seed, leakerAbsent, groups } = options;
   const { slots, sentenceStarts, unreadable } = loadDocument(source);
   const sentenceCount = sentenceStarts.length;
   // Up to the whole document: at the 1 in 100,000 line a leak needs about 40 sentences of the two pages.
@@ -85,8 +98,9 @@ function createSimulation(options: Omit<RunOptions, 'trials'>) {
   let trialCount = 0;
 
   /** namedFalseMatch, if given, collects the falseMatch of the top candidate whenever the true leaker is named. */
-  function run(lengths: number[], trials: number, rng: () => number, namedFalseMatch?: number[]) {
-    const below = (limit: number) => Math.floor(rng() * limit);
+  function run(
+    lengths: number[], trials: number, rng: () => number, namedFalseMatch?: number[], onTrial?: (info: TrialInfo) => void,
+  ) {
     const byLength = lengths.map((sentences) => ({
       sentences, trials: 0, trueLeakerNamed: 0, innocentsNamed: 0,
     }));
@@ -97,15 +111,13 @@ function createSimulation(options: Omit<RunOptions, 'trials'>) {
       const inExcerpt = excerpt(slots, sentenceStarts, row.sentences, rng);
       const channel: ChannelModel = { flipRate };
       if (mode === 'biased' && families.length > 0) {
-        channel.bias = {
-          family: families[below(families.length)],
-          towards: below(2) === 0 ? 0 : 1,
-          strength: strengths[below(strengths.length)],
-        };
+        channel.bias = chooseBias(families, strengths, groups, rng);
       }
       const observations = applyChannel(leakerCodeword, slots, channel, rng)
         .map((mark, index) => inExcerpt[index] && !unreadable.has(index) ? mark : null);
-      const { named, candidates: scored } = score(slots, observations, codewords);
+      const result = score(slots, observations, codewords);
+      const { named, candidates: scored } = result;
+      onTrial?.({ leaker, bias: channel.bias, observations, result });
       row.trials++;
       if (named === leaker) {
         row.trueLeakerNamed++;
@@ -118,7 +130,7 @@ function createSimulation(options: Omit<RunOptions, 'trials'>) {
       ...row, correctNamingRate: row.trials ? row.trueLeakerNamed / row.trials : null,
     }));
   }
-  return { run, sentenceCount, usableSlots, memoLengths, unreadableSlots: unreadable.size, rng: seededRng(seed) };
+  return { run, sentenceCount, usableSlots, memoLengths, unreadableSlots: unreadable.size, rng: seededRng(seed), slots };
 }
 
 const memoNote = 'memo cannot name anyone: innocents = 0 by construction';
@@ -138,24 +150,98 @@ function simulate(options: RunOptions, minSyntheticLength = 1) {
   };
 }
 
+// The decoder sets a family aside when it has at least 5 found slots and 9 in 10 are in one state
+// (score.ts, COLLAPSE_MIN_FOUND and COLLAPSE_NUM/COLLAPSE_DEN). Mirrored here to explain failures;
+// every run is checked against the decoder's own setAside count.
+const COLLAPSE_MIN_FOUND = 5;
+const COLLAPSE_SHARE = 0.9;
+
+function familyView(marks: Observation[], indices: number[]) {
+  const seen = indices.filter((index) => marks[index] !== null);
+  const ones = seen.filter((index) => marks[index] === 1).length;
+  const found = seen.length;
+  const share = found ? Math.max(ones, found - ones) / found : null;
+  const collapsed = found >= COLLAPSE_MIN_FOUND && 10 * Math.max(ones, found - ones) >= 9 * found;
+  return { found, ones, share, collapsed };
+}
+
+const round = (value: number | null) => value === null ? null : Math.round(value * 10_000) / 10_000;
+
 /**
  * Full-document leaks of the memo, through the biased channel unless --mode random is given. The leaker
- * is among the candidates unless --leaker-absent is given.
+ * is among the candidates unless --leaker-absent is given. Runs are tallied by the group that was pushed.
  */
 function fullDocument(
   runs: number, candidates: number, flipRate: number, seed: number, mode: Mode, leakerAbsent: boolean,
+  groups: BiasGroups, listFailures: boolean,
 ) {
   const started = performance.now();
-  const { run, sentenceCount, usableSlots, unreadableSlots, rng } = createSimulation({
-    source: { kind: 'memo' }, mode, candidates, flipRate, seed, leakerAbsent,
+  const { run, sentenceCount, usableSlots, unreadableSlots, rng, slots } = createSimulation({
+    source: { kind: 'memo' }, mode, candidates, flipRate, seed, leakerAbsent, groups,
   });
   const falseMatches: number[] = [];
-  const [row] = run([sentenceCount], runs, rng, falseMatches);
+  const byFamily = new Map<string, number[]>();
+  slots.forEach((slot, index) => byFamily.set(slot.family, [...(byFamily.get(slot.family) ?? []), index]));
+  const usable = usableFamilies(slots);
+  const contentIndices = CONTENT_HALVES.map((half) => byFamily.get(half) ?? []);
+
+  const byGroup: Record<string, { runs: number; leakerNamed: number; innocentsNamed: number }> = {};
+  const failedContent: Record<string, unknown>[] = [];
+  const contentRunsByStrength: Record<string, number> = {};
+  let collapseCheckMismatches = 0;
+  const [row] = run([sentenceCount], runs, rng, falseMatches, ({ leaker, bias, observations, result }) => {
+    const pushed = bias?.families ?? [];
+    const label = !bias ? 'none' : pushed.length > 1 ? 'content' : pushed[0];
+    const tally = (byGroup[label] ??= { runs: 0, leakerNamed: 0, innocentsNamed: 0 });
+    const named = result.named === leaker;
+    tally.runs++;
+    if (named) tally.leakerNamed++;
+    else if (result.named !== null) tally.innocentsNamed++;
+
+    if (pushed.some((family) => (CONTENT_HALVES as readonly string[]).includes(family))) {
+      contentRunsByStrength[bias!.strength] = (contentRunsByStrength[bias!.strength] ?? 0) + 1;
+    }
+
+    const setAside = [...usable.values()].reduce((sum, indices) => {
+      const view = familyView(observations, indices);
+      return sum + (view.collapsed ? view.found : 0);
+    }, 0);
+    if (setAside !== result.setAside) collapseCheckMismatches++;
+
+    if (named || !pushed.some((family) => (CONTENT_HALVES as readonly string[]).includes(family))) return;
+    const halves = contentIndices.map((indices) => familyView(observations, indices));
+    const both = familyView(observations, contentIndices.flat());
+    failedContent.push({
+      group: label, strength: bias!.strength, towards: bias!.towards, verdict: result.verdict,
+      namedInnocent: result.named !== null, keptFound: result.found - result.setAside,
+      contentFound: both.found, contentShare: round(both.share),
+      halves: halves.map((half) => ({ found: half.found, share: round(half.share), collapsed: half.collapsed })),
+      halvesCollapsed: halves.filter((half) => half.collapsed).length,
+    });
+  });
   falseMatches.sort((a, b) => a - b);
+
+  const mean = (values: number[]) => values.length ? round(values.reduce((sum, v) => sum + v, 0) / values.length) : null;
+  const count = (predicate: (failure: Record<string, any>) => boolean) => failedContent.filter(predicate).length;
+  const failureSummary = {
+    failedContentRuns: failedContent.length,
+    contentRunsByStrength,
+    byStrength: Object.fromEntries(strengths.map((strength) => [strength, count((f) => f.strength === strength)])),
+    byHalvesCollapsed: Object.fromEntries([0, 1, 2].map((n) => [n, count((f) => f.halvesCollapsed === n)])),
+    byVerdict: Object.fromEntries(['named', 'shortlist', 'inconclusive'].map((v) => [v, count((f) => f.verdict === v)])),
+    meanContentFound: mean(failedContent.map((f) => f.contentFound as number)),
+    meanContentShare: mean(failedContent.map((f) => f.contentShare as number)),
+    meanKeptFound: mean(failedContent.map((f) => f.keptFound as number)),
+    shareBelow90: count((f) => (f.contentShare as number) < 0.9),
+    shareFrom80To90: count((f) => (f.contentShare as number) >= 0.8 && (f.contentShare as number) < 0.9),
+    anyHalfAbove90ButNotCollapsed: count((f) => (f.halves as { share: number; collapsed: boolean }[]).some((h) => h.share >= 0.9 && !h.collapsed)),
+  };
   return {
-    runs, mode, leakerAbsent, candidates, flipRate, seed, biasStrengths: strengths, sentenceCount, usableSlots, unreadableSlots,
+    runs, mode, groups, leakerAbsent, candidates, flipRate, seed, biasStrengths: strengths, sentenceCount, usableSlots, unreadableSlots,
     leakerNamed: row.trueLeakerNamed, innocentsNamed: row.innocentsNamed,
     notNamed: runs - row.trueLeakerNamed - row.innocentsNamed,
+    byGroup, failureSummary, collapseCheckMismatches,
+    ...(listFailures ? { failedContent } : {}),
     worstFalseMatch: falseMatches.at(-1) ?? null,
     medianFalseMatch: falseMatches[Math.floor(falseMatches.length / 2)] ?? null,
     namingLine: NAMING_LINE,
@@ -227,6 +313,8 @@ const { values } = parseArgs({
     official: { type: 'boolean' },
     'fulldoc-runs': { type: 'string' },
     'leaker-absent': { type: 'boolean' },
+    'bias-groups': { type: 'string' },
+    failures: { type: 'boolean' },
   },
 });
 
@@ -243,13 +331,18 @@ if (flipRate > 1 || seed > 0xffffffff || candidates < 1 || trials < 1) {
   throw new Error('Use a flip rate in [0, 1], a 32-bit unsigned seed, and positive trial and candidate counts');
 }
 
+// Full-document runs default to real groups. Everything else keeps the single-family channel
+// (the numbers in sentences-needed.md and sim-biased.json) unless --bias-groups says otherwise.
+const groups = values['bias-groups'] ?? (values['fulldoc-runs'] !== undefined ? 'real' : 'single');
+if (groups !== 'single' && groups !== 'real') throw new Error('Use --bias-groups single or real');
+
 mkdirSync(out, { recursive: true });
 if (values['fulldoc-runs'] !== undefined) {
   const runs = numberOption('fulldoc-runs', values['fulldoc-runs'], 20, true);
   if (runs < 1) throw new Error('Use --fulldoc-runs with a positive number');
   const leakerAbsent = values['leaker-absent'] ?? false;
-  const result = fullDocument(runs, candidates, flipRate, seed, mode, leakerAbsent);
-  const suffix = `${mode === 'biased' ? '' : `-${mode}`}${leakerAbsent ? '-absent' : ''}`;
+  const result = fullDocument(runs, candidates, flipRate, seed, mode, leakerAbsent, groups, values.failures ?? false);
+  const suffix = `${mode === 'biased' ? '' : `-${mode}`}${leakerAbsent ? '-absent' : ''}${mode === 'biased' && groups === 'real' ? '-real' : ''}`;
   writeFileSync(new URL(`sim-fulldoc-${runs}${suffix}.json`, out), JSON.stringify(result, null, 2) + '\n');
   console.log(JSON.stringify(result, null, 2));
 } else if (values.table || values['table-source'] !== undefined) {
@@ -280,7 +373,7 @@ if (values['fulldoc-runs'] !== undefined) {
     const label = source.kind === 'memo' ? 'Memo' : `m = ${source.marksPerSentence}, k = ${source.families}`;
     const [random, biased] = (['random', 'biased'] as const).map((mode) => {
       const started = performance.now();
-      const result = estimateThreshold({ source, mode, candidates, flipRate, seed, leakerAbsent: false });
+      const result = estimateThreshold({ source, mode, candidates, flipRate, seed, leakerAbsent: false, groups });
       console.error(`${label} ${mode} completed in ${((performance.now() - started) / 1000).toFixed(2)} s`);
       return result;
     });
@@ -290,7 +383,7 @@ if (values['fulldoc-runs'] !== undefined) {
   writeFileSync(new URL(memoOnly ? 'sentences-needed-memo.md' : 'sentences-needed.md', out), markdown);
   console.log(markdown);
 } else if (values.official) {
-  const options = { mode, trials: 100_000, candidates: 5, flipRate, seed } as const;
+  const options = { mode, trials: 100_000, candidates: 5, flipRate, seed, groups } as const;
   const synthetic = { kind: 'synthetic', marksPerSentence: 0.84, families: 2 } as const;
   const result = {
     memo: simulate({ ...options, source: { kind: 'memo' }, leakerAbsent: false }),
@@ -312,7 +405,7 @@ if (values['fulldoc-runs'] !== undefined) {
     throw new Error('Synthetic marks per sentence and family count must be positive');
   }
   const leakerAbsent = values['leaker-absent'] ?? false;
-  const result = simulate({ source, mode, trials, candidates, flipRate, seed, leakerAbsent },
+  const result = simulate({ source, mode, trials, candidates, flipRate, seed, leakerAbsent, groups },
     leakerAbsent ? 10 : 1);
   const json = JSON.stringify(result, null, 2) + '\n';
   const prefix = `sim-${source.kind}${leakerAbsent ? '-absent' : ''}`;

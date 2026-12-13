@@ -1,10 +1,47 @@
 import { codeword, type CandidateId, type Codeword } from '../../decoder/src/codeword.js';
 import type { Observation } from '../../decoder/src/score.js';
+import { CONTENT_HALVES } from '../../decoder/src/slots.js';
 import type { Slot } from '../../decoder/src/types.js';
+
+/**
+ * A push towards one mark. It hits every slot of the listed families. `family` is the old
+ * single-family form and is kept so old callers work; `families` wins when both are given.
+ */
+export interface Bias {
+  family?: string;
+  families?: readonly string[];
+  towards: 0 | 1;
+  strength: number;
+}
 
 export interface ChannelModel {
   flipRate: number;
-  bias?: { family: string; towards: 0 | 1; strength: number };
+  bias?: Bias;
+}
+
+/**
+ * single: the picked family alone, as before the content split (can push content-a alone).
+ * real: a content pick pushes both content halves, because any route that changes synonyms hits both.
+ */
+export type BiasGroups = 'single' | 'real';
+
+/** The families one pick pushes. word and comma are always alone. */
+export function biasedFamilies(family: string, groups: BiasGroups): readonly string[] {
+  return groups === 'real' && (CONTENT_HALVES as readonly string[]).includes(family) ? CONTENT_HALVES : [family];
+}
+
+/**
+ * Draw a bias: a family, a direction and a strength. The draws and their order do not depend on
+ * `groups`, so both modes consume the same random numbers here.
+ */
+export function chooseBias(
+  usable: readonly string[], strengths: readonly number[], groups: BiasGroups, rng: () => number,
+): Bias {
+  const below = (limit: number) => Math.floor(rng() * limit);
+  const family = usable[below(usable.length)];
+  const towards = below(2) === 0 ? 0 : 1;
+  const strength = strengths[below(strengths.length)];
+  return { families: biasedFamilies(family, groups), towards, strength };
 }
 
 export function drawTrialCopy(
@@ -44,9 +81,10 @@ export function seededRng(seed: number): () => number {
 export function applyChannel(
   cw: Codeword, slots: Slot[], { flipRate, bias }: ChannelModel, rng: () => number,
 ): Observation[] {
+  const pushed = bias ? new Set(bias.families ?? (bias.family === undefined ? [] : [bias.family])) : null;
   return slots.map(({ family }, index) => {
     const flipped = cw[index] ^ Number(rng() < flipRate);
-    if (bias && family === bias.family && rng() < bias.strength) return bias.towards;
+    if (bias && pushed!.has(family) && rng() < bias.strength) return bias.towards;
     return flipped as 0 | 1;
   });
 }
