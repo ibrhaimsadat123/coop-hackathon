@@ -1,12 +1,26 @@
 import { expect, test } from 'vitest';
 import type { Slot } from '../../decoder/src/types.js';
-import { applyChannel, excerpt, seededRng } from '../src/channel.js';
+import { applyChannel, drawTrialCopy, excerpt, seededRng } from '../src/channel.js';
 
 const slots: Slot[] = [0, 1, 2, 3].map((id) => ({
   id, start: id * 10, end: id * 10 + 1, family: id < 2 ? 'a' : 'b',
   forms: ['a', 'b'], original: 0, capitalised: false,
 }));
 const marks = Uint8Array.of(0, 1, 1, 0);
+
+test('the absent leaker has a distinct id and codeword', () => {
+  const ids = ['label:a', 'label:b', 'label:c', 'label:d', 'label:e'] as const;
+  const smallDocument = slots.map((slot) => ({ ...slot, family: 'a' }));
+  const rng = seededRng(10);
+  for (let trial = 0; trial < 20; trial++) {
+    const { leaker, leakerCodeword, codewords } = drawTrialCopy(ids, smallDocument, true, trial, rng);
+    expect([...codewords.keys()]).toEqual(ids);
+    expect(codewords.has(leaker)).toBe(false);
+    for (const candidateCodeword of codewords.values()) {
+      expect(candidateCodeword).not.toEqual(leakerCodeword);
+    }
+  }
+});
 
 test('a zero flip rate preserves all marks', () => {
   expect(applyChannel(marks, slots, { flipRate: 0 }, () => 0)).toEqual([0, 1, 1, 0]);

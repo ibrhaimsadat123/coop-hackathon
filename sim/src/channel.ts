@@ -1,10 +1,33 @@
-import type { Codeword } from '../../decoder/src/codeword.js';
+import { codeword, type CandidateId, type Codeword } from '../../decoder/src/codeword.js';
 import type { Observation } from '../../decoder/src/score.js';
 import type { Slot } from '../../decoder/src/types.js';
 
 export interface ChannelModel {
   flipRate: number;
   bias?: { family: string; towards: 0 | 1; strength: number };
+}
+
+export function drawTrialCopy(
+  ids: readonly CandidateId[], slots: Slot[], leakerAbsent: boolean, trial: number, rng: () => number,
+) {
+  const below = (limit: number) => Math.floor(rng() * limit);
+  const key = Buffer.alloc(32);
+  for (let attempt = 0; attempt < 100; attempt++) {
+    for (let offset = 0; offset < key.length; offset += 4) {
+      key.writeUInt32LE(below(0x100000000), offset);
+    }
+    const version = `simulation-${trial}-${below(0x100000000)}`;
+    const leaker = leakerAbsent ? 'label:absent-leaker' : ids[below(ids.length)];
+    const codewords = new Map(ids.map((id) => [id, codeword(key, id, version, slots)]));
+    if (!leakerAbsent) return { leaker, leakerCodeword: codewords.get(leaker)!, codewords };
+
+    const leakerCodeword = codeword(key, leaker, version, slots);
+    // A different id can yield identical marks on a small document. Redraw the trial.
+    if ([...codewords.values()].every((word) => !word.every((mark, index) => mark === leakerCodeword[index]))) {
+      return { leaker, leakerCodeword, codewords };
+    }
+  }
+  throw new Error('Could not draw a distinct absent leaker codeword after 100 attempts');
 }
 
 /** Mulberry32, returning a number in [0, 1). */
