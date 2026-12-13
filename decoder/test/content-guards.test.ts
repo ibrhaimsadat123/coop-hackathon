@@ -544,3 +544,13 @@ describe('demo memo', () => {
     expect(slots.map((s) => `${s.family}:${memo.slice(s.start, s.end)}`)).toEqual(DEMO_SLOTS);
   });
 });
+
+describe('quotation marks: a quote is someone\'s exact words', () => {
+  const m = (t: string): string[] => findSlots(t).map((s) => t.slice(s.start, s.end));
+
+  it('refuses a content swap inside a quote and keeps it outside', () => {
+    expect(m('The memo said "the main risk is low" last week.')).toEqual([]);
+    expect(m('The memo said the main risk is low last week.')).toEqual(['main']);
+    expect(m('The panel said \u201Cthe main risk is low\u201D and left.')).toEqual([]);
+  });
+});
