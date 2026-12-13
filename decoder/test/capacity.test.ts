@@ -5,8 +5,9 @@ import { codeword } from '../src/codeword.js';
 import { align } from '../src/align.js';
 import { render } from '../src/render.js';
 import { findSlots } from '../src/slots.js';
-import { copiesDistinguishable, marksNeeded, trace } from '../src/trace.js';
-import { readableMarks } from '../src/readable.js';
+import { trace } from '../src/trace.js';
+import { copiesDistinguishable, leakNeeded, type FamilyReach } from '../src/reach.js';
+import { readableFamilies, readableMarks } from '../src/readable.js';
 import type { Slot } from '../src/types.js';
 
 const memo = readFileSync(new URL('../../sim/fixtures/demo-memo.txt', import.meta.url), 'utf8');
@@ -88,33 +89,40 @@ describe('capacity on the two-page demo document', () => {
     expect(refuse.level).toBe('refuse');
     expect(refuse.refused).toMatch(/Too few marks/);
     expect(refuse.text.warning).toBe(refuse.refused);
-    expect(refuse.text.meter).toMatch(METER);
+    expect(refuse.leakSentencesNeeded).toBeNull();
+    expect(refuse.text.meter).toMatch(/^54 marks, tells apart [\d,]+ copies at 1 in 100,000, even a leak of the whole text is not enough$/);
   });
 
-  it('uses the same odds code as trace: marks needed and copies told apart agree', () => {
+  it('uses the real families and the same odds code as trace', () => {
     const r = capacity(memo, memoSlots, 5);
-    const need = marksNeeded(5)!;
-    expect(r.leakSentencesNeeded).toBe(Math.ceil(need / r.marksPerSentence));
-    // M copies pass the line with these marks, and one more copy does not
+    const fams = readableFamilies(memo, memoSlots);
+    expect(fams).toHaveLength(4);
+    expect(fams.reduce((n, f) => n + f.readable, 0)).toBe(r.usableMarks);
+    expect(r.leakSentencesNeeded).toBe(leakNeeded(fams, r.sentences, 5)!.sentences);
+    expect(r.copiesDistinguishable).toBe(copiesDistinguishable(fams));
+    // M copies pass the line with the whole text, and one more copy does not
     const m = r.copiesDistinguishable;
-    expect(m).toBeGreaterThan(0);
-    expect(marksNeeded(m)!).toBeLessThanOrEqual(r.usableMarks);
-    expect(marksNeeded(m + 1)!).toBeGreaterThan(r.usableMarks);
+    expect(leakNeeded(fams, r.sentences, m)).not.toBeNull();
+    expect(leakNeeded(fams, r.sentences, m + 1)).toBeNull();
+    expect(m).toBeLessThan(1e6); // the one-family model said 26 million; four real families allow about 550,000
   });
 });
 
 describe('copiesDistinguishable', () => {
+  const one = (marks: number): FamilyReach[] => [{ n: marks, readable: marks }];
+
   it('is 0 below 10 marks, grows with marks, shrinks with the flip rate', () => {
-    expect(copiesDistinguishable(9)).toBe(0);
-    expect(copiesDistinguishable(21, 0)).toBeGreaterThanOrEqual(5);
-    expect(copiesDistinguishable(20, 0)).toBeLessThan(5);
-    expect(copiesDistinguishable(40)).toBeGreaterThan(copiesDistinguishable(30));
-    expect(copiesDistinguishable(40, 0.1)).toBeLessThan(copiesDistinguishable(40, 0.05));
-    expect(copiesDistinguishable(40, 0.5)).toBe(0);
+    expect(copiesDistinguishable(one(9))).toBe(0);
+    expect(copiesDistinguishable(one(21), 0)).toBeGreaterThanOrEqual(5);
+    expect(copiesDistinguishable(one(20), 0)).toBeLessThan(5);
+    expect(copiesDistinguishable(one(40))).toBeGreaterThan(copiesDistinguishable(one(30)));
+    expect(copiesDistinguishable(one(40), 0.1)).toBeLessThan(copiesDistinguishable(one(40), 0.05));
+    expect(copiesDistinguishable(one(40), 0.5)).toBe(0);
+    expect(copiesDistinguishable([])).toBe(0);
   });
 
   it('is capped at a billion', () => {
-    expect(copiesDistinguishable(200)).toBe(1e9);
+    expect(copiesDistinguishable(one(200))).toBe(1e9);
   });
 });
 
@@ -181,13 +189,14 @@ describe('capacity refuses', () => {
   it('a text with too few marks, with a reason that gives the numbers (refuse), and a marginal one (warn)', () => {
     const few = firstOfEach(memoSlots, 6);
     const r = capacity(memo, few, 5);
-    expect(r.usableMarks).toBeLessThan(marksNeeded(5)!);
+    expect(leakNeeded(readableFamilies(memo, few), r.sentences, 5)).toBeNull();
     expect(r.level).toBe('refuse');
     expect(r.refused).toMatch(/Too few marks/);
     expect(r.refused).toContain(`${r.usableMarks} readable marks`);
     const marginal = capacity(memo, firstOfEach(memoSlots, 10), 5);
-    expect(marginal.usableMarks).toBeGreaterThanOrEqual(marksNeeded(5)!);
-    expect(marginal.usableMarks).toBeLessThan(marksNeeded(5)! * 1.5);
+    const needed = leakNeeded(readableFamilies(memo, firstOfEach(memoSlots, 10)), marginal.sentences, 5)!;
+    expect(marginal.usableMarks).toBeGreaterThanOrEqual(needed.marks);
+    expect(marginal.usableMarks).toBeLessThan(needed.marks * 1.5);
     expect(marginal.level).toBe('warn');
     expect(marginal.refused).toBeNull();
     expect(marginal.text.warning).toMatch(/Marginal/);

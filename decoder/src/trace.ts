@@ -5,9 +5,9 @@
  */
 import { align } from './align.js';
 import { codeword, usableFamilies, type Candidate, type CandidateId, type Codeword } from './codeword.js';
-import { logFamilyMatchDist, logTailAtLeast } from './odds.js';
-import { checkSlots, readableMarks } from './readable.js';
-import { NAMING_LINE, score, type Score } from './score.js';
+import { leakNeeded } from './reach.js';
+import { checkSlots, readableFamilies } from './readable.js';
+import { score, type Score } from './score.js';
 import type { Slot } from './types.js';
 
 export interface TraceResult extends Score {
@@ -22,74 +22,6 @@ export interface TraceResult extends Score {
     moreText: string;
     disclaimer: 'Evidence, not proof.';
   };
-}
-
-/** Until the real copy tests (Task 10) measure it: 1 mark in 20 changes on the way. */
-export const DEFAULT_FLIP_RATE = 0.05;
-/** score.ts never names anyone with fewer kept marks than this. */
-const MIN_MARKS = 10;
-const MAX_MARKS = 200;
-
-const marksCache = new Map<string, number | null>();
-
-/**
- * The smallest number of marks for which a leak that flips `flipRate` of them would reach the
- * 1 in 100,000 line with this many candidates, using the same exact balanced odds as score.ts.
- * Null if even MAX_MARKS marks cannot get there. Pure, so capacity can reuse it.
- */
-export function marksNeeded(candidateCount: number, flipRate: number = DEFAULT_FLIP_RATE): number | null {
-  const n = Math.max(1, Math.floor(candidateCount));
-  if (!(flipRate >= 0 && flipRate < 0.5)) return null;
-  const cacheKey = `${n}|${flipRate}`;
-  if (marksCache.has(cacheKey)) return marksCache.get(cacheKey)!;
-  let result: number | null = null;
-  for (let m = MIN_MARKS; m <= MAX_MARKS; m++) {
-    const flips = Math.ceil(m * flipRate - 1e-9);
-    const dist = logFamilyMatchDist({ n: m, ones: Math.ceil(m / 2), zeros: Math.floor(m / 2) });
-    const logFalse = Math.log(n) + logTailAtLeast(dist, m - flips);
-    if (logFalse < Math.log(NAMING_LINE)) {
-      result = m;
-      break;
-    }
-  }
-  marksCache.set(cacheKey, result);
-  return result;
-}
-
-/**
- * Whole sentences still needed, given the marks already read and how many marks a sentence carries.
- * Null when more text cannot help (no marks per sentence) or the line cannot be reached.
- */
-export function moreSentencesNeeded(
-  marksHave: number,
-  marksPerSentence: number,
-  candidateCount: number,
-  flipRate: number = DEFAULT_FLIP_RATE,
-): number | null {
-  if (!(marksPerSentence > 0) || !Number.isFinite(marksPerSentence)) return null;
-  const need = marksNeeded(candidateCount, flipRate);
-  if (need === null) return null;
-  return Math.ceil(Math.max(0, need - marksHave) / marksPerSentence);
-}
-
-/** Above this many copies the meter just says "more than". */
-export const MAX_COPIES = 1e9;
-
-/**
- * The largest number of copies a text with this many readable marks can tell apart at the naming
- * line, when a full leak of it has `flipRate` of its marks changed on the way. The inverse of
- * marksNeeded, from the same exact odds. 0 if the marks are too few to name anyone at all (fewer
- * than MIN_MARKS); MAX_COPIES if it is more than that.
- */
-export function copiesDistinguishable(marks: number, flipRate: number = DEFAULT_FLIP_RATE): number {
-  const m = Math.min(Math.floor(marks), MAX_MARKS);
-  if (!(flipRate >= 0 && flipRate < 0.5) || !(m >= MIN_MARKS)) return 0;
-  const flips = Math.ceil(m * flipRate - 1e-9);
-  const dist = logFamilyMatchDist({ n: m, ones: Math.ceil(m / 2), zeros: Math.floor(m / 2) });
-  // n copies pass while n * tail < NAMING_LINE.
-  const logLimit = Math.log(NAMING_LINE) - logTailAtLeast(dist, m - flips);
-  if (logLimit >= Math.log(MAX_COPIES)) return MAX_COPIES;
-  return Math.max(0, Math.ceil(Math.exp(logLimit) - 1e-9) - 1);
 }
 
 /** Sentences end at . ! or ? (and any closing quote or bracket) followed by white space. */
@@ -140,12 +72,16 @@ export function trace(
   const result = score(slots, align(text, slots, pasted), codewords);
 
   const usable = [...usableFamilies(slots).values()].reduce((n, idx) => n + idx.length, 0);
-  // Marks per sentence counts only marks align can read, the same count the capacity meter uses.
-  const marksPerSentence = readableMarks(text, slots) / Math.max(1, countSentences(text));
+  // The marks a leak needs come from the real families, readable ones only: the same figure the
+  // capacity meter uses. What is still missing is turned into sentences at the text's own density.
+  const families = readableFamilies(text, slots);
+  const readable = families.reduce((n, f) => n + f.readable, 0);
+  const sentenceCount = Math.max(1, countSentences(text));
+  const need = leakNeeded(families, sentenceCount, candidates.length);
   const more =
-    result.verdict === 'named'
-      ? 0
-      : moreSentencesNeeded(result.found - result.setAside, marksPerSentence, candidates.length);
+    result.verdict === 'named' || need === null
+      ? null
+      : Math.ceil(Math.max(0, need.marks - (result.found - result.setAside)) / (readable / sentenceCount));
 
   const best = result.candidates[0];
   const runner = result.candidates[1];

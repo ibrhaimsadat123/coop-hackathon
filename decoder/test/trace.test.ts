@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { candidateIdForLabel, codeword, usableFamilies, type Candidate, type CandidateId } from '../src/codeword.js';
 import { NAMING_LINE } from '../src/score.js';
 import { render } from '../src/render.js';
+import { readableFamilies } from '../src/readable.js';
 import { findSlots } from '../src/slots.js';
-import { countSentences, marksNeeded, moreSentencesNeeded, trace } from '../src/trace.js';
+import { countSentences, trace } from '../src/trace.js';
+import { leakNeeded, type FamilyReach } from '../src/reach.js';
 
 /**
  * A purpose-built leak for the detailed trace tests (cuts, repeats, reformatting, wording). It is plain prose
@@ -362,43 +364,50 @@ describe('candidates and names', () => {
 });
 
 describe('more text needed', () => {
-  it('uses a flip rate of 0.05 and a larger candidate count needs at least as many marks', () => {
-    const five = marksNeeded(5)!;
-    const many = marksNeeded(500)!;
-    expect(five).toBeGreaterThanOrEqual(10);
-    expect(many).toBeGreaterThanOrEqual(five);
-    expect(marksNeeded(5, 0.05)).toBe(five);
-  });
+  const one = (marks: number): FamilyReach[] => [{ n: marks, readable: marks }];
 
-  it('targets 1 in 100,000: a perfect single family needs 21 marks for 5 candidates', () => {
+  it('targets 1 in 100,000: a perfect single family of 21 marks names one of 5, 20 marks do not', () => {
     // 21 is odd, so the extra slot can sit in either state: 5 / (2 * C(21,10)) = 7.1e-6 < 1e-5.
     // 20 marks give 5 / C(20,10) = 2.7e-5, not enough. The old 1 in 1,000 line needed only 15.
-    expect(marksNeeded(5, 0)).toBe(21);
+    expect(leakNeeded(one(21), 21, 5, 0)).toEqual({ sentences: 21, marks: 21 });
+    expect(leakNeeded(one(20), 20, 5, 0)).toBeNull();
   });
 
-  it('needs more marks when the flip rate is higher', () => {
-    expect(marksNeeded(5, 0.15)!).toBeGreaterThan(marksNeeded(5, 0.05)!);
+  it('needs more sentences for more candidates, and more for a higher flip rate', () => {
+    const fams: FamilyReach[] = [{ n: 18, readable: 17 }, { n: 12, readable: 12 }, { n: 11, readable: 11 }, { n: 14, readable: 14 }];
+    const at = (n: number, flip?: number) => leakNeeded(fams, 67, n, flip)!.sentences;
+    expect(at(5)).toBeLessThanOrEqual(at(50));
+    expect(at(50)).toBeLessThan(at(500));
+    expect(at(5, 0.1)).toBeGreaterThan(at(5, 0.05));
   });
 
-  it('gives null when no amount of text can reach the line', () => {
-    expect(marksNeeded(5, 0.5)).toBeNull();
+  it('uses the real families: four families need more marks than one family of the same size', () => {
+    const four: FamilyReach[] = [{ n: 14, readable: 14 }, { n: 14, readable: 14 }, { n: 13, readable: 13 }, { n: 13, readable: 13 }];
+    const single = leakNeeded(one(54), 54, 5)!;
+    const real = leakNeeded(four, 54, 5)!;
+    expect(real.marks).toBeGreaterThan(single.marks);
   });
 
-  it('turns missing marks into whole sentences, rounded up', () => {
-    const need = marksNeeded(5)!;
-    expect(moreSentencesNeeded(need, 1.5, 5)).toBe(0);
-    expect(moreSentencesNeeded(need + 1, 1.5, 5)).toBe(0);
-    expect(moreSentencesNeeded(0, 1, 5)).toBe(need);
-    expect(moreSentencesNeeded(0, 2, 5)).toBe(Math.ceil(need / 2));
-    expect(moreSentencesNeeded(need - 1, 1.5, 5)).toBe(1);
+  it('never rounds up what a leak holds: the marks counted are at most the share of the text', () => {
+    const fams: FamilyReach[] = [{ n: 18, readable: 17 }, { n: 12, readable: 12 }, { n: 11, readable: 11 }, { n: 14, readable: 14 }];
+    const r = leakNeeded(fams, 67, 5)!;
+    expect(r.marks).toBeLessThanOrEqual((54 * r.sentences) / 67 + 1e-9);
   });
 
-  it('gives null with no marks per sentence', () => {
-    expect(moreSentencesNeeded(0, 0, 5)).toBeNull();
+  it('gives null when the whole text cannot reach the line, or has no marks, or the flip rate is hopeless', () => {
+    expect(leakNeeded(one(54), 54, 5, 0.5)).toBeNull();
+    expect(leakNeeded([], 10, 5)).toBeNull();
+    expect(leakNeeded(one(9), 9, 1, 0)).toBeNull(); // fewer than 10 marks never name anyone
+    expect(leakNeeded(one(54), 54, 1e12)).toBeNull();
   });
 
-  it('asks for more sentences when there are more candidates', () => {
-    expect(moreSentencesNeeded(0, 1, 500)!).toBeGreaterThanOrEqual(moreSentencesNeeded(0, 1, 5)!);
+  it('a trace of an inconclusive paste says how many more sentences, from the same figures as the meter', () => {
+    const r = run('');
+    const fams = readableFamilies(TEXT, slots);
+    const marks = fams.reduce((n, f) => n + f.readable, 0);
+    const need = leakNeeded(fams, SENTENCES.length, cands.length)!;
+    expect(r.moreSentencesNeeded).toBe(Math.ceil(need.marks / (marks / SENTENCES.length)));
+    expect(r.moreSentencesNeeded).toBeGreaterThan(0);
   });
 
   it('counts sentences', () => {

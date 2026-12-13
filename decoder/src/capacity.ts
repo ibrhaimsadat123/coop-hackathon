@@ -1,16 +1,11 @@
 /**
  * The capacity meter: how much a block can do, as figures and ready-made strings (ADR 0001, point 6).
- * It uses the same odds code as trace (marksNeeded, copiesDistinguishable in trace.ts), so the
+ * It works from the block's real families with the same exact odds as trace (reach.ts), so the
  * meter and a real trace never disagree about what 1 in 100,000 takes.
  */
-import { readableMarks } from './readable.js';
-import {
-  copiesDistinguishable,
-  countSentences,
-  MAX_COPIES,
-  marksNeeded,
-  moreSentencesNeeded,
-} from './trace.js';
+import { copiesDistinguishable, leakNeeded, MAX_COPIES } from './reach.js';
+import { readableFamilies } from './readable.js';
+import { countSentences } from './trace.js';
 import type { Slot } from './types.js';
 
 export interface CapacityReport {
@@ -25,9 +20,9 @@ export interface CapacityReport {
   marksPerSentence: number;
   /** The candidate count this report was made for. */
   candidateCount: number;
-  /** The most copies this text tells apart at 1 in 100,000 (capped at 1,000,000,000). */
+  /** The most copies a leak of the whole text tells apart at 1 in 100,000 (capped at 1,000,000,000). */
   copiesDistinguishable: number;
-  /** Sentences of leaked text needed to name one of candidateCount copies; null when no amount helps. */
+  /** Sentences of leaked text needed to name one of candidateCount copies; null when even the whole text is not enough. */
   leakSentencesNeeded: number | null;
   text: {
     /** "N marks, tells apart M copies at 1 in 100,000, a leak needs about X sentences". */
@@ -85,11 +80,12 @@ export function capacity(text: string, slots: Slot[], candidateCount: number): C
   const words = text.match(/[\p{L}\p{N}']+/gu)?.length ?? 0;
   const english = looksEnglish(text);
   const sentences = countSentences(text);
-  const usableMarks = readableMarks(text, slots);
+  const families = readableFamilies(text, slots);
+  const usableMarks = families.reduce((n, f) => n + f.readable, 0);
   const marksPerSentence = usableMarks / Math.max(1, sentences);
-  const copies = copiesDistinguishable(usableMarks);
-  const need = marksNeeded(candidates);
-  const leak = moreSentencesNeeded(0, marksPerSentence, candidates);
+  const copies = copiesDistinguishable(families);
+  const need = leakNeeded(families, sentences, candidates);
+  const leak = need === null ? null : need.sentences;
 
   const base = { english, sentences, usableMarks, marksPerSentence, candidateCount: candidates, copiesDistinguishable: copies, leakSentencesNeeded: leak };
   const refuse = (reason: string, meter?: string): CapacityReport => ({
@@ -101,7 +97,7 @@ export function capacity(text: string, slots: Slot[], candidateCount: number): C
   function numbers(): string {
     const marks = `${fmt(usableMarks)} ${plural(usableMarks, 'mark', 'marks')}`;
     const apart = `tells apart ${copies >= MAX_COPIES ? 'more than ' : ''}${fmt(copies)} ${plural(copies, 'copy', 'copies')} at 1 in 100,000`;
-    const leakText = leak === null ? 'a leak cannot be named from this text' : `a leak needs about ${fmt(leak)} ${plural(leak, 'sentence', 'sentences')}`;
+    const leakText = leak === null ? 'even a leak of the whole text is not enough' : `a leak needs about ${fmt(leak)} ${plural(leak, 'sentence', 'sentences')}`;
     return `${marks}, ${apart}, ${leakText}`;
   }
 
@@ -117,22 +113,22 @@ export function capacity(text: string, slots: Slot[], candidateCount: number): C
       `This text is too short to mark (${fmt(sentences)} ${plural(sentences, 'sentence', 'sentences')}, ${fmt(words)} ${plural(words, 'word', 'words')}; at least ${MIN_SENTENCES} sentences and ${MIN_WORDS} words are needed). A leak of it could not carry enough marks to name one copy.`,
     );
   }
-  if (need === null || leak === null) {
+  if (usableMarks === 0) {
     return refuse('No amount of this text can name one copy: it has no readable marks.', 'No capacity figure: the text has no readable marks.');
   }
-  if (usableMarks < need) {
+  if (need === null) {
     return refuse(
-      `Too few marks: this text has ${fmt(usableMarks)} readable ${plural(usableMarks, 'mark', 'marks')}, and naming one of ${fmt(candidates)} ${plural(candidates, 'copy', 'copies')} at 1 in 100,000 takes about ${fmt(need)}, even from a leak of the whole text. Add swaps or give fewer copies.`,
+      `Too few marks: this text has ${fmt(usableMarks)} readable ${plural(usableMarks, 'mark', 'marks')}, which cannot name one of ${fmt(candidates)} ${plural(candidates, 'copy', 'copies')} at 1 in 100,000, even from a leak of the whole text. Add swaps or give fewer copies.`,
     );
   }
-  if (usableMarks < need * WARN_BELOW) {
+  if (usableMarks < need.marks * WARN_BELOW) {
     return {
       ...base,
       refused: null,
       level: 'warn',
       text: {
         meter: numbers(),
-        warning: `Marginal: a leak would have to include almost the whole text (about ${fmt(leak)} of ${fmt(sentences)} sentences) to name one of ${fmt(candidates)} ${plural(candidates, 'copy', 'copies')}. Add swaps or give fewer copies.`,
+        warning: `Marginal: a leak would have to include almost the whole text (about ${fmt(need.sentences)} of ${fmt(sentences)} sentences) to name one of ${fmt(candidates)} ${plural(candidates, 'copy', 'copies')}. Add swaps or give fewer copies.`,
       },
     };
   }

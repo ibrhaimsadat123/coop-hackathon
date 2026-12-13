@@ -1,22 +1,32 @@
 /**
- * How many marks of a block `align` can read back from a copy. The capacity meter and the "more
- * text needed" line of a trace both use this one count, so they agree.
+ * Which marks of a block `align` can read back from a copy, per family. The capacity meter and the
+ * "more text needed" line of a trace both start from this, so they agree.
  */
 import { align } from './align.js';
 import { usableFamilies } from './codeword.js';
+import type { FamilyReach } from './reach.js';
 import type { Slot } from './types.js';
 
 /**
- * Slots that carry a mark a trace can use: they belong to a family of at least 4 slots (ADR 0001,
- * point 2), and `align` can read them back, which means their surrounding text points at one
- * place only. Read from the author's own text, which is what a copy is cut from.
+ * The families a trace can use, each with its size and how many of its slots `align` can read back
+ * (their surrounding text points at one place only), read from the author's own text, which is
+ * what a copy is cut from. Families of fewer than 4 slots are left out (ADR 0001, point 2).
  * Works on any subset of the slots findSlots proposed: families come from the stored slots.
  */
-export function readableMarks(text: string, slots: Slot[]): number {
+export function readableFamilies(text: string, slots: Slot[]): FamilyReach[] {
   checkSlots(text, slots);
-  const usable = new Set([...usableFamilies(slots).values()].flat());
-  if (usable.size === 0) return 0;
-  return align(text, slots, text).filter((seen, i) => seen !== null && usable.has(i)).length;
+  const families = usableFamilies(slots);
+  if (families.size === 0) return [];
+  const seen = align(text, slots, text);
+  return [...families.keys()].sort().map((family) => {
+    const idx = families.get(family)!;
+    return { n: idx.length, readable: idx.filter((i) => seen[i] !== null).length };
+  });
+}
+
+/** Marks a trace can read back: the readable slots of all usable families. */
+export function readableMarks(text: string, slots: Slot[]): number {
+  return readableFamilies(text, slots).reduce((n, f) => n + f.readable, 0);
 }
 
 /**
