@@ -24,8 +24,9 @@ so a biased channel could produce a **wrong** naming, not just a weaker one.
 4. **Exact odds.** For each candidate, the chance that an innocent balanced codeword matches at
    least this well is calculated exactly, family by family (a counting formula per family, then the
    families combined), covering both splits of odd families. That chance is multiplied by the number
-   of candidates.
-5. **Naming rule.** Name a candidate only if (a) that multiplied figure is below 1 in 1,000 and
+   of candidates. The candidates are always every copy ever issued for the block version (every label
+   and every logged viewer), so the leaker is always among them.
+5. **Naming rule.** Name a candidate only if (a) that multiplied figure is below 1 in 100,000 and
    (b) the runner-up's figure is at least 100 times worse. Otherwise show a ranked shortlist labelled
    "not enough evidence", or "inconclusive" if nothing stands out.
 6. **One maths.** The capacity meter and `trace` use the same code. The measured flip rate affects
@@ -35,6 +36,10 @@ so a biased channel could produce a **wrong** naming, not just a weaker one.
 
 ## Consequences
 
+- **Why 1 in 100,000 (decided 13 Dec 2026, was 1 in 1,000).** If the leaker is not a candidate, the line
+  is roughly how often an innocent gets named per trace: simulations showed about 60 in 100,000 at
+  1 in 1,000, against about 0.5 in 100,000 at 1 in 100,000. Tracing against every issued copy keeps the
+  leaker in the list. The cost is about 10 more sentences of leaked text, so the target is a page.
 - Slightly harder maths than the 50/50 coin model, all inside `decoder/`.
 - A biased channel costs capacity (families get set aside) but cannot frame an innocent. The
   biased-channel simulation on the kill list checks this.
