@@ -135,6 +135,15 @@ Teamwork Graph "viewed page" data.
 - Atlassian's acceptable use policy bans using its services to "track, monitor, or surveil others"
   and bans "hidden text". The visible banner, the notice line and the outsider-first story reduce
   this risk but do not remove it.
+- Our acceptable-use decisions:
+  - The outsider label path leads: the demo and the pitch start with copies the author issues to
+    named outsiders (a law firm, a board member's adviser), not with watching staff.
+  - The per-viewer path is off by default. A site admin has to opt in before any block can use it.
+  - We ask the organizers on Devpost whether the per-viewer path fits the acceptable use policy,
+    and follow their answer.
+- Precedents we point to: Confluence's own watermarking, which stamps the viewer's user id on
+  exported and viewed content, and Confluence page analytics, which already shows authors a list
+  of who viewed a page.
 - Harmless-only swaps will not survive a rewrite. That is fine as long as the app honestly says "inconclusive".
 
 ## Who owns what

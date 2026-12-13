@@ -17,6 +17,9 @@ real name ("Sarah Khan, Deloitte").
   viewers and what the author types"**, not "no personal data".
 - **Copies are never stored.** They are rebuilt from the key, the candidate id and the block version id.
 - **Retention:** viewer log entries are deleted after 90 days.
+- **Forge user privacy:** the viewer log stores Atlassian account ids, so Forge's user privacy
+  guidelines apply. We report the stored account ids through the personal data reporting API, and we
+  erase a viewer's entries when the API says their account has closed.
 - **Delete everything** removes, for **every version** of the block: the key, the original text, the
   labels, the viewer log, the issue log and the traces. After that, no copy of any version can be
   rebuilt or traced.
