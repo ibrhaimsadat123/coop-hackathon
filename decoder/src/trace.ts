@@ -43,15 +43,47 @@ const NO_NAME = '(no name)';
 const MAX_NAME = 80;
 
 /**
- * A name as the author should see it: white space (line breaks included) collapsed to single
- * spaces, bidi controls and zero-width and other invisible format characters removed (they could
- * reorder or hide text in a sentence), cut to 80 characters, and "(no name)" if nothing is left.
+ * Characters that show nothing: control and format characters (bidi controls, zero-width), anything
+ * Unicode marks default-ignorable (soft hyphen, combining grapheme joiner, Hangul fillers such as
+ * U+3164, variation selectors) and the braille blank U+2800. They are the same as nothing in a name.
+ */
+const INVISIBLE = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]/gu;
+/** The two invisible characters an emoji needs: the joiner between its parts and the selector after a symbol. */
+const KEEP = new Set(['\u200D', '\uFE0F']);
+const strayJoiner = /(?<![\p{Extended_Pictographic}\uFE0F])\u200D|\u200D(?!\p{Extended_Pictographic})/gu;
+const strayVariation = /(?<!\p{Extended_Pictographic})\uFE0F/gu;
+
+/** Cuts at a whole grapheme (an emoji is never split), to at most `max` characters including the ellipsis. */
+function cutName(name: string, max: number): string {
+  if ([...name].length <= max && [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(name)].length <= max) return name;
+  let out = '';
+  let units = 0;
+  for (const { segment } of new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(name)) {
+    const size = [...segment].length;
+    if (units + size > max - 1) break;
+    out += segment;
+    units += size;
+  }
+  return `${out.trimEnd()}…`;
+}
+
+/**
+ * A name as the author should see it: in composed form (NFC, so "José" typed two ways is one name),
+ * white space (line breaks included) collapsed to single spaces, invisible characters removed
+ * (they could reorder or hide text in a sentence; only the joiner and selector inside a real emoji
+ * stay), cut to 80 characters at a whole grapheme, and "(no name)" if nothing visible is left.
  */
 function cleanName(raw: string): string {
-  const name = raw.replace(/\s+/gu, ' ').replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/gu, ' ').trim();
-  const chars = [...name];
-  const cut = chars.length > MAX_NAME ? `${chars.slice(0, MAX_NAME - 1).join('').trimEnd()}…` : name;
-  return cut || NO_NAME;
+  const name = raw
+    .normalize('NFC')
+    .replace(/\s+/gu, ' ')
+    .replace(INVISIBLE, (ch) => (KEEP.has(ch) ? ch : ''))
+    .replace(strayJoiner, '')
+    .replace(strayVariation, '')
+    .normalize('NFC')
+    .replace(/\s+/gu, ' ')
+    .trim();
+  return cutName(name, MAX_NAME) || NO_NAME;
 }
 
 /**

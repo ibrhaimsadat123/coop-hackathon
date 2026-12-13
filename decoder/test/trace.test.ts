@@ -346,14 +346,20 @@ describe('candidates and names', () => {
 
   it('allows two candidates with the same name, and numbers them so a sentence is not unclear', () => {
     const same: Candidate[] = cands.map((c, i) => (i === 2 || i === 3 ? { ...c, name: i === 2 ? 'Alex' : ' alex ' } : c));
+    const rowName = (r: ReturnType<typeof run>, id: CandidateId): string => r.candidates.find((c) => c.candidateId === id)!.name;
     const r = run(copyOf(ids[3]!), same);
     expect(r.named).toBe(ids[3]);
     expect(r.text.verdict).toContain('Named: alex (2).');
-    expect(r.text.gap).not.toContain('(2)');
+    expect(rowName(r, ids[2]!)).toBe('Alex (1)');
+    expect(rowName(r, ids[3]!)).toBe('alex (2)');
+    // names that are not shared are untouched, whatever their rank
+    for (const i of [0, 1, 4]) expect(rowName(r, ids[i]!)).toBe(`Board member ${i + 1}`);
+    // the runner-up string uses that candidate's own row name, wherever it ranks
+    expect(r.text.gap).toContain(`Next closest: ${r.candidates[1]!.name},`);
     const r2 = run(copyOf(ids[2]!), same);
     expect(r2.text.verdict).toContain('Named: Alex (1).');
-    // names that are not shared are untouched
-    expect(r2.text.gap).toMatch(/Board member|Alex/);
+    expect(rowName(r2, ids[3]!)).toBe('alex (2)');
+    expect(r2.text.gap).toContain(`Next closest: ${r2.candidates[1]!.name},`);
   });
 
   it('matches on id, not on the order of the list or the name', () => {
@@ -366,10 +372,12 @@ describe('candidates and names', () => {
 
 describe('names are unique, clean and on every row', () => {
   const alex = (names: string[]): Candidate[] => names.map((name, i) => ({ id: `label:x${i}` as CandidateId, name }));
+  /** The display names, in the order given: each row is found by its id, never by its place in the ranking. */
   const shown = (names: string[]): string[] => {
     const cs = alex(names);
-    const pasted = copyOf(cs[0]!.id);
-    return run(pasted, cs).candidates.map((c) => c.name);
+    const rows = run(copyOf(cs[0]!.id), cs).candidates;
+    expect(rows).toHaveLength(cs.length);
+    return cs.map((c) => rows.find((row) => row.candidateId === c.id)!.name);
   };
   const fold = (x: string): string => x.toLowerCase().replace(/\s+/g, ' ').trim();
 
@@ -431,6 +439,44 @@ describe('names are unique, clean and on every row', () => {
     const all = JSON.stringify([r.text, r.candidates.map((x) => x.name)]);
     expect(all).not.toMatch(/[\u202A-\u202E\u2066-\u2069\u200B-\u200F\uFEFF]/);
     expect(r.text.verdict).toContain('Named: Sam Okafor.');
+  });
+
+  it('treats two spellings of the same name (composed and decomposed accents) as the same name', () => {
+    const [a, b, c] = shown(['Jos\u00e9', 'Jose\u0301', 'Eli']);
+    expect(a).toBe('Jos\u00e9 (1)');
+    expect(b).toBe('Jos\u00e9 (2)');
+    expect(c).toBe('Eli');
+    for (const x of [a, b]) expect(x).toBe(x!.normalize('NFC'));
+    expect(shown(['Jose\u0301'])[0]).toBe('Jos\u00e9');
+  });
+
+  it('treats invisible letters and blanks as empty: Hangul fillers, braille blank, combining joiner', () => {
+    for (const blank of ['\u3164', '\u3164\u3164 ', '\u2800', '\u115F\u1160', '\uFFA0', '\u034F', '\u180E', '\u2062\u2063', '\u00AD', '\u3164\u200B\u2800']) {
+      expect(shown([blank, 'z'])[0], JSON.stringify(blank)).toBe('(no name)');
+    }
+    expect(shown(['A\u3164B', 'z'])[0]).toBe('AB');
+    expect(shown(['\u3164', '\u2800', 'z'])).toEqual(['(no name) (1)', '(no name) (2)', 'z']);
+  });
+
+  it('keeps an emoji whole, and never leaves half of one at the cut', () => {
+    const family = '\u{1F469}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}';
+    const heart = '\u2764\uFE0F';
+    expect(shown([`Team ${family} ${heart}`, 'z'])[0]).toBe(`Team ${family} ${heart}`);
+    // a stray joiner or selector is not kept
+    expect(shown(['Sa\u200Dm\uFE0F', 'z'])[0]).toBe('Sam');
+    const lone = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+    const whole = (x: string): boolean => !lone.test(x) && !/\u200D\u2026$|\u200D$|\uFE0F\u2026$/.test(x);
+    for (const pad of [63, 70, 72, 74, 75, 76, 77, 78, 79, 80]) {
+      const [cut] = shown([`${'x'.repeat(pad)}${family}${family}tail`, 'z']);
+      expect(cut!.endsWith('\u2026'), `pad ${pad}`).toBe(true);
+      expect([...cut!].length, `pad ${pad}`).toBeLessThanOrEqual(80);
+      expect(whole(cut!), `pad ${pad}`).toBe(true);
+      // the part before the ellipsis is x's, the start of the tail and whole families only
+      expect(cut!.slice(0, -1).replace(new RegExp(family, 'gu'), '').replace(/[xtail]/g, ''), `pad ${pad}`).toBe('');
+    }
+    const [many] = shown(['\u{1F600}'.repeat(100), 'z']);
+    expect(lone.test(many!)).toBe(false);
+    expect([...many!].length).toBe(80);
   });
 
   it('two long names that are the same after the cut are numbered, not merged', () => {

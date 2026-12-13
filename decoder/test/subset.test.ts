@@ -89,8 +89,13 @@ describe('unticked slots', () => {
       if (v !== null) expect(v, `position ${k}`).toBe(cw[k]);
     });
     expect(copy).toBe(render(memo, all, expandTo(subset, cw, all)));
-    // no dropped slot was marked: none of them differs from the author's wording at its own place
-    expect(copy.length).toBe(render(memo, subset, cw).length);
+    // no dropped slot was marked: marking any one of them would change the copy
+    const expanded = expandTo(subset, cw, all);
+    for (const i of drop) {
+      const marked = Uint8Array.from(expanded);
+      marked[i] = (1 - all[i]!.original) as 0 | 1;
+      expect(render(memo, all, marked), `slot ${i}`).not.toBe(copy);
+    }
     expect(result.named).toBe(leaker.id);
     // the codeword is balanced in the families the author kept
     for (const idxs of usableFamilies(subset).values()) {
