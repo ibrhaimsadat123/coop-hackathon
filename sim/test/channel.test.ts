@@ -150,3 +150,35 @@ test('real and single groups draw the same family, direction and strength from a
     expect(two.families).toContain(one.families![0]);
   }
 });
+
+test('groups pick chooses word, content and comma about a third of the time each', () => {
+  const rng = seededRng(10);
+  const tally = { word: 0, content: 0, comma: 0 };
+  const draws = 30_000;
+  for (let draw = 0; draw < draws; draw++) {
+    const { families } = chooseBias(fourFamilies, strengths, 'real', rng, 'groups');
+    if (families!.length === 2) {
+      expect(families).toEqual(['content-a', 'content-b']);
+      tally.content++;
+    } else tally[families![0] as 'word' | 'comma']++;
+  }
+  for (const count of Object.values(tally)) {
+    expect(count / draws).toBeGreaterThan(0.32);
+    expect(count / draws).toBeLessThan(0.347);
+  }
+});
+
+test('families pick keeps content at half of the picks, and is the default', () => {
+  const rng = seededRng(10);
+  let content = 0;
+  const draws = 20_000;
+  for (let draw = 0; draw < draws; draw++) {
+    if (chooseBias(fourFamilies, strengths, 'real', rng).families!.length === 2) content++;
+  }
+  expect(content / draws).toBeGreaterThan(0.48);
+  expect(content / draws).toBeLessThan(0.52);
+});
+
+test('groups pick needs real groups', () => {
+  expect(() => chooseBias(fourFamilies, strengths, 'single', () => 0, 'groups')).toThrow();
+});

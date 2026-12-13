@@ -31,14 +31,26 @@ export function biasedFamilies(family: string, groups: BiasGroups): readonly str
 }
 
 /**
- * Draw a bias: a family, a direction and a strength. The draws and their order do not depend on
- * `groups`, so both modes consume the same random numbers here.
+ * What a bias pick chooses from.
+ * families: one of the usable families, so content (two halves) is picked twice as often as word or comma.
+ * groups: one of the real channel groups (word, content, comma) with equal chance. Needs real groups.
+ */
+export type BiasPick = 'families' | 'groups';
+
+/**
+ * Draw a bias: a family or group, a direction and a strength. The draws and their order do not depend on
+ * `groups` or `pick`, so every mode consumes the same random numbers here.
  */
 export function chooseBias(
   usable: readonly string[], strengths: readonly number[], groups: BiasGroups, rng: () => number,
+  pick: BiasPick = 'families',
 ): Bias {
+  if (pick === 'groups' && groups !== 'real') throw new Error("Picking by group needs bias groups 'real'");
   const below = (limit: number) => Math.floor(rng() * limit);
-  const family = usable[below(usable.length)];
+  const choices = pick === 'groups'
+    ? [...new Map(usable.map((family) => [biasedFamilies(family, groups).join('+'), family])).values()]
+    : usable;
+  const family = choices[below(choices.length)];
   const towards = below(2) === 0 ? 0 : 1;
   const strength = strengths[below(strengths.length)];
   return { families: biasedFamilies(family, groups), towards, strength };

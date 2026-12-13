@@ -8,7 +8,7 @@ import { findSlots } from '../../decoder/src/slots.js';
 import type { Slot } from '../../decoder/src/types.js';
 import type { Observation } from '../../decoder/src/score.js';
 import {
-  applyChannel, chooseBias, drawTrialCopy, excerpt, seededRng, type BiasGroups, type ChannelModel,
+  applyChannel, chooseBias, drawTrialCopy, excerpt, seededRng, type BiasGroups, type BiasPick, type ChannelModel,
 } from './channel.js';
 
 type Mode = 'random' | 'biased';
@@ -72,6 +72,7 @@ interface RunOptions {
   seed: number;
   leakerAbsent: boolean;
   groups: BiasGroups;
+  pick: BiasPick;
 }
 
 /** What one trial looked like, for callers that want to tally it. */
@@ -87,7 +88,7 @@ function range(first: number, last: number, step = 1): number[] {
 }
 
 function createSimulation(options: Omit<RunOptions, 'trials'>) {
-  const { source, mode, candidates, flipRate, seed, leakerAbsent, groups } = options;
+  const { source, mode, candidates, flipRate, seed, leakerAbsent, groups, pick } = options;
   const { slots, sentenceStarts, unreadable } = loadDocument(source);
   const sentenceCount = sentenceStarts.length;
   // Up to the whole document: at the 1 in 100,000 line a leak needs about 40 sentences of the two pages.
@@ -111,7 +112,7 @@ function createSimulation(options: Omit<RunOptions, 'trials'>) {
       const inExcerpt = excerpt(slots, sentenceStarts, row.sentences, rng);
       const channel: ChannelModel = { flipRate };
       if (mode === 'biased' && families.length > 0) {
-        channel.bias = chooseBias(families, strengths, groups, rng);
+        channel.bias = chooseBias(families, strengths, groups, rng, pick);
       }
       const observations = applyChannel(leakerCodeword, slots, channel, rng)
         .map((mark, index) => inExcerpt[index] && !unreadable.has(index) ? mark : null);
@@ -173,11 +174,11 @@ const round = (value: number | null) => value === null ? null : Math.round(value
  */
 function fullDocument(
   runs: number, candidates: number, flipRate: number, seed: number, mode: Mode, leakerAbsent: boolean,
-  groups: BiasGroups, listFailures: boolean,
+  groups: BiasGroups, pick: BiasPick, listFailures: boolean,
 ) {
   const started = performance.now();
   const { run, sentenceCount, usableSlots, unreadableSlots, rng, slots } = createSimulation({
-    source: { kind: 'memo' }, mode, candidates, flipRate, seed, leakerAbsent, groups,
+    source: { kind: 'memo' }, mode, candidates, flipRate, seed, leakerAbsent, groups, pick,
   });
   const falseMatches: number[] = [];
   const byFamily = new Map<string, number[]>();
@@ -237,7 +238,7 @@ function fullDocument(
     anyHalfAbove90ButNotCollapsed: count((f) => (f.halves as { share: number; collapsed: boolean }[]).some((h) => h.share >= 0.9 && !h.collapsed)),
   };
   return {
-    runs, mode, groups, leakerAbsent, candidates, flipRate, seed, biasStrengths: strengths, sentenceCount, usableSlots, unreadableSlots,
+    runs, mode, groups, pick, leakerAbsent, candidates, flipRate, seed, biasStrengths: strengths, sentenceCount, usableSlots, unreadableSlots,
     leakerNamed: row.trueLeakerNamed, innocentsNamed: row.innocentsNamed,
     notNamed: runs - row.trueLeakerNamed - row.innocentsNamed,
     byGroup, failureSummary, collapseCheckMismatches,
@@ -314,6 +315,7 @@ const { values } = parseArgs({
     'fulldoc-runs': { type: 'string' },
     'leaker-absent': { type: 'boolean' },
     'bias-groups': { type: 'string' },
+    'bias-pick': { type: 'string' },
     failures: { type: 'boolean' },
   },
 });
@@ -335,14 +337,18 @@ if (flipRate > 1 || seed > 0xffffffff || candidates < 1 || trials < 1) {
 // (the numbers in sentences-needed.md and sim-biased.json) unless --bias-groups says otherwise.
 const groups = values['bias-groups'] ?? (values['fulldoc-runs'] !== undefined ? 'real' : 'single');
 if (groups !== 'single' && groups !== 'real') throw new Error('Use --bias-groups single or real');
+// The pick is by real group when the groups are real, unless --bias-pick families keeps the four-way pick.
+const pick = values['bias-pick'] ?? (groups === 'real' ? 'groups' : 'families');
+if (pick !== 'groups' && pick !== 'families') throw new Error('Use --bias-pick groups or families');
+if (pick === 'groups' && groups !== 'real') throw new Error('--bias-pick groups needs --bias-groups real');
 
 mkdirSync(out, { recursive: true });
 if (values['fulldoc-runs'] !== undefined) {
   const runs = numberOption('fulldoc-runs', values['fulldoc-runs'], 20, true);
   if (runs < 1) throw new Error('Use --fulldoc-runs with a positive number');
   const leakerAbsent = values['leaker-absent'] ?? false;
-  const result = fullDocument(runs, candidates, flipRate, seed, mode, leakerAbsent, groups, values.failures ?? false);
-  const suffix = `${mode === 'biased' ? '' : `-${mode}`}${leakerAbsent ? '-absent' : ''}${mode === 'biased' && groups === 'real' ? '-real' : ''}`;
+  const result = fullDocument(runs, candidates, flipRate, seed, mode, leakerAbsent, groups, pick, values.failures ?? false);
+  const suffix = `${mode === 'biased' ? '' : `-${mode}`}${leakerAbsent ? '-absent' : ''}${mode === 'biased' && groups === 'real' ? `-real${pick === 'groups' ? '-groups' : ''}` : ''}`;
   writeFileSync(new URL(`sim-fulldoc-${runs}${suffix}.json`, out), JSON.stringify(result, null, 2) + '\n');
   console.log(JSON.stringify(result, null, 2));
 } else if (values.table || values['table-source'] !== undefined) {
@@ -373,7 +379,7 @@ if (values['fulldoc-runs'] !== undefined) {
     const label = source.kind === 'memo' ? 'Memo' : `m = ${source.marksPerSentence}, k = ${source.families}`;
     const [random, biased] = (['random', 'biased'] as const).map((mode) => {
       const started = performance.now();
-      const result = estimateThreshold({ source, mode, candidates, flipRate, seed, leakerAbsent: false, groups });
+      const result = estimateThreshold({ source, mode, candidates, flipRate, seed, leakerAbsent: false, groups, pick });
       console.error(`${label} ${mode} completed in ${((performance.now() - started) / 1000).toFixed(2)} s`);
       return result;
     });
@@ -383,7 +389,7 @@ if (values['fulldoc-runs'] !== undefined) {
   writeFileSync(new URL(memoOnly ? 'sentences-needed-memo.md' : 'sentences-needed.md', out), markdown);
   console.log(markdown);
 } else if (values.official) {
-  const options = { mode, trials: 100_000, candidates: 5, flipRate, seed, groups } as const;
+  const options = { mode, trials: 100_000, candidates: 5, flipRate, seed, groups, pick } as const;
   const synthetic = { kind: 'synthetic', marksPerSentence: 0.84, families: 2 } as const;
   const result = {
     memo: simulate({ ...options, source: { kind: 'memo' }, leakerAbsent: false }),
@@ -405,7 +411,7 @@ if (values['fulldoc-runs'] !== undefined) {
     throw new Error('Synthetic marks per sentence and family count must be positive');
   }
   const leakerAbsent = values['leaker-absent'] ?? false;
-  const result = simulate({ source, mode, trials, candidates, flipRate, seed, leakerAbsent, groups },
+  const result = simulate({ source, mode, trials, candidates, flipRate, seed, leakerAbsent, groups, pick },
     leakerAbsent ? 10 : 1);
   const json = JSON.stringify(result, null, 2) + '\n';
   const prefix = `sim-${source.kind}${leakerAbsent ? '-absent' : ''}`;
