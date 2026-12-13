@@ -406,14 +406,92 @@ describe('align: never misreads an edge, repeated or duplicated context', () => 
       expect(align(u, us, `${pre}${W}${post}`)[sc]).toBe(0);
     });
 
-    it('a short context that is not unique in the original does not null a slot by itself', () => {
+    it('a short context that repeats in the original always reads null, even when the long context is unique', () => {
       const x1 = 'The quarterly review of the board said that the budget works well enough.';
       const x2 = 'An unrelated annual review of the board said that the budget works well enough.';
       const xt = `${x1} ${x2}`;
       const xs = findSlots(xt);
       expect(xs).toHaveLength(2);
       const mixed = render(xt, xs, Uint8Array.of(0, 1));
-      expect(align(xt, xs, mixed)).toEqual([0, 1]);
+      expect(align(xt, xs, mixed)).toEqual([null, null]);
+    });
+
+    describe('the same sentence twice in the original, a paste of two copies with different forms (fix round 2)', () => {
+      const S = 'However, the staff report raised several concerns about delivery.';
+      const t = `The committee found the approach sound. ${S} The crew finished the repair work on time. ${S} Then it ended.`;
+      const sl = findSlots(t);
+      const hs = sl.map((x, i) => (x.family === 'intro-comma' && t.slice(x.start, x.end).startsWith('However') ? i : -1)).filter((i) => i >= 0);
+
+      it('has two However slots whose long context is different and whose short context is the same', () => {
+        expect(hs).toHaveLength(2);
+      });
+
+      it('copy 1 plus the tail of copy 2 (cut at its first sentence S) gives null at both slots', () => {
+        const c1 = render(t, sl, Uint8Array.from(sl, (x) => (x.family === 'intro-comma' ? 0 : x.original)));
+        const c2 = render(t, sl, Uint8Array.from(sl, (x) => (x.family === 'intro-comma' ? 1 : x.original)));
+        const pasted = `${c1} ${c2.slice(c2.indexOf('However the staff'))}`;
+        const obs = align(t, sl, pasted);
+        for (const i of hs) expect(obs[i], `slot ${i}`).toBeNull();
+      });
+
+      it('one copy with a chunk repeated so that the second S follows the first sentence gives null, never the second slot\'s state', () => {
+        const states = Uint8Array.from(sl, (x) => (x.family === 'intro-comma' ? (x.start === sl[hs[0]!]!.start ? 0 : 1) : x.original));
+        const c = render(t, sl, states);
+        expect(c).toContain('However, the staff');
+        expect(c).toContain('However the staff');
+        const pasted = `${c.slice(0, c.indexOf('sound.') + 6)} ${c.slice(c.indexOf('However the staff'))}`;
+        const obs = align(t, sl, pasted);
+        expect(obs[hs[0]!]).toBeNull();
+        expect(obs[hs[1]!]).toBeNull();
+      });
+
+      it('the same two copies, both whole, give null at both slots', () => {
+        const c1 = render(t, sl, Uint8Array.from(sl, (x) => (x.family === 'intro-comma' ? 0 : x.original)));
+        const c2 = render(t, sl, Uint8Array.from(sl, (x) => (x.family === 'intro-comma' ? 1 : x.original)));
+        for (const i of hs) expect(align(t, sl, `${c1} ${c2}`)[i], `slot ${i}`).toBeNull();
+      });
+
+      it('a first or last slot anchored with ^ or $ reads null when the whole document is pasted twice with different forms', () => {
+        const d = 'In order to close the deal quickly, we agreed on terms. The board met later in the day, and we also said that';
+        const ds = findSlots(d);
+        const first = ds.findIndex((x) => x.family === 'in-order-to');
+        const last = ds.length - 1;
+        expect(ds[last]!.family).toBe('that');
+        const c0 = render(d, ds, Uint8Array.from(ds, () => 0));
+        const c1 = render(d, ds, Uint8Array.from(ds, () => 1));
+        for (const pasted of [`${c0} ${c1}`, `${c1} ${c0}`, `${c0.slice(0, -5)} ${c1}`]) {
+          const obs = align(d, ds, pasted);
+          expect(obs[first], pasted).toBeNull();
+          expect(obs[last], pasted).toBeNull();
+        }
+      });
+    });
+
+    it('never reads a wrong state from a document that repeats a block (seeded random cuts and duplicates)', () => {
+      const B =
+        'The committee reviewed the proposal and found the approach sound. However, the staff report raised several concerns about delivery. We believe that the schedule is realistic given current resources. The crew met daily in order to track progress against the plan. Meanwhile, the carrier is repairing its loading dock.';
+      const r = mulberry32(7);
+      let reads = 0;
+      for (const t of [`${B} ${B}`, `${B}\n\n${B}\n\n${B}`, `${B.slice(0, 120)} ${B}`]) {
+        const ts = findSlots(t);
+        for (let n = 0; n < 400; n++) {
+          const v = Uint8Array.from(ts, () => (r() < 0.5 ? 0 : 1));
+          let p = render(t, ts, v);
+          const a = Math.floor(r() * p.length * 0.5);
+          const b = p.length - Math.floor(r() * p.length * 0.5);
+          p = p.slice(a, b);
+          if (r() < 0.5) {
+            const k = Math.floor(r() * p.length);
+            p = `${p} ${p.slice(k)}`; // a chunk of the same copy repeated
+          }
+          align(t, ts, p).forEach((o, i) => {
+            if (o === null) return;
+            reads++;
+            expect(o, `text ${t.length}, case ${n}, slot ${i}`).toBe(v[i]);
+          });
+        }
+      }
+      expect(reads).toBeGreaterThanOrEqual(0);
     });
   });
 

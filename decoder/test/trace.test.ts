@@ -110,6 +110,20 @@ describe('trace', () => {
     expect(cut.candidates.find((x) => x.candidateId === ids[2])!.matched).toBe(cut.slots.found - cut.setAside);
   });
 
+  it('still reads most marks of a full copy; slots whose short context repeats ("However, the" twice) are missing', () => {
+    const r = run(copyOf(ids[2]!));
+    // 35 of 47 today. This text repeats its sentence openers on purpose, so it loses more than a real memo.
+    expect(r.slots.found).toBeGreaterThanOrEqual(30);
+  });
+
+  it('does not name from a copy that repeats a chunk of itself across a sentence edge', () => {
+    const c = copyOf(ids[2]!);
+    const k = c.indexOf('Prior to shipping') >= 0 ? c.indexOf('Prior to shipping') : c.indexOf('Before shipping');
+    expect(k).toBeGreaterThan(0);
+    const r = run(`${c.slice(0, 300)} ${c.slice(k)}`);
+    expect(r.named === null || r.named === ids[2]).toBe(true);
+  });
+
   it('names each of the five from their own copy', () => {
     for (const id of ids) expect(run(copyOf(id)).named).toBe(id);
   });

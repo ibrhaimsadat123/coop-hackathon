@@ -162,7 +162,7 @@ function buildPlan(
 }
 
 /** The state at every place the regex matches, overlapping matches included. */
-function statesIn(plan: Plan, haystack: string, checkCut = false): (0 | 1)[] {
+function statesIn(plan: Plan, haystack: string, checkCut = false, overlapping = true): (0 | 1)[] {
   const { regex } = plan;
   const out: (0 | 1)[] = [];
   regex.lastIndex = 0;
@@ -170,7 +170,8 @@ function statesIn(plan: Plan, haystack: string, checkCut = false): (0 | 1)[] {
     // An ambiguous match counts as both states, so the slot reads null.
     if (checkCut && plan.ambiguous(m)) out.push(0, 1);
     else out.push(m[1] !== undefined ? 0 : 1);
-    regex.lastIndex = m.index + 1;
+    // The short context can start inside the long form itself ("in order [to close]"): count that once.
+    if (overlapping) regex.lastIndex = m.index + 1;
   }
   return out;
 }
@@ -193,11 +194,11 @@ export function align(text: string, slots: Slot[], pasted: string): Observation[
     const seen = new Set(statesIn(full, haystack, true));
     if (seen.size !== 1) return null;
 
-    // A duplicate whose long context was broken by a sentence edge can still show the other form.
+    // A duplicate whose long context was broken by a sentence edge can still show the other form. The
+    // short context must name this slot alone in the original, or a duplicate cannot be told apart.
     const short = buildPlan(text, slots, k, base, SHORT_CONTEXT, true);
-    if (short && statesIn(short, original).length === 1 && new Set(statesIn(short, haystack)).size > 1) {
-      return null;
-    }
+    if (!short || statesIn(short, original, false, false).length !== 1) return null;
+    if (new Set(statesIn(short, haystack, false, false)).size > 1) return null;
     return [...seen][0]!;
   });
 }
