@@ -3,7 +3,7 @@
 Ticket: https://github.com/ibrhaimsadat123/coop-hackathon/issues/11
 Branch: `abdullah/11-per-viewer-block`
 Owner: Abdullah (folder `app/` only)
-Status: waiting for Abdullah's OK
+Status: approved by Abdullah, 13 Dec 2026
 
 ## Goal
 
