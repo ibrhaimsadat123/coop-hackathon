@@ -484,11 +484,17 @@ describe('align: never misreads an edge, repeated or duplicated context', () => 
         expect(isIntends(ds[last]!)).toBe(true);
         const c0 = render(d, ds, Uint8Array.from(ds, () => 0));
         const c1 = render(d, ds, Uint8Array.from(ds, () => 1));
-        for (const pasted of [`${c0} ${c1}`, `${c1} ${c0}`, `${c0.slice(0, -5)} ${c1}`]) {
+        // The third paste cuts the first copy inside "plans to", which is no reading at all, so the
+        // whole second copy decides the last slot: 1 (the all-1 copy).
+        const cases: Array<[string, number | null]> = [
+          [`${c0} ${c1}`, null],
+          [`${c1} ${c0}`, null],
+          [`${c0.slice(0, -5)} ${c1}`, 1],
+        ];
+        for (const [pasted, lastState] of cases) {
           const obs = align(d, ds, pasted);
           expect(obs[first], pasted).toBeNull();
-          // The third paste cuts the first copy inside "plans to"; that is no reading, so the whole second copy decides.
-          if (pasted !== `${c0.slice(0, -5)} ${c1}`) expect(obs[last], pasted).toBeNull();
+          expect(obs[last], pasted).toBe(lastState);
         }
       });
     });

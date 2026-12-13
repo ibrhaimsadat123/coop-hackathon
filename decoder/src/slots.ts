@@ -34,28 +34,25 @@ function touchesLocked(text: string, spans: TokenSpan[], start: number, end: num
   return [...left, ...right].some((t) => tokenLocked(t.text) || isNameAt(text, t));
 }
 
-/** A "<verb> that" rule: the long form is the short form plus " that". */
-function isThatRule(rule: SwapRule): boolean {
-  return rule.forms[0] === `${rule.forms[1]} that`;
-}
-
-/** "confirm that that clause" would read as a stutter if the first "that" were dropped. */
-function followedByThat(text: string, end: number): boolean {
-  return /^\s+that(?![A-Za-z0-9])/i.test(text.slice(end));
-}
-
 /** The neighbouring words a rule's guard looks at. Words must be joined by whitespace only. */
 function swapContext(text: string, spans: TokenSpan[], start: number, end: number, form: 0 | 1): SwapContext {
-  const prev = spans.filter((t) => t.end <= start).at(-1);
-  const before = prev !== undefined && /^\s+$/.test(text.slice(prev.end, start)) ? prev.text.toLowerCase() : null;
+  const earlier = spans.filter((t) => t.end <= start);
+  const beforeWords: string[] = [];
+  let to = start;
+  for (let i = earlier.length - 1; i >= 0 && beforeWords.length < 3; i--) {
+    const t = earlier[i]!;
+    if (!/^\s+$/.test(text.slice(t.end, to))) break;
+    beforeWords.push(t.text.toLowerCase());
+    to = t.start;
+  }
   const after: string[] = [];
   let at = end;
   for (const t of spans.filter((x) => x.start >= end)) {
-    if (after.length === 3 || !/^\s+$/.test(text.slice(at, t.start))) break;
+    if (after.length === 6 || !/^\s+$/.test(text.slice(at, t.start))) break;
     after.push(t.text.toLowerCase());
     at = t.end;
   }
-  return { form, before, after };
+  return { form, before: beforeWords[0] ?? null, beforeWords, after };
 }
 
 /** A match glued to a hyphen or an apostrophe is part of another word or contraction: "know that's", "peer-reviewed". */
@@ -63,6 +60,12 @@ function glued(text: string, start: number, end: number): boolean {
   return /[-'’]/.test(text[start - 1] ?? '') || /[-'’]/.test(text[end] ?? '');
 }
 
+/**
+ * Propose slots in the AUTHOR'S text. Run it on the author's original only, never on a rendered copy:
+ * several guards depend on which form the author wrote ("reviews" needs a subject before it, "plans to"
+ * does too, "examines" does not), so a copy can give a different slot list than the original.
+ * align, trace and render all take the slot list found in the original.
+ */
 export function findSlots(text: string, rules: SwapRule[] = RULES): Slot[] {
   const spans = tokenSpans(text);
   const found: Candidate[] = [];
@@ -77,7 +80,6 @@ export function findSlots(text: string, rules: SwapRule[] = RULES): Slot[] {
         const guard = GUARDS[rule.id];
         const rejected =
           touchesLocked(text, spans, start, end) ||
-          (isThatRule(rule) && followedByThat(text, end)) ||
           glued(text, start, end) ||
           (guard !== undefined && !guard(swapContext(text, spans, start, end, original)));
         found.push({ start, end, rule, original, rejected });

@@ -8,9 +8,11 @@ import type { SwapRule } from './types.js';
 export interface SwapContext {
   /** Which form matched: 0 = forms[0], 1 = forms[1]. */
   form: 0 | 1;
-  /** The word right before the match (lower case), or null at a sentence start, after punctuation or a hyphen. */
+  /** The word right before the match (lower case; the same as beforeWords[0]), or null at a sentence start, after punctuation or a hyphen. */
   before: string | null;
-  /** Up to three words right after the match (lower case), cut at the first punctuation. */
+  /** Up to three words right before the match, nearest first (lower case), cut at the first punctuation. */
+  beforeWords: string[];
+  /** Up to six words right after the match (lower case), cut at the first punctuation. */
   after: string[];
 }
 export type SwapGuard = (c: SwapContext) => boolean;
@@ -88,9 +90,18 @@ const SUBJECTS = words(
 const ADVERBS_BEFORE_VERB = words('also now currently still already then');
 const SUBJECT_BEFORE = union(SUBJECTS, ADVERBS_BEFORE_VERB);
 const PASSIVE_BEFORE = words('was were been being is are be am get gets got gotten');
+// Words that can sit between the auxiliary and the participle: "was briefly/later/also examined".
+const PASSIVE_ADVERBS = union(ADVERBS_BEFORE_VERB, words('later just soon often always very'));
+
+/** "was (thoroughly) examined": an auxiliary, with at most two adverbs between it and the match. */
+function passiveBefore(beforeWords: string[]): boolean {
+  let i = 0;
+  while (i < 2 && beforeWords[i] !== undefined && (/ly$/.test(beforeWords[i]!) || PASSIVE_ADVERBS.has(beforeWords[i]!))) i++;
+  return beforeWords[i] !== undefined && PASSIVE_BEFORE.has(beforeWords[i]!);
+}
 
 // Nouns shared between the lists below, so a fix reaches every pair.
-const RISK_NOUNS = words('risk risks concern concerns issue issues findings');
+const RISK_NOUNS = words('risk risks concern concerns issue issues');
 const INFO_NOUNS = words('information guidance clarification');
 
 const REQUEST_OBJECTS = union(
@@ -103,7 +114,7 @@ const REQUEST_OBJECTS = union(
 const REVIEW_OBJECTS = union(
   RISK_NOUNS,
   words(
-    'records record history files file documents document agreements agreement contracts contract leases lease ' +
+    'findings records record history files file documents document agreements agreement contracts contract leases lease ' +
       'terms results data accounts statements statement reports report proposals proposal plan plans ' +
       'policy policies budget budgets options option evidence financials ledger covenants ' +
       'arrangements quality condition cost performance progress impact feasibility viability ' +
@@ -115,7 +126,7 @@ const REVIEW_OBJECTS = union(
 const REVIEW_PEOPLE = words(
   'patient patients witness witnesses candidate candidates student students pupil pupils applicant applicants ' +
     'person people child children employee employees staff worker workers body heart eyes throat skin ' +
-    'film book movie restaurant hotel',
+    'film book movie restaurant hotel animal animals horse horses dog dogs cat cats',
 );
 // Only words that are never a verb: "further delays/details/questions/funding/training" can be
 // "further" as a verb or adverb ("the strike further delays shipments").
@@ -135,7 +146,7 @@ const SIGNIFICANT_NOUNS = union(
 const MAIN_NOUNS = union(
   RISK_NOUNS,
   words(
-    'reason reasons appeal benefit benefits driver drivers challenge challenges objective objectives goal goals ' +
+    'findings reason reasons appeal benefit benefits driver drivers challenge challenges objective objectives goal goals ' +
       'factor factors cause causes advantage advantages difference differences purpose point points aim aims ' +
       'theme themes strength strengths weakness weaknesses obstacle obstacles barrier barriers priority priorities',
   ),
@@ -150,7 +161,10 @@ const CLAUSE_STARTERS = words(
   'the a an this these those it he she we they you i there our their his her its my your no all some many ' +
     'most each any both every such more nobody everyone everybody someone anyone',
 );
+const NOUN_AGREEMENT_VERBS = words('is are was were has have had');
 const CLAUSE_SUBJECT_NOUNS = words('retention inflation demand uncertainty volatility liquidity profitability');
+// ... and only when a verb or "of/for" follows the noun, not another noun ("that demand curve").
+const CLAUSE_SUBJECT_FOLLOW = words('of for is was has had are were fell rose grew remains remained');
 
 const stripPossessive = (w: string): string => w.replace(/['’]s$/, '');
 const STEMS = ['revi', 'exam', 'asse', 'eval'];
@@ -173,16 +187,23 @@ function verbBefore(before: string | null): boolean {
 }
 
 /**
- * The shared guard for the review and assess pairs. `passive`: the -ed pair, refused after was/were/been
- * ("the witness was examined": a person's exam, not a review). `pluralNoun`: "reviews" is also a plural
- * noun, so as the author's own word it needs a listed subject before it ("positive reviews improve").
+ * The shared guard for the review and assess pairs. `passive`: the -ed pair, refused after was/were/been,
+ * also through up to two adverbs ("the witness was thoroughly examined": a person's exam, not a review).
+ * `pluralNoun`: "reviews" is also a plural noun, so as the author's own word it needs a listed subject
+ * before it AND a determiner or a direct object right after ("team reviews improve" is the noun, "the
+ * team reviews the records" the verb).
  */
 function reviewGuard(opts: { passive?: boolean; pluralNoun?: boolean } = {}): SwapGuard {
   return (c) =>
     verbBefore(c.before) &&
-    !(opts.passive && PASSIVE_BEFORE.has(c.before!)) &&
-    !(opts.pluralNoun && c.form === 0 && !SUBJECT_BEFORE.has(c.before!)) &&
+    !(opts.passive && passiveBefore(c.beforeWords)) &&
+    !(opts.pluralNoun && c.form === 0 && !(SUBJECT_BEFORE.has(c.before!) && objectStarts(c.after[0]))) &&
     objectFollows(c.after);
+}
+
+/** The word after is a determiner or possessive, or directly a listed object ("reviews records"). */
+function objectStarts(w: string | undefined): boolean {
+  return w !== undefined && (DETERMINERS.has(w) || REVIEW_OBJECTS.has(w));
 }
 
 /** One of the first two words after is in the list, the first may be a listed modifier. */
@@ -209,10 +230,19 @@ export const GUARDS: Record<string, SwapGuard> = {
   'assessed-evaluated': reviewGuard({ passive: true }),
   'assessing-evaluating': reviewGuard(),
   // "plans to" is only a verb after a subject. "intends to" is always a verb, so it needs no check.
-  'plans-intends': (c) => c.form === 1 || (c.before !== null && SUBJECT_BEFORE.has(c.before)),
+  // A verb "plans to" has no is/are/was/were/has/have/had later in the clause ("School plans to extend
+  // the day were announced" is the noun).
+  'plans-intends': (c) =>
+    c.form === 1 ||
+    (c.before !== null && SUBJECT_BEFORE.has(c.before) && !c.after.slice(1).some((w) => NOUN_AGREEMENT_VERBS.has(w))),
   'main-primary': (c) => nounAfter(c.after, MAIN_NOUNS, MAIN_MODIFIERS),
   // "a further" would become "a additional" and "an additional" "an further".
-  'additional-further': (c) => c.before !== 'a' && c.before !== 'an' && nounAfter(c.after, FURTHER_NOUNS),
+  // "evidence" is also a verb: "the figures further evidence the trend".
+  'additional-further': (c) =>
+    c.before !== 'a' &&
+    c.before !== 'an' &&
+    nounAfter(c.after, FURTHER_NOUNS) &&
+    !(c.after[0] === 'evidence' && ['the', 'that', 'a', 'an'].includes(c.after[1] ?? '')),
   // Not "statistically significant", not "significant other/figures", not "most significant".
   // "difference" and "change" are left out: "no significant difference" is the statistical sense.
   'significant-substantial': (c) =>
@@ -222,7 +252,10 @@ export const GUARDS: Record<string, SwapGuard> = {
   ...Object.fromEntries(
     THAT_VERBS.map((v): [string, SwapGuard] => [
       `that-${v}`,
-      (c) => c.after[0] !== undefined && (CLAUSE_STARTERS.has(c.after[0]) || CLAUSE_SUBJECT_NOUNS.has(c.after[0])),
+      (c) =>
+        c.after[0] !== undefined &&
+        (CLAUSE_STARTERS.has(c.after[0]) ||
+          (CLAUSE_SUBJECT_NOUNS.has(c.after[0]) && CLAUSE_SUBJECT_FOLLOW.has(c.after[1] ?? ''))),
     ]),
   ),
 };

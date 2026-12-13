@@ -241,6 +241,88 @@ describe('fix round 1: the review sentences', () => {
   });
 });
 
+describe('fix round 2: the re-review sentences', () => {
+  const none = (...sentences: string[]): void => {
+    for (const s of sentences) expect(matched(s), s).toEqual([]);
+  };
+
+  it('"reviews" after a listed subject noun used as a modifier (R1)', () => {
+    none(
+      'Team reviews improve performance across the firm.',
+      'School reviews show the results of each pupil.',
+      'Finance reviews identify issues early.',
+      'Management reviews have shown risks in the plan.',
+      'Counsel reviews drive quality in the department.',
+      'Department reviews cover the budget and the accounts.',
+      'Government reviews raise concerns about the terms.',
+    );
+    expect(matched('The team reviews the records each week.')).toEqual(['reviews']);
+    expect(matched('Finance reviews records each week.')).toEqual(['reviews']);
+    expect(matched('She reviews our proposals each week.')).toEqual(['reviews']);
+  });
+
+  it('a passive with adverbs between the auxiliary and the verb (R2)', () => {
+    none(
+      'The student was thoroughly examined on the records she kept.',
+      'The defendant was briefly examined about the contract.',
+      'The witness was carefully examined on the terms of the agreement.',
+      'Pupils are routinely examined on the records of the school.',
+      'Our nurse has been regularly examined for compliance.',
+      'The patient was later examined for risk factors.',
+      'The candidate was formally examined on the policy last week.',
+      'The student was very carefully examined on the records.',
+      'The accounts were also assessed against the budget.',
+    );
+    expect(matched('She quickly reviewed the contract.')).toEqual(['reviewed']);
+  });
+
+  it('noun-compound "plans to" with a plural verb later in the clause', () => {
+    none(
+      'School plans to extend the day were announced by the board.',
+      'The company plans to relocate were approved by the board.',
+      'Now plans to open are on hold.',
+      'Still plans to expand are under review.',
+    );
+    expect(matched('The school plans to extend the day.')).toEqual(['plans to']);
+  });
+
+  it('"further evidence" where "evidence" is a verb', () => {
+    none('The figures further evidence the trend.', 'The data further evidence that the plan works.');
+    expect(matched('The team wants further evidence before it decides.')).toEqual(['further']);
+  });
+
+  it('"that" plus an abstract noun that starts a compound', () => {
+    none('I know that demand curve well.', 'We know that inflation target is high.');
+    expect(matched('We think that demand is falling.')).toEqual(['think that']);
+    expect(matched('We think that retention of staff is a risk.')).toEqual(['think that']);
+  });
+
+  it('animals count as living things for "examined"', () => {
+    none('The vet examined the animal condition.', "The vet examined the horse's condition.", 'The vet examined the dog.');
+  });
+
+  it('"significant findings" keeps the statistical sense, other nouns stay', () => {
+    none('The significant findings were shared with the team.');
+    expect(matched('We found significant issues in the lease.')).toEqual(['significant']);
+    expect(matched('The main findings were shared with the team.')).toEqual(['main']);
+  });
+
+  it('"<verb> that that" gets no slot (the whitelist covers what followedByThat used to)', () => {
+    none('We confirm that that clause is final.', 'We confirm that   That clause is final.', 'We confirm that thatched roofs are cheap.');
+  });
+
+  it('findSlots is for the author\'s text only: a rendered copy can give another slot list', () => {
+    // The author wrote "examines" (no subject check). The copy says "reviews", which is also a plural
+    // noun, so the guard asks for a listed subject, and "panel" is not one.
+    const original = 'The panel examines the claims each week.';
+    const slots = findSlots(original);
+    expect(slots).toHaveLength(1);
+    const copy = render(original, slots, Uint8Array.from([slots[0]!.original === 0 ? 1 : 0]));
+    expect(copy).toBe('The panel reviews the claims each week.');
+    expect(findSlots(copy)).toEqual([]);
+  });
+});
+
 // About thirty sentences of ordinary business and school English. Several of them are traps (noun or
 // verb use, fixed phrases, articles). The only slots are the eleven below, and each one's swapped
 // sentence is still right English.
