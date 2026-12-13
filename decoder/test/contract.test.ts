@@ -4,8 +4,8 @@ import type { Candidate, CandidateId, CapacityReport, Codeword, Slot, TraceResul
 
 /** PLAN.md, "Shared contracts". If this file stops compiling, the contract and the code have drifted. */
 describe('public entry point', () => {
-  it('exports exactly the five functions', () => {
-    expect(Object.keys(api).sort()).toEqual(['capacity', 'codeword', 'findSlots', 'render', 'trace']);
+  it('exports the five functions and candidateIdForLabel, nothing else', () => {
+    expect(Object.keys(api).sort()).toEqual(['candidateIdForLabel', 'capacity', 'codeword', 'findSlots', 'render', 'trace']);
   });
 
   it('has the signatures PLAN.md gives', () => {
@@ -25,7 +25,14 @@ describe('public entry point', () => {
         candidates: Candidate[],
       ) => TraceResult
     >();
+    expectTypeOf(api.candidateIdForLabel).toEqualTypeOf<(label: string) => CandidateId>();
+    expect(api.candidateIdForLabel.length).toBe(1);
     expect([api.findSlots.length, api.capacity.length, api.codeword.length, api.render.length, api.trace.length]).toEqual([1, 3, 4, 3, 6]);
+  });
+
+  it('builds label ids without regard to case or spacing', () => {
+    expect(api.candidateIdForLabel('  Board   Member 3 ')).toBe('label:board member 3');
+    expect(api.candidateIdForLabel('BOARD member 3')).toBe(api.candidateIdForLabel('board member 3'));
   });
 
   it('has the Candidate and CandidateId shapes PLAN.md gives', () => {

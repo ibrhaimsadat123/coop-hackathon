@@ -1,6 +1,6 @@
 /**
  * The decoder's public surface: the five functions the Forge app calls, from server code only,
- * and the types they use. This matches "Shared contracts" in PLAN.md.
+ * candidateIdForLabel (how the app builds a `label:` id), and the types they use. This matches "Shared contracts" in PLAN.md.
  *
  * The slot list is stored with the block version and passed back unchanged to capacity, codeword,
  * render and trace; the author may have unticked slots, so each of them accepts any subset of what
@@ -10,7 +10,7 @@ import { findSlots as findSlotsWithRules } from './slots.js';
 import type { Slot } from './types.js';
 
 export { capacity, type CapacityReport } from './capacity.js';
-export { codeword, type Candidate, type CandidateId, type Codeword } from './codeword.js';
+export { candidateIdForLabel, codeword, type Candidate, type CandidateId, type Codeword } from './codeword.js';
 export { render } from './render.js';
 export { trace, type TraceResult } from './trace.js';
 export type { Slot } from './types.js';
