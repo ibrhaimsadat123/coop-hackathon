@@ -80,32 +80,71 @@ function glued(text: string, start: number, end: number): boolean {
  */
 export function quotedRanges(text: string): Array<[number, number]> {
   const ranges: Array<[number, number]> = [];
+  // A quote never spans a blank line (the same rule the context window uses). So a quote whose closing
+  // mark sits after a blank line is NOT closed: the unclosed quote is refused up to the blank line, and
+  // the stray closing mark then opens a new "quote" on its own side of the break. Both are decided by the
+  // spec, not by the quote marks' pairing.
+  // The paragraph end is looked up only for a character that can open a quote, and a found end is reused
+  // while it is still ahead of us, so a long paragraph is scanned once (linear time).
+  let cachedEnd = -1;
   const paragraphEnd = (from: number): number => {
+    if (from <= cachedEnd) return cachedEnd;
     const m = /\n[^\S\n]*\n/g;
     m.lastIndex = from;
     const hit = m.exec(text);
-    return hit ? hit.index : text.length;
+    cachedEnd = hit ? hit.index : text.length;
+    return cachedEnd;
   };
-  const closesSingle = (i: number): boolean => !/[\p{L}\p{N}]/u.test(text[i + 1] ?? '');
+  const isLetter = (c: string | undefined): boolean => /\p{L}/u.test(c ?? '');
+  const isAlnum = (c: string | undefined): boolean => /[\p{L}\p{N}]/u.test(c ?? '');
+  /** Words that start with an apostrophe and are not quotes: 'til, 'cause, 'em, 'tis. */
+  const ELIDED = new Set(['til', 'till', 'cause', 'em', 'tis', 'twas', 'twere', 'round', 'bout', 'kay', 'sup']);
+  const opensStraightSingle = (i: number): boolean => {
+    if (text[i] !== "'" || !/^[\s(\[{]?$/.test(text.slice(Math.max(0, i - 1), i)) || !isLetter(text[i + 1])) return false;
+    const word = /^\p{L}+/u.exec(text.slice(i + 1, i + 9))?.[0].toLowerCase() ?? '';
+    return !ELIDED.has(word);
+  };
   let i = 0;
   while (i < text.length) {
     const ch = text[i]!;
     let end = -1;
-    const limit = paragraphEnd(i);
-    if (ch === '"' || ch === '\u201C') {
+    if (ch === '"' && /\d/.test(text[i - 1] ?? '')) {
+      // An inch or ditto mark (5"), not a quote.
+    } else if (ch === '"' || ch === '\u201C') {
+      const limit = paragraphEnd(i);
       const closer = ch === '"' ? '"' : '\u201D';
       const at = text.indexOf(closer, i + 1);
       end = at !== -1 && at < limit ? at + 1 : limit;
-    } else if (
-      (ch === "'" && /(^|[\s(\[{])$/.test(text.slice(Math.max(0, i - 1), i)) && /\p{L}/u.test(text[i + 1] ?? '')) ||
-      ch === '\u2018'
-    ) {
+    } else if (ch === "'" && text[i + 1] === "'" && /^[\s(\[{]?$/.test(text.slice(Math.max(0, i - 1), i))) {
+      // Two straight single quotes are one double quote mark.
+      const limit = paragraphEnd(i);
+      const at = text.indexOf("''", i + 2);
+      end = at !== -1 && at < limit ? at + 2 : limit;
+    } else if (opensStraightSingle(i) || ch === '\u2018') {
+      const limit = paragraphEnd(i);
+      // A mark right after a letter and before whitespace ("the patients' records") might close the
+      // quote or might be a plural possessive. We cannot tell, so we keep scanning and close at the
+      // last such mark before the next single-quote opener or the paragraph end (safe side). Any other
+      // mark not followed by a letter or digit ("risk'," "risk'.") closes at once.
+      let lastAmbiguous = -1;
       end = limit;
       for (let j = i + 1; j < limit; j++) {
-        if ((text[j] === "'" || text[j] === '\u2019') && closesSingle(j)) {
-          end = j + 1;
-          break;
+        const c = text[j];
+        if (c === '\u2018' || (c === "'" && opensStraightSingle(j))) {
+          if (lastAmbiguous !== -1) {
+            end = lastAmbiguous + 1;
+            break;
+          }
+        } else if ((c === "'" || c === '\u2019') && !isAlnum(text[j + 1])) {
+          if (isLetter(text[j - 1]) && /\s/.test(text[j + 1] ?? '')) {
+            lastAmbiguous = j;
+          } else {
+            end = j + 1;
+            lastAmbiguous = -1;
+            break;
+          }
         }
+        if (j === limit - 1 && lastAmbiguous !== -1) end = lastAmbiguous + 1;
       }
     }
     if (end === -1) {
