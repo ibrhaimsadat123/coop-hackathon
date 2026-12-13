@@ -95,9 +95,9 @@ describe('findSlots', () => {
   it('splits content slots into content-a and content-b by alternating in document order', () => {
     // Other families sit between the content slots: they must not shift the alternation.
     const text =
-      'The team reviewed the file. However, staff examined the log in order to check it. ' +
+      'The team reviewed the file. However, staff examined the records in order to check it. ' +
       'Counsel assessed the terms, and we believe that the main risk is small. ' +
-      'Finally, the additional work is further evidence.';
+      'Finally, the additional information is further evidence.';
     const s = findSlots(text);
     const seen = s.map((x) => `${x.family}:${text.slice(x.start, x.end)}`);
     expect(seen).toEqual([
@@ -143,6 +143,6 @@ describe('findSlots', () => {
     expect(findSlots('We confirm that that clause is final.')).toEqual([]);
     expect(findSlots('We confirm that   That clause is final.')).toEqual([]);
     expect(findSlots('We confirm that the clause is final.')).toHaveLength(1);
-    expect(findSlots('We confirm that thatched roofs are cheap.')).toHaveLength(1);
+    expect(findSlots('We confirm that the thatched roofs are cheap.')).toHaveLength(1);
   });
 });

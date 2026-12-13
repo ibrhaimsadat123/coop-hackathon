@@ -1,6 +1,7 @@
 import { atSentenceStart, isNameAt, tokenLocked, tokenSpans } from './locked.js';
 import type { TokenSpan } from './locked.js';
-import { RULES } from './rules.js';
+import { GUARDS, RULES } from './rules.js';
+import type { SwapContext } from './rules.js';
 import type { Slot, SwapRule } from './types.js';
 
 const WINDOW = 3;
@@ -33,16 +34,48 @@ function touchesLocked(text: string, spans: TokenSpan[], start: number, end: num
   return [...left, ...right].some((t) => tokenLocked(t.text) || isNameAt(text, t));
 }
 
-/** A "<verb> that" rule: the long form is the short form plus " that". */
-function isThatRule(rule: SwapRule): boolean {
-  return rule.forms[0] === `${rule.forms[1]} that`;
+/** Words are joined by whitespace (and quote marks) only, and a blank line (a paragraph break) is not a join. */
+const joined = (gap: string): boolean => /^[\s'"\u2018\u2019\u201C\u201D]*$/.test(gap) && /\s/.test(gap) && !/\n[^\S\n]*\n/.test(gap);
+/** A word as the guards read it: lower case, without quote marks around it ("'thoroughly'"). */
+const bare = (w: string): string => w.toLowerCase().replace(/^['’]+|['’]+$/g, '');
+
+/** The neighbouring words a rule's guard looks at. */
+function swapContext(text: string, spans: TokenSpan[], start: number, end: number, form: 0 | 1): SwapContext {
+  const earlier = spans.filter((t) => t.end <= start);
+  const beforeWords: string[] = [];
+  let to = start;
+  let commaBefore = false;
+  for (let i = earlier.length - 1; i >= 0 && beforeWords.length < 4; i--) {
+    const t = earlier[i]!;
+    const gap = text.slice(t.end, to);
+    if (!joined(gap)) {
+      commaBefore = gap.includes(',');
+      break;
+    }
+    beforeWords.push(bare(t.text));
+    to = t.start;
+  }
+  const after: string[] = [];
+  let at = end;
+  for (const t of spans.filter((x) => x.start >= end)) {
+    if (after.length === 6 || !joined(text.slice(at, t.start))) break;
+    after.push(bare(t.text));
+    at = t.end;
+  }
+  return { form, before: beforeWords[0] ?? null, beforeWords, commaBefore, after };
 }
 
-/** "confirm that that clause" would read as a stutter if the first "that" were dropped. */
-function followedByThat(text: string, end: number): boolean {
-  return /^\s+that(?![A-Za-z0-9])/i.test(text.slice(end));
+/** A match glued to a hyphen or an apostrophe is part of another word or contraction: "know that's", "peer-reviewed". */
+function glued(text: string, start: number, end: number): boolean {
+  return /[-'’]/.test(text[start - 1] ?? '') || /[-'’]/.test(text[end] ?? '');
 }
 
+/**
+ * Propose slots in the AUTHOR'S text. Run it on the author's original only, never on a rendered copy:
+ * several guards depend on which form the author wrote ("reviews" needs a subject before it, "plans to"
+ * does too, "examines" does not), so a copy can give a different slot list than the original.
+ * align, trace and render all take the slot list found in the original.
+ */
 export function findSlots(text: string, rules: SwapRule[] = RULES): Slot[] {
   const spans = tokenSpans(text);
   const found: Candidate[] = [];
@@ -54,8 +87,11 @@ export function findSlots(text: string, rules: SwapRule[] = RULES): Slot[] {
         const end = start + m[0].length;
         if (rule.id.startsWith('intro-') && !atSentenceStart(text, start)) continue;
         // A rejected match still blocks shorter matches inside it.
+        const guard = GUARDS[rule.id];
         const rejected =
-          touchesLocked(text, spans, start, end) || (isThatRule(rule) && followedByThat(text, end));
+          touchesLocked(text, spans, start, end) ||
+          glued(text, start, end) ||
+          (guard !== undefined && !guard(swapContext(text, spans, start, end, original)));
         found.push({ start, end, rule, original, rejected });
       }
     }
