@@ -30,9 +30,9 @@ About 20 seconds, after the trace and the Rovo explanation. Four shots, in this 
    one section. Until both are on, nothing is marked and nothing is recorded."
 2. **The banner,** as a viewer sees it above the section. Voice: "Every reader is told, every
    time: this copy is marked for you, and the app records that you viewed it."
-3. **The log.** The author's Log tab, with the line "Viewing records are deleted after 90 days."
+3. **The log.** The author's Log tab, with the line "Viewing records and saved traces are deleted after 90 days."
    Voice: "It keeps an account ID, the version and the time. No names, no emails. Only the author
-   sees it, and each record deletes itself after 90 days."
+   sees it, and records and saved traces delete themselves after 90 days."
 4. **Delete everything.** The button and its confirmation. Voice: "One click deletes everything,
    and then nothing can be traced."
 
