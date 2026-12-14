@@ -40,7 +40,8 @@ const COLLAPSE_NUM = 9;
 const COLLAPSE_DEN = 10;
 /** Fewer kept found slots than this is always inconclusive. */
 const MIN_KEPT = 10;
-const NAME_BELOW = 0.001;
+/** The naming line: 1 in 100,000 (ADR 0001, point 5). The only place it is written. */
+export const NAMING_LINE = 1e-5;
 const NAME_GAP = 100;
 const SHORTLIST_BELOW = 0.05;
 const SHORTLIST_MAX = 5;
@@ -128,7 +129,7 @@ export function score(
     (best.cs.matched > runner.cs.matched &&
       gapToRunnerUp !== null &&
       gapToRunnerUp >= NAME_GAP);
-  if (best.cs.falseMatch < NAME_BELOW && gapOk) {
+  if (best.cs.falseMatch < NAMING_LINE && gapOk) {
     return { verdict: 'named', named: best.cs.candidateId, ...base, candidates: all };
   }
 

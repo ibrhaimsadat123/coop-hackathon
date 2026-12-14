@@ -6,7 +6,7 @@
 import { align } from './align.js';
 import { codeword, usableFamilies, type CandidateId, type Codeword } from './codeword.js';
 import { logFamilyMatchDist, logTailAtLeast } from './odds.js';
-import { score, type Score } from './score.js';
+import { NAMING_LINE, score, type Score } from './score.js';
 import type { Slot } from './types.js';
 
 export interface TraceResult extends Score {
@@ -28,13 +28,12 @@ export const DEFAULT_FLIP_RATE = 0.05;
 /** score.ts never names anyone with fewer kept marks than this. */
 const MIN_MARKS = 10;
 const MAX_MARKS = 200;
-const NAME_BELOW = 0.001;
 
 const marksCache = new Map<string, number | null>();
 
 /**
  * The smallest number of marks for which a leak that flips `flipRate` of them would reach the
- * 0.001 line with this many candidates, using the same exact balanced odds as score.ts.
+ * 1 in 100,000 line with this many candidates, using the same exact balanced odds as score.ts.
  * Null if even MAX_MARKS marks cannot get there. Pure, so capacity can reuse it.
  */
 export function marksNeeded(candidateCount: number, flipRate: number = DEFAULT_FLIP_RATE): number | null {
@@ -47,7 +46,7 @@ export function marksNeeded(candidateCount: number, flipRate: number = DEFAULT_F
     const flips = Math.ceil(m * flipRate - 1e-9);
     const dist = logFamilyMatchDist({ n: m, ones: Math.ceil(m / 2), zeros: Math.floor(m / 2) });
     const logFalse = Math.log(n) + logTailAtLeast(dist, m - flips);
-    if (logFalse < Math.log(NAME_BELOW)) {
+    if (logFalse < Math.log(NAMING_LINE)) {
       result = m;
       break;
     }

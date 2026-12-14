@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { codeword, type CandidateId, type Codeword } from '../src/codeword.js';
 import { formatOdds } from '../src/format.js';
-import { score, type Observation } from '../src/score.js';
+import { NAMING_LINE, score, type Observation } from '../src/score.js';
 import type { Slot } from '../src/types.js';
 
 const key = new Uint8Array(32).fill(3);
@@ -43,26 +43,48 @@ const indicesOf = (slots: Slot[], fam: string) =>
   slots.flatMap((s, i) => (s.family === fam ? [i] : []));
 
 describe('score', () => {
+  // 12 + 12: the smallest balanced pair of families that can name among 5 candidates at 1 in 100,000
   const slots = build([
-    ['that', 10],
-    ['comma', 10],
+    ['that', 12],
+    ['comma', 12],
   ]);
   const cands = ids(5);
   const cws = codewords(slots, cands);
   const leaker = cands[2]!;
 
-  it('names the leaker when 20 usable slots are observed perfectly among 5 candidates', () => {
+  it('names the leaker when 24 usable slots are observed perfectly among 5 candidates', () => {
     const s = score(slots, observe(cws.get(leaker)!, all(slots)), cws);
     expect(s.verdict).toBe('named');
     expect(s.named).toBe(leaker);
-    expect(s.found).toBe(20);
+    expect(s.found).toBe(24);
     expect(s.setAside).toBe(0);
     expect(s.candidates[0]!.candidateId).toBe(leaker);
-    expect(s.candidates[0]!.falseMatch).toBeLessThan(0.001);
-    // exact: perfect match on two balanced families of 10 is 1/252^2, times 5 candidates
-    expect(s.candidates[0]!.falseMatch).toBeCloseTo(5 / 252 ** 2, 12);
+    expect(s.candidates[0]!.falseMatch).toBeLessThan(NAMING_LINE);
+    // exact: perfect match on two balanced families of 12 is 1/924^2, times 5 candidates
+    expect(s.candidates[0]!.falseMatch).toBeCloseTo(5 / 924 ** 2, 12);
     expect(s.gapToRunnerUp).toBeGreaterThanOrEqual(100);
     expect(s.candidates).toHaveLength(5);
+  });
+
+  it('the line is 1 in 100,000', () => {
+    expect(NAMING_LINE).toBe(1e-5);
+  });
+
+  it('does not name when the best falseMatch is between 1e-5 and 1e-3, but shortlists it', () => {
+    // perfect on two balanced families of 10, 5 candidates: 5/252^2 = about 7.9e-5, named at 1 in 1,000 only
+    const mid = build([
+      ['that', 10],
+      ['comma', 10],
+    ]);
+    const w = codewords(mid, cands);
+    const s = score(mid, observe(w.get(leaker)!, all(mid)), w);
+    const best = s.candidates[0]!;
+    expect(best.candidateId).toBe(leaker);
+    expect(best.falseMatch).toBeGreaterThan(NAMING_LINE);
+    expect(best.falseMatch).toBeLessThan(1e-3);
+    expect(s.gapToRunnerUp).toBeGreaterThanOrEqual(100);
+    expect(s.verdict).toBe('shortlist');
+    expect(s.named).toBeNull();
   });
 
   it('does not name anyone with only 8 slots found', () => {
@@ -101,8 +123,8 @@ describe('score', () => {
 
   it('sets aside a one-sided family; the verdict depends only on the other families', () => {
     const biased = build([
-      ['that', 10],
-      ['comma', 10],
+      ['that', 12],
+      ['comma', 12],
       ['prior-to', 10],
     ]);
     const w = codewords(biased, cands);
@@ -111,7 +133,7 @@ describe('score', () => {
     for (const i of indicesOf(biased, 'prior-to')) pushed[i] = 1;
     const s = score(biased, pushed, w);
     expect(s.setAside).toBe(10);
-    expect(s.found).toBe(30);
+    expect(s.found).toBe(34);
     expect(s.verdict).toBe('named');
     expect(s.named).toBe(leaker);
 
@@ -206,7 +228,7 @@ describe('score', () => {
     expect(s).toEqual({
       verdict: 'inconclusive',
       named: null,
-      found: 20,
+      found: 24,
       setAside: 0,
       candidates: [],
       gapToRunnerUp: null,
