@@ -211,33 +211,27 @@ export function foreignShare(text: string): number {
 
 /** With ignoreCase, capitals count too: used for a text that is all capitals. */
 function foreignShareOf(words: string[], ignoreCase: boolean): number {
-  if (words.length === 0) return 0;
-  const foreign = words.filter((w) => {
+  return foreignWordsIn(words, ignoreCase).length / Math.max(1, words.length);
+}
+
+function foreignWordsIn(words: string[], ignoreCase: boolean): string[] {
+  return words.filter((w) => {
     if (!ignoreCase && w[0] !== w[0]!.toLowerCase()) return false;
     const lower = w.toLowerCase();
     if (FOREIGN_WORDS.has(lower) || hasForeignLetter(lower)) return true;
     const [head, rest] = lower.split(/['\u2019]/u);
     return rest !== undefined && ELISIONS.has(head!) && rest.length >= 2;
   });
-  return foreign.length / words.length;
 }
 
 /** The share of English function words at or above which a text can count as English. See the calibration table in the tests. */
 export const ENGLISH_BAR = 0.03;
 
-/**
- * A simple, fixed test for English: the share of English function words (englishShare) is at least
- * ENGLISH_BAR, and it beats the share of foreign evidence (foreignShare), see englishWins. It guards
- * against marking a text whose swaps were designed for English and could not be trusted in another
- * language; it is not a language detector, and it is only used on texts long enough for the shares to
- * mean something (capacity checks the length first). Short words that several languages share
- * ("on", "as", "to", "by") score for English, but a French, Polish or Finnish text is full of its own
- * function words and of letters English does not use, and wins the comparison.
- */
-export function looksEnglish(text: string): boolean {
-  const words = wordsOf(text);
-  return englishWins(englishShareOf(words), plainEnglishShareOf(words), foreignShareOf(words, false));
-}
+/** A text with fewer lowercase words than this (all capitals, or very short) is judged again with the capitals counted. */
+const MIN_JUDGED_WORDS = 30;
+
+/** Foreign evidence (foreignShare) must make up at least this share of the words before it says "other". */
+const FOREIGN_BAR = 0.05;
 
 /**
  * The English rule on the three shares: English share e at least ENGLISH_BAR and above the foreign
@@ -248,6 +242,47 @@ export function looksEnglish(text: string): boolean {
  */
 function englishWins(e: number, plain: number, f: number): boolean {
   return e >= ENGLISH_BAR && e > f && f <= 2 * plain;
+}
+
+/**
+ * "english" when englishWins. "other" only on positive evidence of another language: foreign
+ * evidence (foreignShare: foreign function words and words with letters English does not use) of at
+ * least FOREIGN_BAR, or words mostly in a non-Latin script (Arabic, Russian, Chinese), or no words at
+ * all. Otherwise "unknown": a table, a list, a catalogue, a config file or a list of names, which
+ * shows no language either way; the slot checks that follow give the reason. Capitalised words never
+ * count as foreign evidence (names such as "De La Torre"), so a Title Case text in another language
+ * is "unknown" too, and so is a language with no listed words and no special letters (Turkish
+ * written without its letters); neither has slots. A text with fewer than MIN_JUDGED_WORDS lowercase
+ * words (all capitals) is judged again with the capitals words counted without case, so all-caps
+ * English reads as English and all-caps French as French.
+ */
+function languageVerdict(text: string): 'english' | 'other' | 'unknown' {
+  let words = wordsOf(text);
+  let allCaps = false;
+  if (words.length < MIN_JUDGED_WORDS) {
+    words = wordsOf(text, true);
+    allCaps = true;
+  }
+  const f = foreignShareOf(words, allCaps);
+  if (englishWins(englishShareOf(words), plainEnglishShareOf(words), f)) return 'english';
+  if (f >= FOREIGN_BAR) return 'other';
+  // no words at all, or mostly words with no Latin letter (Arabic, Russian, Chinese): never English
+  if (words.length === 0 || words.filter((w) => !/\p{Script=Latin}/u.test(w)).length / words.length > 0.5) return 'other';
+  return 'unknown';
+}
+
+/**
+ * A simple, fixed test: false only when the text positively reads as another language (see
+ * languageVerdict). It guards against marking a text whose swaps were designed for English and could
+ * not be trusted in another language; it is not a language detector, and it is only used on texts
+ * long enough for the shares to mean something (capacity checks the length first). A text whose
+ * language cannot be told (all capitals with no evidence, a table, a list) is not refused here; the
+ * slot checks that follow give the real reason. Short words that several languages share
+ * ("on", "as", "to", "by") score for English, but a French, Polish or Finnish text is full of its own
+ * function words and of letters English does not use, and wins the comparison.
+ */
+export function looksEnglish(text: string): boolean {
+  return languageVerdict(text) !== 'other';
 }
 
 const plural = (n: number, one: string, many: string): string => (n === 1 ? one : many);

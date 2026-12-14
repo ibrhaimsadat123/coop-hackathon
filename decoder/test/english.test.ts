@@ -131,6 +131,92 @@ describe('the English check', () => {
   });
 });
 
+describe('texts with no way to tell the language: all capitals and tables', () => {
+  const allCapsDisclaimer = `LIMITATION OF LIABILITY. TO THE MAXIMUM EXTENT PERMITTED BY LAW, NEITHER PARTY SHALL BE LIABLE FOR ANY INDIRECT, INCIDENTAL OR CONSEQUENTIAL DAMAGES. THE TOTAL LIABILITY OF EACH PARTY SHALL NOT EXCEED THE FEES PAID IN THE TWELVE MONTHS BEFORE THE CLAIM. THIS CLAUSE SURVIVES TERMINATION. NOTHING IN THIS CLAUSE LIMITS LIABILITY FOR FRAUD OR DEATH.`;
+  const allCapsMemo = `PRIVATE AND CONFIDENTIAL. BOARD MEMORANDUM. THE COMPANY REQUESTS AUTHORITY TO SUBMIT A REVISED OFFER. WE BELIEVE THAT THE VALUATION REFLECTS THE COST OF NEW EQUIPMENT. THE SELLER HAS ASKED FOR A RESPONSE BY FRIDAY. THE MAIN RISKS ARE CUSTOMER CONCENTRATION AND AGING EQUIPMENT.`;
+  const allCapsFrench = other.french!.toUpperCase();
+  const rows = [
+    'Alex Smith Analyst 01/03/2024 B2', 'Jordan Lee Associate 15/06/2023 C1', 'Sam Patel Manager 09/01/2021 D1',
+    'Riya Shah Director 12/11/2019 E2', 'Chris Wong Analyst 04/04/2024 B2', 'Taylor Kim Associate 22/08/2022 C1',
+    'Morgan Fox Manager 30/09/2020 D2', 'Dana Ruiz Analyst 11/02/2022 B1', 'Kim Novak Director 03/03/2018 E1',
+  ];
+  const table = ['Name Role Start date Salary band', ...rows, ...rows, ...rows].join('. ') + '.';
+  const pipes = '| Metric | Q1 | Q2 | Q3 | Q4 |\n' + Array.from({ length: 12 }, (_, i) => `| Region ${i} North South East | ${10 + i} | ${11 + i} | ${12 + i} | ${13 + i} |`).join('\n');
+
+  it('judges all-caps English as English by counting the capitals words without case', () => {
+    for (const t of [allCapsDisclaimer, allCapsMemo, english['all-caps headings with short lines']!]) {
+      expect(looksEnglish(t)).toBe(true);
+    }
+  });
+
+  it('still refuses all-caps French, German and Spanish as not English', () => {
+    for (const t of [allCapsFrench, other.german!.toUpperCase(), other.spanish!.toUpperCase()]) {
+      expect(looksEnglish(t)).toBe(false);
+    }
+    const long = `${allCapsFrench} ${allCapsFrench}`;
+    expect(capacity(long, findSlots(long), 5).refused).toMatch(/does not look like English/);
+  });
+
+  it('does not call a table, or a text too thin to judge, "not English"', () => {
+    expect(englishShare(table)).toBe(0);
+    for (const t of [table, pipes, 'Name Role Start date Salary band\nAlex Smith Analyst B2\nJordan Lee Associate C1']) {
+      expect(looksEnglish(t)).toBe(true);
+    }
+  });
+
+  it('gives the slot-based reason for all-caps English and for a table', () => {
+    const cases = [`${allCapsDisclaimer} ${allCapsDisclaimer}`, Array(4).fill(allCapsMemo).join(' '), table, pipes.replace(/ \|(?=\n|$)/g, ". |")];
+    for (const t of cases) {
+      const r = capacity(t, findSlots(t), 5);
+      expect(r.refused, t.slice(0, 30)).not.toBeNull();
+      expect(r.refused, t.slice(0, 30)).not.toMatch(/English|too short/);
+      expect(r.refused).toMatch(/readable marks|fewer than 4 slots|Too few marks/);
+    }
+  });
+
+  it('still refuses text in another script, which has plenty of words and no English', () => {
+    expect(looksEnglish(other.russian!)).toBe(false);
+    expect(looksEnglish(other.arabic!)).toBe(false);
+  });
+
+  it('gives the slot-based reason for a table of names with particles ("Da Silva", "De La Torre"), "door" and "men\'s"', () => {
+    const people = [
+      'Ana Da Silva Analyst 01/03/2024 B2', 'Jean Le Roux Associate 15/06/2023 C1', 'Piet Van Dijk Manager 09/01/2021 D1',
+      'José De La Torre Director 12/11/2019 E2', 'Maria Dos Santos Analyst 04/04/2024 B2', 'Luca Del Monte Associate 22/08/2022 C1',
+      'Hans Von Berg Manager 30/09/2020 D2', 'Eric Du Pont Analyst 11/02/2022 B1', 'Lena Van Der Meer Director 03/03/2018 E1',
+    ];
+    const particles = ['Name Role Start date Salary band', ...people, ...people, ...people].join('. ') + '.';
+    const regions = ['U.S. East', 'U.S. West', 'U.K. North', 'U.K. South', 'São Paulo', 'Los Angeles', 'La Paz', 'Den Haag', 'Rio de Janeiro', 'U.S. Central', 'U.K. Midlands', 'Las Vegas'];
+    const pipeRegions = '| Region | Q1 | Q2 | Q3 | Q4 |\n' + regions.map((r, i) => `| ${r} | ${10 + i} | ${11 + i} | ${12 + i} | ${13 + i} |`).join('.\n') + '.';
+    const cases = { particles, pipeRegions: `${pipeRegions}\n${pipeRegions}\n${pipeRegions}`, staffTable: reviewEnglish.staffTable!.split('\n').join('. ') + '.', purchaseList: reviewEnglish.purchaseList! };
+    for (const [name, t] of Object.entries(cases)) {
+      expect(looksEnglish(t), name).toBe(true);
+      const r = capacity(t, findSlots(t), 5);
+      expect(r.refused, name).not.toBeNull();
+      expect(r.refused, name).not.toMatch(/English|too short/);
+      expect(r.refused, name).toMatch(/readable marks|fewer than 4 slots|Too few marks/);
+    }
+  });
+
+  it('does not call a YAML block with a web address "not English"', () => {
+    const yaml = ['server:', '  host: api.example.com', '  port: 8080', 'logging:', '  level: info', 'database:', '  url: postgres://db.example.com:5432/app', 'features:', '  tracing: true'].join('\n');
+    expect(looksEnglish(yaml)).toBe(true);
+  });
+
+  it('refuses the reviewer\'s 15 foreign texts in capitals', () => {
+    for (const [name, t] of Object.entries(reviewOther)) {
+      const twice = `${t}\n\n${t}`;
+      expect(looksEnglish(twice.toUpperCase()), `${name} CAPS`).toBe(false);
+    }
+  });
+
+  it('passes the reviewer\'s English in capitals', () => {
+    for (const name of ['usMemo', 'possessives', 'legal', 'informalEmail']) {
+      expect(looksEnglish(`${reviewEnglish[name]}\n\n${reviewEnglish[name]}`.toUpperCase()), name).toBe(true);
+    }
+  });
+});
+
 describe('the English check, review round 2: casual foreign text, loanwords and English homographs', () => {
   const full = (t: string) => {
     let x = t;
@@ -183,5 +269,43 @@ describe('the English check, review round 2: casual foreign text, loanwords and 
     }
     // capitalised names never count
     expect(foreignShare('São Paulo, Zürich, Łódź, Škoda and Ålesund')).toBe(0);
+  });
+});
+
+describe('lowercase English lists: "not English" only on real foreign evidence (review round 2, #33)', () => {
+  const yaml = Array(6)
+    .fill('server:\n  host: api.example.com\n  port: 8443\n  timeout: 30s\n  retries: 5\ndatabase:\n  user: admin\n  pool: 20\n  replica: true\nlogging:\n  level: info\n  format: json.')
+    .join('\n');
+  const twice = (t: string) => `${t}\n\n${t}`;
+
+  it('gives a catalogue, a shopping list, tags and a YAML file the slot-based reason, not "not English"', () => {
+    const cases: Record<string, string> = { yaml };
+    for (const [name, t] of Object.entries(round2Lists)) cases[name] = twice(t);
+    for (const [name, t] of Object.entries(cases)) {
+      expect(looksEnglish(t), name).toBe(true);
+      const r = capacity(t, findSlots(t), 5);
+      expect(r.refused, name).not.toBeNull();
+      expect(r.refused, name).not.toMatch(/English/);
+    }
+  });
+
+  it('still refuses casual and natural text in other languages in capitals', () => {
+    for (const [name, t] of Object.entries(round2Other)) {
+      // at two copies; from three copies the all-caps Spanish KPI block has 30 single-letter unit words ("M", "X")
+      // and is judged on those, as before this change ("unknown", no slots)
+      expect(looksEnglish(twice(t).toUpperCase()), name).toBe(false);
+    }
+  });
+
+  it('says "unknown", not "not English", for a language with no listed words and no special letters', () => {
+    // Turkish written without its own letters: no evidence either way; it has no slots, so capacity still refuses it
+    const plainTurkish = round2Other.turkish!.replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ç/g, 'c').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/Ü/g, 'U');
+    const long = twice(twice(plainTurkish));
+    expect(foreignShare(long)).toBe(0);
+    expect(looksEnglish(long)).toBe(true);
+    expect(findSlots(long)).toHaveLength(0);
+    expect(capacity(long, findSlots(long), 5).refused).toMatch(/readable marks/);
+    // with its letters, Turkish is refused as not English
+    expect(looksEnglish(twice(twice(round2Other.turkish!)))).toBe(false);
   });
 });
