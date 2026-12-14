@@ -4,6 +4,10 @@ import ForgeReconciler, {
   Label,
   SectionMessage,
   Spinner,
+  Tab,
+  TabList,
+  TabPanel,
+  Tabs,
   Stack,
   Text,
   TextArea,
@@ -11,7 +15,7 @@ import ForgeReconciler, {
 } from "@forge/react";
 import { invoke } from "@forge/bridge";
 import type { Check, View } from "../logic";
-import type { CheckResult } from "../blocks";
+import type { CheckResult, TraceResponse, TraceView } from "../blocks";
 
 // The browser sends nothing about who it is or which page it is on.
 // The resolver decides, from Forge's own context, what this viewer gets.
@@ -150,12 +154,99 @@ function AuthorView({ original, onSaved }: { original: string; onSaved: () => vo
     );
   }
   return (
+    <Tabs id="author-tabs">
+      <TabList>
+        <Tab>Text</Tab>
+        <Tab>Trace</Tab>
+      </TabList>
+      <TabPanel>
+        <Stack space="space.100">
+          <SectionMessage appearance="information">
+            <Text>You are the author. Others see their own copy.</Text>
+          </SectionMessage>
+          <Paragraphs text={original} />
+          <Button onClick={() => setEditing(true)}>Change the text</Button>
+        </Stack>
+      </TabPanel>
+      <TabPanel>
+        <TracePanel />
+      </TabPanel>
+    </Tabs>
+  );
+}
+
+/** Author only: paste a leaked text and see whose copy it is. Shows the decoder's strings as they are. */
+function TracePanel() {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [response, setResponse] = useState<TraceResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async () => {
+    setBusy(true);
+    setError(null);
+    setResponse(null);
+    try {
+      setResponse((await invoke("traceBlock", { text })) as TraceResponse);
+    } catch {
+      setError("Could not run the trace. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
     <Stack space="space.100">
-      <SectionMessage appearance="information">
-        <Text>You are the author. Others see their own copy.</Text>
+      <Text>Paste the leaked text, then click Trace. It is checked against every copy ever shown.</Text>
+      <Label labelFor="trace-text">Leaked text</Label>
+      <TextArea
+        id="trace-text"
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          setResponse(null);
+        }}
+        isDisabled={busy}
+      />
+      <Button appearance="primary" onClick={run} isDisabled={busy || text.trim() === ""}>
+        Trace
+      </Button>
+      {error && (
+        <SectionMessage appearance="error">
+          <Text>{error}</Text>
+        </SectionMessage>
+      )}
+      {response && !response.ok && (
+        <SectionMessage appearance="error">
+          <Text>{response.reason}</Text>
+        </SectionMessage>
+      )}
+      {response && response.ok && response.message && (
+        <SectionMessage appearance="information">
+          <Text>{response.message}</Text>
+        </SectionMessage>
+      )}
+      {response && response.ok && response.result && <TraceResultView result={response.result} />}
+    </Stack>
+  );
+}
+
+function TraceResultView({ result }: { result: TraceView }) {
+  return (
+    <Stack space="space.100">
+      <SectionMessage
+        appearance={result.kind === "named" ? "success" : result.kind === "shortlist" ? "warning" : "information"}
+      >
+        <Text>{result.verdict}</Text>
+        <Text>{result.evidence}</Text>
+        {result.gap ? <Text>{result.gap}</Text> : null}
+        {result.moreText ? <Text>{result.moreText}</Text> : null}
+        <Text>{result.disclaimer}</Text>
       </SectionMessage>
-      <Paragraphs text={original} />
-      <Button onClick={() => setEditing(true)}>Change the text</Button>
+      <Text>{`Checked against version ${result.version} of this section.`}</Text>
+      {result.rows.map((row) => (
+        <Text key={row.name}>{`${row.name}: ${row.matched}, ${row.odds}`}</Text>
+      ))}
     </Stack>
   );
 }

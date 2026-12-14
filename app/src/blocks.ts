@@ -7,8 +7,8 @@
 // - Every save makes a new version. Old versions keep their text, slots and key, so old copies stay traceable.
 // - A viewer response never holds the original, the key or the slots.
 
-import { randomBytes } from "node:crypto";
-import { capacity, codeword, findSlots, render, type Slot } from "../vendor/decoder/dist/index.js";
+import { randomBytes, randomUUID } from "node:crypto";
+import { candidateIdForLabel, capacity, codeword, findSlots, render, trace, type Candidate, type Slot, type TraceResult } from "../vendor/decoder/dist/index.js";
 import {
   BlockRecord,
   CallerContext,
@@ -38,6 +38,12 @@ export const keys = {
   // One key per viewer and version, so two viewers arriving at once can never overwrite each other.
   viewersPrefix: (localId: string) => `block:${localId}:viewers:`,
   viewer: (localId: string, n: number, accountId: string) => `block:${localId}:viewers:${n}:${accountId}`,
+  /** Issued labels for one version (task 5). None are issued yet, but trace already reads them. */
+  labels: (localId: string, n: number) => `block:${localId}:v:${n}:labels`,
+  tracesPrefix: (localId: string) => `block:${localId}:traces:`,
+  /** The time comes first, so traces list oldest first. */
+  trace: (localId: string, time: string, traceId: string) => `block:${localId}:traces:${time}:${traceId}`,
+  tracePasted: (localId: string, traceId: string) => `block:${localId}:trace:${traceId}:pasted`,
 };
 
 /** The id the decoder uses for one version. It includes the block id, so two blocks never share one. */
@@ -209,4 +215,127 @@ export async function getView(store: Store, ctx: CallerContext, localId: string 
   // Log before showing, so no copy goes out without an entry a trace can find.
   await logViewer(store, localId, n, ctx.accountId);
   return { state: "viewer", copy, notice: VIEWER_NOTICE };
+}
+
+/** Longest paste accepted for a trace: a leak may carry more around it than the block itself. */
+export const MAX_PASTE_LENGTH = 50_000;
+
+/** The strings the author sees for one trace. Only the decoder's own strings, as they are. */
+export interface TraceView {
+  version: number;
+  /** The decoder's verdict kind. Only "named" names someone. */
+  kind: "named" | "shortlist" | "inconclusive";
+  verdict: string;
+  evidence: string;
+  gap: string;
+  moreText: string;
+  disclaimer: string;
+  rows: { name: string; matched: string; odds: string }[];
+}
+
+export type TraceResponse =
+  | { ok: false; reason: string }
+  | { ok: true; traceId: string; result: TraceView | null; message: string | null };
+
+/** A saved trace holds ids only (ADR 0002). Names are looked up again when it is shown. */
+export interface SavedTrace {
+  traceId: string;
+  time: string;
+  /** The candidate ids each version was traced against. The pasted text is a secret under keys.tracePasted. */
+  candidates: { version: number; ids: string[] }[];
+}
+
+const VERDICT_RANK = { named: 2, shortlist: 1, inconclusive: 0 } as const;
+
+/** True when a is a stronger verdict than b: named beats shortlist beats inconclusive, then more marks found. */
+function stronger(a: TraceResult, b: TraceResult): boolean {
+  if (VERDICT_RANK[a.verdict] !== VERDICT_RANK[b.verdict]) return VERDICT_RANK[a.verdict] > VERDICT_RANK[b.verdict];
+  return a.slots.found > b.slots.found;
+}
+
+/**
+ * The display name for a candidate. For now the account id itself (no Confluence read scope yet);
+ * after the scope change this becomes the display name, looked up now and never stored.
+ */
+function nameFor(id: string): string {
+  return id.startsWith("acct:") ? id.slice("acct:".length) : id.slice("label:".length);
+}
+
+/**
+ * "Trace": author only. For each version of the block, runs trace against every logged viewer of
+ * that version and every issued label, never a subset, and returns the strongest verdict. Saves
+ * the trace with ids only. The response never holds the original, the key or the slots.
+ */
+export async function traceBlock(
+  store: Store,
+  ctx: CallerContext,
+  localId: string | undefined,
+  payload: unknown,
+): Promise<TraceResponse> {
+  if (!ctx.accountId) return { ok: false, reason: "Sign in to trace." };
+  if (!localId) return { ok: false, reason: "This section has no id yet. Reload the page." };
+  const block = await store.get<BlockRecord>(keys.record(localId));
+  if (decideRole(block, ctx) !== "author") return { ok: false, reason: "Only the author can trace this section." };
+
+  const pasted = (payload as { text?: unknown } | undefined)?.text;
+  if (typeof pasted !== "string" || pasted.trim() === "") return { ok: false, reason: "Paste the leaked text to trace." };
+  if (pasted.length > MAX_PASTE_LENGTH) {
+    return { ok: false, reason: `Keep the pasted text to ${MAX_PASTE_LENGTH.toLocaleString("en-US")} characters or fewer.` };
+  }
+
+  const viewers = await listViewers(store, localId);
+  const candidatesUsed: SavedTrace["candidates"] = [];
+  let best: { version: number; result: TraceResult } | null = null;
+
+  for (let n = 1; n <= block!.currentVersion!; n++) {
+    const ids = new Set<string>(viewers.filter((v) => v.version === n).map((v) => `acct:${v.accountId}`));
+    for (const label of (await store.get<string[]>(keys.labels(localId, n))) ?? []) ids.add(candidateIdForLabel(label));
+    if (ids.size === 0) continue; // No copy of this version was ever issued.
+
+    const text = await store.getSecret<string>(keys.text(localId, n));
+    const slots = await store.get<Slot[]>(keys.slots(localId, n));
+    const key64 = await store.getSecret<string>(keys.key(localId, n));
+    if (text === undefined || !slots || !key64) {
+      console.error(`trace: version ${n} of ${localId} is missing a stored piece`);
+      continue;
+    }
+    const candidates = [...ids].map((id) => ({ id, name: nameFor(id) }) as Candidate);
+    candidatesUsed.push({ version: n, ids: [...ids] });
+    try {
+      const key = new Uint8Array(Buffer.from(key64, "base64"));
+      const result = trace(text, slots, pasted, key, blockVersionId(localId, n), candidates);
+      if (!best || stronger(result, best.result)) best = { version: n, result };
+    } catch (e) {
+      console.error(`trace failed for version ${n}`, e);
+    }
+  }
+
+  const traceId = randomUUID();
+  const time = new Date().toISOString();
+  await store.setSecret(keys.tracePasted(localId, traceId), pasted);
+  await store.set<SavedTrace>(keys.trace(localId, time, traceId), { traceId, time, candidates: candidatesUsed });
+
+  if (!best) {
+    const message =
+      candidatesUsed.length === 0
+        ? "No copies of this section have been shown to anyone yet, so there is nobody to trace against."
+        : "This text could not be traced.";
+    return { ok: true, traceId, result: null, message };
+  }
+  const r = best.result;
+  return {
+    ok: true,
+    traceId,
+    message: null,
+    result: {
+      version: best.version,
+      kind: r.verdict,
+      verdict: r.text.verdict,
+      evidence: r.text.evidence,
+      gap: r.text.gap,
+      moreText: r.text.moreText,
+      disclaimer: r.text.disclaimer,
+      rows: r.candidates.map((c) => ({ name: c.name, matched: c.text.matched, odds: c.text.odds })),
+    },
+  };
 }

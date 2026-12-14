@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { trace, type Slot } from "../vendor/decoder/dist/index.js";
-import { Store, blockVersionId, checkText, getView, keys, listViewers, protect } from "./blocks";
+import { SavedTrace, Store, blockVersionId, checkText, getView, keys, listViewers, protect, traceBlock } from "./blocks";
 import { BlockRecord, CallerContext, VIEWER_NOTICE } from "./logic";
 
 const MEMO = readFileSync(new URL("./__fixtures__/demo-memo.txt", import.meta.url), "utf8");
@@ -281,5 +281,122 @@ describe("blocks saved by #11", () => {
 
   it("shows other viewers nothing", async () => {
     expect(await getView(store, omer, LOCAL)).toEqual({ state: "unavailable" });
+  });
+});
+
+describe("traceBlock", () => {
+  const UNRELATED = [
+    "The garden committee met on Tuesday to plan the spring planting.",
+    "Volunteers agreed to bring their own tools and gloves to each session.",
+    "The tomatoes will go along the south wall, where the sun is strongest.",
+    "Beans and peas will share the long bed near the shed, as they did last year.",
+    "Anyone who wants a plot of their own should write to the secretary before April.",
+    "The water butt by the gate leaks, and two members offered to fix it next week.",
+    "Tea and cake will be served after the work, weather permitting.",
+  ].join(" ");
+
+  beforeEach(async () => {
+    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+  });
+
+  it("names the right viewer from their copy", async () => {
+    const omerCopy = await viewerCopy(omer);
+    const saraCopy = await viewerCopy(sara);
+    for (const [copy, who] of [[omerCopy, omer], [saraCopy, sara]] as const) {
+      const response = await traceBlock(store, author, LOCAL, { text: copy });
+      expect(response.ok).toBe(true);
+      if (!response.ok || !response.result) throw new Error("expected a result");
+      expect(response.result.kind).toBe("named");
+      expect(response.result.verdict).toContain(who.accountId!);
+      expect(response.result.rows[0].name).toBe(who.accountId);
+      expect(response.result.disclaimer).toBe("Evidence, not proof.");
+    }
+  });
+
+  it("does not name anyone for an unrelated text", async () => {
+    await viewerCopy(omer);
+    await viewerCopy(sara);
+    const response = await traceBlock(store, author, LOCAL, { text: UNRELATED });
+    expect(response.ok).toBe(true);
+    if (!response.ok) return;
+    expect(response.result?.kind ?? "inconclusive").not.toBe("named");
+  });
+
+  it("does not name a viewer for the author's own original", async () => {
+    await viewerCopy(omer);
+    await viewerCopy(sara);
+    const response = await traceBlock(store, author, LOCAL, { text: MEMO });
+    if (!response.ok || !response.result) throw new Error("expected a result");
+    expect(response.result.kind).not.toBe("named");
+  });
+
+  it("never returns the original, the key or the slots", async () => {
+    const copy = await viewerCopy(omer);
+    const response = await traceBlock(store, author, LOCAL, { text: copy });
+    const json = JSON.stringify(response);
+    const key64 = store.secret.get(keys.key(LOCAL, 1)) as string;
+    expect(json).not.toContain(key64);
+    expect(json).not.toContain(MEMO.slice(0, 200));
+    expect(json).not.toContain("Alder Components");
+    expect(json).not.toContain('"forms"');
+    expect(json).not.toContain('"start"');
+  });
+
+  it("checks every version and shows the strongest verdict: an old copy names its viewer", async () => {
+    const oldCopy = await viewerCopy(omer);
+    await protect(store, author, LOCAL, { text: MEMO.replace("Recommendation", "Our recommendation") }, fixedKey);
+    await viewerCopy(sara);
+    const response = await traceBlock(store, author, LOCAL, { text: oldCopy });
+    if (!response.ok || !response.result) throw new Error("expected a result");
+    expect(response.result.version).toBe(1);
+    expect(response.result.kind).toBe("named");
+    expect(response.result.verdict).toContain(omer.accountId!);
+  });
+
+  it("saves the trace with ids only: trace id, time, candidate ids, and the pasted text as a secret", async () => {
+    await viewerCopy(omer);
+    const copy = await viewerCopy(sara);
+    const response = await traceBlock(store, author, LOCAL, { text: copy });
+    if (!response.ok) throw new Error("expected ok");
+    const saved = await store.listByPrefix<SavedTrace>(keys.tracesPrefix(LOCAL));
+    expect(saved).toHaveLength(1);
+    const entry = saved[0].value;
+    expect(Object.keys(entry).sort()).toEqual(["candidates", "time", "traceId"]);
+    expect(entry.traceId).toBe(response.traceId);
+    expect(entry.candidates).toEqual([{ version: 1, ids: expect.arrayContaining([`acct:${omer.accountId}`, `acct:${sara.accountId}`]) }]);
+    expect(entry.candidates[0].ids).toHaveLength(2);
+    expect(store.secret.get(keys.tracePasted(LOCAL, response.traceId))).toBe(copy);
+    expect(JSON.stringify(entry)).not.toContain("Evidence");
+  });
+
+  it("traces against labels as well as viewers", async () => {
+    await viewerCopy(omer);
+    store.plain.set(keys.labels(LOCAL, 1), ["Board pack"]);
+    const copy = await viewerCopy(omer);
+    const response = await traceBlock(store, author, LOCAL, { text: copy });
+    const saved = await store.listByPrefix<SavedTrace>(keys.tracesPrefix(LOCAL));
+    expect(saved[0].value.candidates[0].ids).toHaveLength(2);
+    if (!response.ok || !response.result) throw new Error("expected a result");
+    expect(response.result.verdict).toContain(omer.accountId!);
+  });
+
+  it("says so when no copy has been shown yet", async () => {
+    const response = await traceBlock(store, author, LOCAL, { text: MEMO });
+    expect(response).toMatchObject({ ok: true, result: null, message: expect.stringContaining("No copies") });
+  });
+
+  it("refuses anyone but the author", async () => {
+    const copy = await viewerCopy(omer);
+    expect(await traceBlock(store, omer, LOCAL, { text: copy })).toEqual({ ok: false, reason: expect.any(String) });
+    expect(await traceBlock(store, anon, LOCAL, { text: copy })).toEqual({ ok: false, reason: expect.any(String) });
+    expect(await traceBlock(store, { ...author, pageId: "page-2" }, LOCAL, { text: copy })).toEqual({
+      ok: false,
+      reason: expect.any(String),
+    });
+    expect(await store.listByPrefix(keys.tracesPrefix(LOCAL))).toEqual([]);
+  });
+
+  it("refuses an empty paste", async () => {
+    expect(await traceBlock(store, author, LOCAL, { text: "  " })).toEqual({ ok: false, reason: expect.any(String) });
   });
 });
