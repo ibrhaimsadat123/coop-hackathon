@@ -14,9 +14,11 @@ Kill list replaced 13 Dec 2026 (Leak Tracer targets a whole page, not a paragrap
    through a *biased channel* (a family pushed one way, like dropped commas), at the flip rate measured
    in the real copy tests. Each run pastes the full document's copy. Kill if the leaker is named in
    fewer than 19 of 20 runs.
-2. **Innocents (Ibrahim).** 100,000 simulated traces of the same document and channel: any innocent
-   named means a kill. Traces always run against every copy ever issued, so the leaker is always
-   among the *candidates*.
+2. **Innocents (Ibrahim).** 100,000 simulated traces of the same document and channel, with the
+   leaker among the *candidates*: any innocent named means a kill. Only these runs count, because
+   traces always run against every copy ever issued, so the leaker is always a candidate. The
+   report also gives the rate with the leaker left out (about 1 in 100,000, as the naming line
+   predicts), but that rate is not a kill item (decided 13 Dec 2026).
 3. **Forge (Abdullah).** Kill if the Forge side is not working by 15 Dec.
 
 No longer kill items, still tested and reported: leak routes (#12), real copy tests (they measure the
@@ -80,7 +82,7 @@ rendered per reader at view time, with odds attached and an AI helper that expla
   `comma` (serial and introductory commas). Four families limit what one biased channel can take
   away. The content split was decided 13 Dec 2026: one biased channel on a single content family
   set aside all its marks, and the two-page kill test passed 19 of 20 runs only about 55% of the
-  time. With the split it passes about 97% of the time, with no innocents named. List order is not used.
+  time. With the split it passes about 96% of the time, with no innocents named. List order is not used.
 - English only. The meter refuses other languages and says why.
 
 ### Rules
@@ -107,10 +109,13 @@ rendered per reader at view time, with odds attached and an AI helper that expla
 
 - **Viewer:** the banner "copies of this section are individually marked", then their own copy.
 - **Author:** the original, plus four tabs:
-  1. **Swaps & capacity:** slots shown in the text, an on/off switch per family, and a meter: "N marks,
-     tells apart M copies at 1 in 100,000, a leak needs about X sentences". The meter assumes a
-     candidate count the author can change (default 50 viewers plus the issued labels). It turns
-     amber when the real count goes past that.
+  1. **Swaps & capacity:** slots shown in the text, a tick box per slot (the author unticks any swap
+     they don't want), and a meter: "N marks, tells apart M copies at 1 in 100,000, a leak needs about
+     X sentences". M and X assume the 5% flip rate, not a perfect leak. The candidate count is every
+     copy issued so far, or the author's expected audience if that is larger (default 50). It turns
+     amber when the issued count goes past the expected audience, or when `capacity` returns its
+     `warn` level (marks under 1.5 times what is needed). `capacity`'s `refuse` level shows red with
+     its reason.
   2. **Issue copy:** type a label, get a plain-text box with a Copy button, and the notice line
      shown separately.
   3. **Trace:** a paste box, then a verdict card and an evidence table, both labelled "evidence, not
@@ -170,24 +175,51 @@ Teamwork Graph "viewed page" data.
 
 ## Shared contracts
 
-The decoder is a pure TypeScript package with no Forge imports. The Forge app calls only these four functions, and only from server code.
+The decoder is a pure TypeScript package with no Forge imports. The Forge app calls only these functions, and only from server code (updated 13 Dec 2026). All are exported from `decoder/src/index.ts`, which also holds the full `CapacityReport` and `TraceResult` field lists; that file is the reference for field names.
 
 ```ts
 type CandidateId = `acct:${string}` | `label:${string}`;
+type Candidate = { id: CandidateId; name: string };       // name: what the author sees
 
-capacity(text, swaps, candidateCount): CapacityReport
-codeword(key, candidateId, blockVersionId): Codeword    // balanced per family
-render(text, swaps, codeword): string                   // the marked copy, notice line not included
-trace(text, swaps, pasted, key, blockVersionId, candidateIds): TraceResult
+findSlots(text): Slot[]                                      // proposed slots, each with its family
+candidateIdForLabel(label): CandidateId                      // the one way to build a label: id
+capacity(text, slots, candidateCount): CapacityReport
+codeword(key, candidateId, blockVersionId, slots): Codeword  // balanced per family
+render(text, slots, codeword): string                        // the marked copy, notice line not included
+trace(text, slots, pasted, key, blockVersionId, candidates: Candidate[]): TraceResult
 ```
 
+**Slots are stored, never recomputed.** `findSlots` proposes slots once. The author unticks any slot
+they don't want, and the approved list (each slot with its family) is stored with the block version.
+Every later call to `capacity`, `codeword`, `render` and `trace` gets that same stored list. Running
+`findSlots` again with a changed rule list would move slots between families, and old copies could
+no longer be traced. An unticked slot is simply left out of the list.
+
 `trace` rebuilds every candidate's code with the same `codeword()` that `render` uses, so the two can never drift apart.
+
+**Names in trace strings (decided 13 Dec 2026).** The author sees names, never raw ids. The Forge
+server builds `candidates` at trace time:
+- for a label, `name` is the label as the author typed it;
+- for a viewer, `name` is the account's display name, looked up then and never stored (ADR 0002:
+  only account ids are stored);
+- if a lookup fails, use "a viewer whose account can't be looked up".
+
+`trace` matches on `id` and writes `name` in its strings. An empty name shows as "(no name)". Two
+candidates with the same name are numbered in the strings ("Alex (1)", "Alex (2)").
+
+**Errors.** The functions throw `RangeError` for: duplicate candidate ids, a slot list that does
+not fit the text, and a candidate count that is negative or not a finite number. The app treats a
+throw as a bug and shows "This section could not be traced".
+
+`capacity` returns ready-made strings too. It counts only marks that the decoder can read back from a
+copy, uses every issued copy as the candidate count, and says how much text is needed to name one
+leaker at 1 in 100,000.
 
 **TraceResult** is the only source of numbers. It holds:
 
 - `verdict`: `named` | `shortlist` | `inconclusive`
 - slot counts: in the block, found in the paste, and set aside as missing
-- for each candidate: candidate id, matched, found, and the odds of a wrong match
+- for each candidate: candidate id, display name, matched, found, and the odds of a wrong match
 - the gap to the runner-up
 - how much more text is needed
 - **ready-made strings** ("matched 14 of 16 marks", "about 1 in 50,000")

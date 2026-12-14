@@ -46,7 +46,7 @@ so a biased channel could produce a **wrong** naming, not just a weaker one.
 - **Four families (decided 13 Dec 2026).** Content-word swaps are split into two families by
   alternating slots in document order, so one biased channel sets aside about half the content marks
   instead of all of them. In simulation this raised naming on the biased two-page document from about
-  92.6% to 98.5% per run, with no innocents named. A channel that pushes both content families
+  92.6% to 98.4% per run (about a 96% chance of passing 19 of 20), with no innocents named. A channel that pushes both content families
   together is not yet measured.
 - The model still treats families as independent of each other. Correlation between families (for
   example, a channel that rewrites both commas and "that"s) is measured in the real copy tests and fed
