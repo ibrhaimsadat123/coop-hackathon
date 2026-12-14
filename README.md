@@ -2,7 +2,7 @@
 
 **In short:**
 - A visible deterrent that viewers are told about: it makes leaking risky, and catches the verbatim leak. Every result is "evidence, not proof".
-- Kill test passed: 0 of 248 sentences changed through four copy channels; at the 1.2% upper bound, the leaker was named in 99.85% of runs and no innocent in 100,000.
+- Kill test passed: 0 of 248 sentences changed through four copy channels; at the 1.2% upper bound, the leaker was named in 99.85% of runs, and no innocent was named in 100,000 traces.
 - The pass rests on that 1.2% bound. Deliberate rewording is not covered.
 
 A Forge app for Confluence. Codegeist entry, category Business Teams, with a Rovo agent for the Best
@@ -111,9 +111,11 @@ settings and commands are in [docs/kill-report.md](docs/kill-report.md) (added b
 Limits, in plain words:
 
 - **The pass rests on the 1.2% bound,** not on the 0 changes we saw.
-- **Deliberate rewording is not covered.** If rewording changes 5% of marks, the leaker is named in
+- **Deliberate rewording is not covered,** and real rewording isn't tested yet (#14). In the
+  simulations, 5% of marks changed at random stands in for rewording. At 5%, the leaker is named in
   92.5% of runs, and the chance of naming 19 of 20 falls to about 57%. That would fail our own test.
-  Even then, no innocent was named; the trace returned a shortlist or no answer instead.
+  In those random-change runs, with the leaker's copy among those checked, no innocent copy was named.
+  That says nothing yet about real rewording.
 - **If the leaker is not among the candidates,** an innocent was named 3 times in 100,000 at 1.2%, and
   once at 5%. This matters because viewing records are deleted after 90 days: a viewer whose last view
   is older than that is no longer a candidate. Label copies are not affected.
