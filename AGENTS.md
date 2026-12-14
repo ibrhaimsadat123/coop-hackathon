@@ -38,6 +38,14 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 
 Agreed by Ibrahim and posted on #3. Newest first. Change these only by a new decision on #3.
 
+- **Visibly opt-in and transparent by design** (14 Dec 2026, #52). Atlassian's Acceptable Use Policy bans using its services to "track, monitor, or surveil others" and collecting others' account names, with no consent exception, and Atlassian alone interprets it. The Codegeist rules ban "spyware". We can't reach the organizers. So:
+  - **Off by default.** A site admin turns it on, then each author turns it on per section. Nothing is marked or logged until both are on (#45).
+  - **Banner above every marked section, always shown:** "This copy is marked for you. Each reader sees slightly different wording, and this app records that your account viewed this version so a leak can be traced." (#44)
+  - **Per view, store only account ID, version and time.** Nothing else about the viewer (#53).
+  - **Viewing records delete themselves after 90 days**, plus "Delete everything" (#54, #43). This replaces the 13 Dec "keep while the block exists" rule.
+  - **Stored account IDs are reported through Forge's personal data reporting** and deleted when an account is closed (#55).
+  - **The README has a privacy section:** what's stored, who sees it, how long, how to delete it (#56).
+  - **Wording:** Leak Tracer is "a visible deterrent that viewers are told about", never hidden tracking. The video's responsible-by-design screen shows the banner, both switches, the log and Delete everything (#57).
 - **Kill test passed at the measured flip rate** (14 Dec 2026). The 4-channel pair test (Slack, Gmail, Google Docs, phone photo) changed 0 of 248 sentences. At the 1.2% upper bound: 99.85% named per run, about 99.96% for 19 of 20, 0 innocents in 100,000. The pass rests on that bound. Deliberate rewording is not covered: at 5% the chance of 19 of 20 is about 57%. See `docs/kill-report.md` (PR #35).
 - **Pitch line:** "makes leaking risky, and catches the verbatim leak". Never "catches every leak".
 - **No swaps inside quotation marks**, in any family. A quote is someone's exact words.

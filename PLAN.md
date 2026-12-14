@@ -107,7 +107,9 @@ rendered per reader at view time, with odds attached and an AI helper that expla
 
 ### Screens (all inside the block, no separate admin page)
 
-- **Viewer:** the banner "copies of this section are individually marked", then their own copy.
+- **Viewer:** a banner above every marked section, always shown: "This copy is marked for you. Each
+  reader sees slightly different wording, and this app records that your account viewed this version
+  so a leak can be traced." Then their own copy.
 - **Author:** the original, plus four tabs:
   1. **Swaps & capacity:** slots shown in the text, a tick box per slot (the author unticks any swap
      they don't want), and a meter: "N marks, tells apart M copies at 1 in 100,000, a leak needs about
@@ -120,7 +122,10 @@ rendered per reader at view time, with odds attached and an AI helper that expla
      shown separately.
   3. **Trace:** a paste box, then a verdict card and an evidence table, both labelled "evidence, not
      proof". Each trace gets a trace id.
-  4. **Log:** copies issued (including re-issues), viewers, traces, and "Delete everything".
+  4. **Log:** copies issued (including re-issues), viewers, traces, and "Delete everything". It says
+     "Viewing records are deleted after 90 days."
+- **Switches:** Leak Tracer is off by default. A site admin turns it on for the site, then the author
+  turns it on for their section. Nothing is marked or logged until both are on.
 
 ### Rovo agent: "Leak investigator"
 
@@ -143,23 +148,29 @@ Rovo never sees pasted text and never starts a trace. It explains traces that we
 
 Anything claiming to beat screenshots, retyping or rewrites. Tardos codes.
 
-These heavier safeguards are described in the video but not built: admin opt-in per space, blocked
-pay and HR pages, a whistleblower check, a written reason plus second approver.
+These heavier safeguards are described in the video but not built: blocked pay and HR pages, a whistleblower check, a written reason plus second approver.
 
 Stretch goals: tracing two people who splice their copies together; narrowing candidates with the
 Teamwork Graph "viewed page" data.
 
 ### Risks we accept
 
-- Atlassian's acceptable use policy bans using its services to "track, monitor, or surveil others"
-  and bans "hidden text". The visible banner, the notice line and the outsider-first story reduce
-  this risk but do not remove it.
-- Our acceptable-use decisions:
+- Atlassian's acceptable use policy bans using its services to "track, monitor, or surveil others",
+  bans collecting others' account names and bans "hidden text". It has no consent exception, and
+  Atlassian alone interprets it. The Codegeist rules ban "spyware". We can't reach the organizers, so
+  Leak Tracer is visibly opt-in and transparent by design. This reduces the risk but does not remove it.
+- Our acceptable-use decisions (14 Dec 2026, #52):
+  - Off by default: a site admin turns it on, then each author turns it on per section. Nothing is
+    marked or logged until both are on.
+  - The banner above every marked section is always shown (see "Screens").
+  - Per view, we store only the account ID, the block version and the time. Nothing else about the viewer.
+  - Viewing records delete themselves after 90 days, plus "Delete everything".
+  - Stored account IDs are reported through Forge's personal data reporting and deleted when an
+    account is closed.
+  - The README has a privacy section: what's stored, who sees it, how long, how to delete it.
+  - Wording: "a visible deterrent that viewers are told about", never hidden tracking.
   - The outsider label path leads: the demo and the pitch start with copies the author issues to
     named outsiders (a law firm, a board member's adviser), not with watching staff.
-  - The per-viewer path is off by default. A site admin has to opt in before any block can use it.
-  - We ask the organizers on Devpost whether the per-viewer path fits the acceptable use policy,
-    and follow their answer.
 - Precedents we point to: Confluence's own watermarking, which stamps the viewer's user id on
   exported and viewed content, and Confluence page analytics, which already shows authors a list
   of who viewed a page.

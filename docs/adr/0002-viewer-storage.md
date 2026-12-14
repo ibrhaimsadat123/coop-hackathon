@@ -11,8 +11,9 @@ real name ("Sarah Khan, Deloitte").
 
 ## Decision
 
-- **Viewer log:** for each viewer, store the account id, the block version id and the time they first
-  saw it. Nothing else. Only the block's author can read it, in the Log tab or through Rovo.
+- **Viewer log (changed 14 Dec 2026, #52):** for each view, store the account id, the block version id
+  and the time. Nothing else about the viewer. Nothing is stored until a site admin and the block's
+  author have both turned Leak Tracer on. Only the block's author can read it, in the Log tab or through Rovo.
 - **Labels:** stored as the author typed them. The claim becomes **"we store only account ids of
   viewers and what the author types"**, not "no personal data".
 - **Copies are never stored.** They are rebuilt from the key, the candidate id and the block version id.
@@ -20,9 +21,10 @@ real name ("Sarah Khan, Deloitte").
   time, the pasted text and the candidate ids it ran against. It never holds the result strings,
   because those contain viewers' display names. To show a saved trace, the app runs `trace` again
   with names looked up at that moment. `trace` is deterministic, so the verdict is the same.
-- **Retention (decided 13 Dec 2026, was 90 days):** viewer log entries are kept for as long as the
-  block exists, and deleted when the block is deleted. Every trace runs against every copy ever
-  issued (ADR 0001), so a time limit would drop real candidates.
+- **Retention (changed 14 Dec 2026, #52):** viewing records delete themselves 90 days after the view.
+  This replaces the 13 Dec rule (keep them while the block exists). We accept that a viewer whose
+  last view is more than 90 days old drops out of the candidate list, because the acceptable use
+  policy outweighs it. Labels, the issue log and saved traces stay until "Delete everything".
 - **Forge user privacy:** the viewer log stores Atlassian account ids, so Forge's user privacy
   guidelines apply. We report the stored account ids through the personal data reporting API, and we
   erase a viewer's entries when the API says their account has closed.
@@ -32,10 +34,10 @@ real name ("Sarah Khan, Deloitte").
 
 ## Consequences
 
-- The author holds a list of who saw the block. This is visible only to them, lasts only as long as
-  the block, and they can delete it.
-- A viewer stays in the candidate list for as long as the block exists. Once the block is deleted,
-  its copies can no longer be traced to anyone.
+- The author holds a list of who saw the block. This is visible only to them, each entry lasts 90
+  days, and they can delete it all at once.
+- A viewer stays in the candidate list for 90 days after their last view. A leak of their copy found
+  later can't name them. Label copies are not affected.
 - Closed accounts are still erased on request (Forge user privacy), so a closed account's copy can
   no longer be traced.
 - Deleting is permanent by design. There is no undo.
