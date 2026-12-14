@@ -22,8 +22,8 @@ says the wording is "hard to spot", it shows the banner in the same shot.
 
 ## Script
 
-Ten scenes. Times assume about 150 spoken words a minute. Voice-over: 416 words, about
-2:46 read aloud. Leave the last seconds for the title card.
+Ten scenes. Times assume about 150 spoken words a minute. Voice-over: 365 words, about
+2:26 read aloud (about 2:36 at 140 words a minute). Leave the last seconds for the title card.
 
 The first minute answers the two questions judges will ask: "what if they reword it?" (scene 3) and
 "isn't this EchoMark?" (scene 4). The demo then leads with the label path: a copy sent to an
@@ -31,25 +31,27 @@ outsider, not a member of staff.
 
 | # | Time | On screen | Voice-over |
 | --- | --- | --- | --- |
-| 1 | 0:00 to 0:10 (26 words) | A Confluence page, "Board pack: Project Harbor" (made up for the demo). The protected section has the banner above it. | You share a deal's board pack with five people outside the company. A week later, it turns up online, word for word. Whose copy was it? |
-| 2 | 0:10 to 0:26 (38 words) | Two label copies side by side, the few words that differ highlighted ("in order to" / "to", "reviewed" / "examined"). The banner and the notice line stay in the shot. | Leak Tracer is a Forge app for Confluence. Each reader gets a copy worded slightly differently, with the same meaning, and each reader is told their copy is marked. It makes leaking risky, and catches the verbatim leak. |
-| 3 | 0:26 to 0:44 (47 words) | Caption: "What if they reword it?" Then the Trace tab with a reworded copy pasted in. The verdict card shows the decoder's real answer, expected "Inconclusive: the pasted text does not point to any one copy." | What if they reword it? Then the trace comes back inconclusive, and we say so. In our simulations, if rewording changes one mark in twenty, we name the leaker in 19 of 20 leaks only about 57% of the time. Even then, it named no innocent person. |
-| 4 | 0:44 to 0:56 (30 words) | Caption: "Isn't this EchoMark?" Then the prior-art line as text on screen. | Isn't this EchoMark? EchoMark does this for email. We do it inside Confluence, rendered per reader at view time, with odds attached and an AI helper that explains the evidence. |
-| 5 | 0:56 to 1:10 (35 words) | The author's view, Issue copy tab. She types "Board member 3", clicks to make the copy, then the Copy button. The notice line "This copy is individually marked for its recipient" is shown apart from the text. | Here is the author's view. She types a label, Board member 3, and copies that recipient's text. The line saying the copy is individually marked sits outside the text, so cutting it removes no marks. |
-| 6 | 1:10 to 1:22 (29 words) | The copied text pasted into a plain email draft, as if forwarded on. | Say that copy leaks. Copy and paste keep the marks: we sent every swap through Slack, Gmail, Google Docs and a phone photo, and 0 of 248 sentences changed. |
-| 7 | 1:22 to 1:38 (41 words) | Trace tab. The author pastes the leaked text and clicks Trace. The verdict card: "Named: Board member 3. The odds of a wrong match are …" (the decoder's own odds), the evidence table, and "Evidence, not proof." | The author pastes the leak into Trace. It checks every copy ever issued for this section. The card names Board member 3, gives the odds of a wrong match, and shows the marks that matched. Every result says: evidence, not proof. |
-| 8 | 1:38 to 1:57 (47 words) | Rovo chat with the "Leak investigator" agent. The author asks "Explain my last trace on the board pack." The reply quotes the verdict line word for word, then lists next steps and a draft investigation note. | Then the Rovo agent, Leak investigator. It reads saved traces through four read-only actions, and only the author can use it. It quotes the decoder word for word, explains it in plain English, suggests next steps and drafts an investigation note. It never does its own maths. |
-| 9 | 1:57 to 2:38 (103 words) | The responsible-by-design screen: four shots, exactly as written in the next section (both switches, the banner, the Log tab with the 90-day line, Delete everything). Optional caption with the safeguards we describe but haven't built. | The four voice lines and the closing line from "Responsible-by-design screen" below, word for word. |
-| 10 | 2:38 to 2:46 (20 words) | The page with the banner, then a title card: "Leak Tracer", the pitch line, and the repo link. | Leak Tracer. A visible deterrent for documents you share with outsiders. It makes leaking risky, and catches the verbatim leak. |
+| 1 | 0:00 to 0:08 (21 words) | A Confluence page, "Board pack: Project Harbor" (made up for the demo). The protected section has the banner above it. | You share a deal's board pack with five outsiders. A week later, it's online, word for word. Whose copy was it? |
+| 2 | 0:08 to 0:23 (36 words) | Two label copies side by side, the few words that differ highlighted ("in order to" / "to", "reviewed" / "examined"). The notice line stays in the shot. (Label copies have no banner; that is only on the Confluence page.) | Leak Tracer, a Forge app for Confluence, gives each reader a copy worded slightly differently, with the same meaning. Each reader is told their copy is marked. It makes leaking risky, and catches the verbatim leak. |
+| 3 | 0:23 to 0:37 (36 words) | Caption: "What if they reword it?" Then the Trace tab with a reworded copy pasted in. The verdict card shows the decoder's real answer, expected "Inconclusive: the pasted text does not point to any one copy." | What if they reword it? Rewording removes marks. When too few survive, the trace says inconclusive or gives a shortlist. It never named the wrong person in 100,000 simulated traces. Our tests cover verbatim leaks only. |
+| 4 | 0:37 to 0:49 (30 words) | Caption: "Isn't this EchoMark?" Then the prior-art line as text on screen. | Isn't this EchoMark? EchoMark does this for email. We do it inside Confluence, rendered per reader at view time, with odds attached and an AI helper that explains the evidence. |
+| 5 | 0:49 to 0:59 (24 words) | The author's view, Issue copy tab. She types "Board member 3", clicks to make the copy, then the Copy button. The notice line "This copy is individually marked for its recipient" is shown apart from the text. | She types a label, Board member 3, and copies that recipient's text. The notice sits outside the text, so cutting it removes no marks. |
+| 6 | 0:59 to 1:10 (28 words) | The copied text pasted into a plain email draft, as if forwarded on. | Say that copy leaks. Copying keeps the marks: we sent every swap through Slack, Gmail, Google Docs and even a phone photo, and 0 of 248 sentences changed. |
+| 7 | 1:10 to 1:23 (32 words) | Trace tab. The author pastes the leaked text and clicks Trace. The verdict card: "Named: Board member 3. The odds of a wrong match are …" (the decoder's own odds), the evidence table, and "Evidence, not proof." | The author pastes the leak into Trace. The card names Board member 3, gives the odds of a wrong match, and shows the marks that matched. Every result says: evidence, not proof. |
+| 8 | 1:23 to 1:37 (35 words) | Rovo chat with the "Leak investigator" agent. The author asks "Explain my last trace on the board pack." The reply quotes the verdict line word for word, then lists next steps and a draft investigation note. | Then the Rovo agent, Leak investigator. Only the author can use it. It quotes the decoder word for word, explains it in plain English, and drafts an investigation note. It never does its own maths. |
+| 9 | 1:37 to 2:18 (103 words) | The responsible-by-design screen: four shots, exactly as written in the next section (both switches, the banner, the Log tab with the 90-day line, Delete everything). The required caption with the safeguards we describe but haven't built, during shot 4. | The four voice lines and the closing line from "Responsible-by-design screen" below, word for word. |
+| 10 | 2:18 to 2:26 (20 words) | The page with the banner, then a title card: "Leak Tracer", the pitch line, and the repo link. | Leak Tracer. A visible deterrent for documents you share with outsiders. It makes leaking risky, and catches the verbatim leak. |
 
 ### Where the numbers come from
 
 Every number in the voice-over is from `docs/kill-report.md` (PR #35):
 
 - "0 of 248 sentences changed": the 4-channel test (Slack, Gmail, Google Docs, phone photo).
-- "one mark in twenty" and "about 57%": the 5% row, the stand-in for deliberate rewording. 19 of 20
-  succeed only about 57% of the time.
-- "it named no innocent person": 0 innocents named in 100,000 runs at 5%.
+- "never named the wrong person in 100,000 simulated traces": 0 innocents named in 100,000 traces with the leaker among the
+  candidates, at both 1.2% and at 5%, the kill report's stand-in for rewording.
+- "Our tests cover verbatim leaks only": the channel test measures copy-paste and phone photos only;
+  deliberate rewording is not covered. At 5% the leaker is still named in 92.5% of runs, but 19 of 20
+  succeed only about 57% of the time, so we don't claim it.
 - "90 days": the 14 Dec decision (#52, #54).
 
 The odds on the verdict card are read off the screen, never spoken as a number of our own.
@@ -60,8 +62,9 @@ The odds on the verdict card are read off the screen, never spoken as a number o
   Adviser). With one copy, the card says "There is no other candidate to compare with."
 - Leak the whole demo document (`sim/fixtures/demo-memo.txt`, about two pages). A short excerpt
   carries too few marks to name anyone.
-- For scene 3, record what the decoder really says about the reworded copy. If it is a shortlist, change
-  the voice line to "comes back as a shortlist, not a name, and we say so".
+- For scene 3, record what the decoder really says about the reworded copy. The voice covers both
+  inconclusive and a shortlist. If it still names the right copy, reword more heavily until too few
+  marks survive.
 - Every verdict line on screen must be the decoder's own text, unedited.
 
 ## Responsible-by-design screen
@@ -102,6 +105,7 @@ built (blocked pay and HR pages, a whistleblower check, a written reason plus a 
 | 9 | The banner as a viewer sees it | #44 |
 | 9 | Log tab: account ID, version and time per view, and the line "Viewing records and saved traces are deleted after 90 days." | #43, #53, #54 |
 | 9 | "Delete everything" and its confirmation | #43 |
+| 9 | Caption: the safeguards we describe but haven't built | Editing only, no app work. |
 
 Not shown on screen: the Swaps & capacity tab (#41) and personal data reporting (#55).
 
