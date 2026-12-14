@@ -35,18 +35,18 @@ describe('slot count on the two-page demo document', () => {
       .toEqual(readableFamilies(memo, slots).map((f) => [f.n, f.readable]).sort());
   });
 
-  it('pins the demo document: 56 slots, 55 usable marks in 67 sentences', () => {
+  it('pins the demo document: 56 slots, 56 usable marks in 67 sentences', () => {
     expect(count.proposedSlots).toBe(56);
     expect(count.usableSlots).toBe(56);
-    expect(count.usableMarks).toBe(55);
+    expect(count.usableMarks).toBe(56);
     expect(count.sentences).toBe(67);
     expect(families.map((f) => [f.family, f.slots, f.readable])).toEqual([
       ['word', 14, 14],
       ['content-a', 12, 12],
       ['content-b', 12, 12],
-      ['comma', 18, 17],
+      ['comma', 18, 18],
     ]);
-    // The one slot align cannot read: see the kill report, swap list.
-    expect(count.readings.filter((r) => !r.readable).map((r) => r.matched)).toEqual(['Currently,']);
+    // Every slot is readable since #66 ("Currently," used to be the one align refused): see the kill report, swap list.
+    expect(count.readings.filter((r) => !r.readable).map((r) => r.matched)).toEqual([]);
   });
 });
