@@ -1,12 +1,138 @@
 # Leak Tracer
 
-A Forge app for Confluence. Each reader of a protected section sees a copy with slightly different
-wording but the same meaning. If a passage leaks, the author pastes it in, and Leak Tracer says
-which copy it came from, with the odds. It is a visible deterrent that viewers are told about:
-it makes leaking risky, and catches the verbatim leak.
+A Forge app for Confluence. Codegeist entry, category Business Teams, with a Rovo agent for the Best
+Rovo Agent prize.
 
-> The rest of this README (install, how to try it, what it claims, the kill-test numbers) is coming
-> in #47.
+## What it does
+
+You share a private document, such as a board pack or deal terms, with a few people outside the
+company. Each of them gets a copy of the protected section with slightly different wording but the
+same meaning, and each is told that their copy is marked. If the text later leaks, the author pastes
+it into Leak Tracer, and it says which copy it came from, with the odds. If it can't tell, it says so.
+Every result is labelled "evidence, not proof". Leak Tracer is a visible deterrent that viewers are
+told about: it makes leaking risky, and catches the verbatim leak.
+
+## What is built and what is planned
+
+This is a hackathon project in progress. "Planned" means not built yet; the issue number says where
+the work is.
+
+| Part | State |
+| --- | --- |
+| Decoder: swap spots, one copy per reader, trace with odds, capacity meter (`decoder/`) | Built and tested. |
+| Kill simulations and the 4-channel copy test (`sim/`, `docs/kill-report.md`) | Built. Report in review (#16, PR #35). |
+| Trace wording: the "original" verdict, the "can't be judged" line, one sentence count with the meter | In review (#37, PR #38). |
+| Real per-viewer copies, label copies, a first Trace tab and the meter, on a Confluence development site | Working, in review (#13, PR #36). Names show as account IDs for now. |
+| Swaps & capacity tab with a tick box per swap | Planned (#41). |
+| Issue copy tab with a Copy button and the notice line kept apart | Planned (#42). |
+| Log tab and "Delete everything" | Planned (#43). |
+| Banner above every marked section | Planned (#44). |
+| Site admin switch and author switch | Planned (#45). |
+| Trace screen with the verdict card and evidence table | Planned (#46, #15). |
+| Per view, store only account ID, version and time | Planned (#53). |
+| Viewing records and saved traces deleted after 90 days | Planned (#54). |
+| Forge personal data reporting for stored account IDs | Planned (#55). |
+| Rovo agent "Leak investigator": four actions, instructions and test conversations | Planned (#39, #40). |
+
+## Two paths
+
+**Label copies for outsiders (this one leads).** The author types a label, such as "Board member 3",
+and gets that label's copy as plain text to send by email or print. The line "This copy is
+individually marked for its recipient" is shown apart from the marked text, so deleting it removes no
+marks. Use it for board members, outside lawyers or a deal counterparty. Label copies are working on
+a development site (PR #36); the finished Issue copy tab is planned (#42).
+
+**Per-viewer copies inside Confluence.** Each signed-in viewer of the section gets their own copy,
+made in server code for their account. The original text is never sent to the browser. A banner above
+the section tells every viewer that their copy is marked (planned, #44). This path is working on a
+development site (PR #36).
+
+Both paths are off until a site admin turns Leak Tracer on and the author turns it on for the section
+(planned, #45).
+
+## How a trace reads
+
+The author pastes the leaked text into the Trace tab. Leak Tracer checks it against every copy ever
+issued for that version of the section: every label and every viewer on record. The result is a
+verdict card and an evidence table, with the decoder's own sentences. The app and the Rovo agent
+never work out or round a number themselves.
+
+| Verdict | What it says |
+| --- | --- |
+| Named | "Named: Board member 3. The odds of a wrong match are …" with the matched marks. |
+| Shortlist | "Not enough evidence to name one copy. Possible copies: …" |
+| Inconclusive | "Inconclusive: the pasted text does not point to any one copy." or "Inconclusive: no marks could be read from the pasted text." |
+| Original | "This is the original, unmarked text": the paste is the author's own text, so no copy is implicated. (In review, PR #38.) |
+
+Other lines it can show:
+
+- "N viewers can't be judged from this paste." when no marks were read for them. (In review, PR #38.)
+- "About N more sentences of the leak would be needed to name one copy."
+- "Evidence, not proof." on every result.
+
+It names a copy only when the odds of a wrong match, counted across every issued copy, are below 1 in
+100,000, and the next closest copy is at least 100 times less likely
+([ADR 0001](docs/adr/0001-scoring-rule.md)). If two copies come out nearly the same, the trace lists
+both as a shortlist, never one wrong name.
+
+## What it claims, and what it doesn't
+
+- It is for **copy-paste leaks**: text copied out of Confluence and pasted into email, chat or a
+  document. In our channel test, a phone photo read back with text recognition kept every mark too.
+- It does **not** claim to beat screenshots, retyping or rewriting.
+- A reworded leak comes back **inconclusive** or as a shortlist. The app says so instead of guessing.
+- A short excerpt carries too few marks to name anyone. Leak Tracer is meant for a page of text, not a
+  paragraph. The meter tells the author how much leaked text is needed.
+- English only.
+- A result is evidence, not proof. It says which copy the text matches, not who sent it on.
+
+## The kill test
+
+Before building the screens, we set a test that would end the project if it failed. Full details,
+settings and commands are in [docs/kill-report.md](docs/kill-report.md).
+
+- **Demo document:** two pages, 67 sentences and 56 usable marks.
+- **Copy channels:** we sent every swap in both forms through Slack, Gmail, Google Docs and a phone
+  photo with text recognition. 0 of 248 sentences changed.
+- **Naming:** 0 changes in 248 sentences can't rule out a true rate up to about 1.2% (95% upper bound),
+  so we tested at 1.2%. The leaker was named in 99.85% of runs (99,845 of 100,000), which gives about
+  99.96% for naming 19 or more of 20 leaks.
+- **Innocents:** 0 innocents named in 100,000 traces with the leaker among the candidates.
+
+Limits, in plain words:
+
+- **The pass rests on the 1.2% bound,** not on the 0 changes we saw.
+- **Deliberate rewording is not covered.** If rewording changes 5% of marks, the leaker is named in
+  92.5% of runs, and the chance of naming 19 of 20 falls to about 57%. That would fail our own test.
+  Even then, no innocent was named; the trace returned a shortlist or no answer instead.
+- **If the leaker is not among the candidates,** an innocent was named 3 times in 100,000 at 1.2%, and
+  once at 5%. This matters because viewing records are deleted after 90 days: a viewer whose last view
+  is older than that is no longer a candidate. Label copies are not affected.
+- The Forge check so far used one viewer account. A second is to be added.
+
+## Prior art: EchoMark
+
+EchoMark does this for email. We do it inside Confluence, rendered per reader at view time, with odds
+attached and an AI helper that explains the evidence.
+
+## Rovo agent: "Leak investigator" (planned, #39 and #40)
+
+The agent explains traces that the author already saved from the Trace tab. It never sees pasted
+text and never starts a trace. It has four read-only actions:
+
+| Action | Returns |
+| --- | --- |
+| `list-my-blocks()` | the caller's protected sections and their versions |
+| `get-trace(traceId)` | a saved trace result |
+| `list-recent-traces(blockVersionId)` | trace ids and verdicts |
+| `list-viewers(blockVersionId)` | everyone shown or issued a copy |
+
+- Every action refuses anyone who is not the section's author.
+- It quotes the decoder's sentences word for word. It never works out or rounds a number, and never
+  names anyone the decoder did not name.
+- It explains the result in plain words, suggests next steps and drafts an investigation note.
+- Asked "what if they reworded it?", it says that a reworded leak comes back inconclusive.
+- If an action fails, it says so.
 
 ## Privacy
 
@@ -58,3 +184,82 @@ Site admins see the site switch.
 
 It does not watch what people do with the text, read their clipboard, or track them outside the
 section. It only knows who was shown which copy. A trace result is labelled "evidence, not proof".
+
+## Install and try it
+
+Steps marked TODO are not yet checked against the finished app.
+
+**You need:** Node.js 22, the Forge CLI (`npm install -g @forge/cli`), and an Atlassian developer
+site with Confluence (free at http://go.atlassian.com/cloud-dev). Turn on Rovo for the site if you
+want to try the agent. Make a second Atlassian account and invite it to the site, so you can see a
+second reader's copy.
+
+1. Log in to Forge with an API token: `forge login`.
+2. Install and deploy the app:
+
+   ```sh
+   cd app
+   npm install
+   forge register   # TODO: confirm with Abdullah. The manifest holds our app id; others may need their own.
+   forge deploy
+   forge install --site <your-site>.atlassian.net --product confluence
+   ```
+
+3. **Site admin switch:** as a site admin, turn Leak Tracer on for the site. (Planned, #45. TODO:
+   confirm with Abdullah where the setting lives.)
+4. **Add the macro:** edit a Confluence page and insert the "Leak Tracer block" macro. Paste the text
+   to protect (for example `sim/fixtures/demo-memo.txt`), click **Check this text** to see the meter
+   and the swap spots, then **Protect this section**.
+5. **Author switch:** turn Leak Tracer on for this section. (Planned, #45. TODO: confirm with
+   Abdullah.)
+6. **Try the label path:** in the label tab, type "Board member 3" and make a copy. Paste that copy
+   into **Trace**. It should name "Board member 3" and end with "Evidence, not proof." (TODO: confirm
+   with Abdullah the tab names once #42 is merged. In PR #36 the tab is called "Label copies".)
+7. **Try the per-viewer path:** open the page as your second account. You see your own copy. As the
+   author, paste that copy into **Trace**. It names that account.
+8. **Try a rewrite:** reword a few sentences of a copy and trace it. Expect a shortlist or
+   "Inconclusive". (TODO: the rewrite check, #14, is still pending.)
+
+## Run the decoder tests and the kill simulation
+
+Decoder tests:
+
+```sh
+cd decoder
+npm install
+npm test           # vitest
+npm run typecheck
+```
+
+Simulation tests and the kill simulation (from the "How to check" part of the kill report):
+
+```sh
+cd sim
+npm install
+npm test
+npx tsx src/simulate.ts --fulldoc-runs 100000 --seed 10 --flip 0.012
+npx tsx src/simulate.ts --fulldoc-runs 100000 --seed 10 --flip 0.05
+npx tsx src/simulate.ts --fulldoc-runs 10000 --seed 10 --flip 0.05
+npx tsx src/simulate.ts --fulldoc-runs 100000 --seed 10 --flip 0.012 --leaker-absent
+npx tsx src/simulate.ts --fulldoc-runs 100000 --seed 10 --flip 0.05 --leaker-absent
+npx tsx src/slot-count.ts
+```
+
+Look at `leakerNamed` and `innocentsNamed` in each output. A 100,000-run simulation took about a
+minute on our laptop. The report's numbers come from commit d375807.
+
+## Repo layout
+
+| Folder | What is in it | Owner |
+| --- | --- | --- |
+| `decoder/` | The decoder: a TypeScript package with no Forge imports. Finds swap spots, builds each copy, traces a paste, and writes every sentence the app shows. | Ibrahim |
+| `sim/` | Simulations for the kill test, the channel test sheets and their results, and the demo document (`sim/fixtures/demo-memo.txt`). | Ibrahim |
+| `app/` | The Forge app for Confluence: the macro, the server code that calls the decoder, and the screens. | Abdullah |
+| `docs/` | Decisions (`docs/adr/`), the kill report, the video script and build plans. | Both |
+
+`PLAN.md` is the agreed design and `GLOSSARY.md` defines the words we use.
+
+## Team
+
+- **Ibrahim:** decoder, simulations, kill report, docs.
+- **Abdullah:** the Forge app and the Rovo agent's actions.
