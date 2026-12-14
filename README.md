@@ -17,6 +17,12 @@ it into Leak Tracer, and it says which copy it came from, with the odds. If it c
 Every result is labelled "evidence, not proof". Leak Tracer is a visible deterrent that viewers are
 told about: it makes leaking risky, and catches the verbatim leak.
 
+As a rough guide, a section needs about 40 sentences of ordinary business prose to be traceable. That
+works both ways: a leaked excerpt needs to be about that long to name one copy, and a much shorter
+section may not be traceable even if leaked whole, so the app refuses it or warns. The exact figure
+depends on the text and on how many copies are issued; the meter checks the section and gives that
+figure before anything is marked.
+
 ## What is built and what is planned
 
 This is a hackathon project in progress. "Planned" means not built yet; the issue number says where
@@ -78,9 +84,9 @@ Other lines it can show:
 - "Evidence, not proof." on every result.
 
 It names a copy only when the odds of a wrong match, counted across every issued copy, are below 1 in
-100,000, and the next closest copy is at least 100 times less likely
-([ADR 0001](docs/adr/0001-scoring-rule.md)). If two copies come out nearly the same, the trace lists
-both as a shortlist, never one wrong name.
+100,000, the next closest copy is at least 100 times less likely, and at least 10 marks were read
+([ADR 0001](docs/adr/0001-scoring-rule.md)). If two copies come out nearly the same, the trace gives a
+shortlist of up to 5 copies, or says inconclusive, never one wrong name.
 
 ## What it claims, and what it doesn't
 
@@ -89,8 +95,12 @@ both as a shortlist, never one wrong name.
 - It does **not** claim to beat screenshots, retyping or rewriting.
 - Rewording removes marks. When too few are left, the trace comes back **inconclusive** or as a
   shortlist, and says so, instead of guessing. (The real rewrite check, #14, is still pending.)
-- A short excerpt carries too few marks to name anyone. Leak Tracer is meant for a page of text, not a
-  paragraph. The meter tells the author how much leaked text is needed.
+- A short excerpt carries too few marks to name anyone. As a rough guide, a section needs about 40
+  sentences of ordinary business prose to be traceable: a leaked passage has to be about that long to
+  name one copy, and a much shorter section may not be traceable even if leaked whole. The app
+  refuses text that cannot carry enough usable marks (such as a paragraph, a short email or a short
+  page), and warns when a leak would have to include most of the text. The exact figure depends on the text and the number of copies; the meter gives
+  it for each section.
 - English only.
 - A result is evidence, not proof. It says which copy the text matches, not who sent it on.
 
@@ -226,7 +236,9 @@ second reader's copy.
    confirm with Abdullah where the setting lives.)
 4. **Add the macro:** edit a Confluence page and insert the "Leak Tracer block" macro. Paste the text
    to protect (for example `sim/fixtures/demo-memo.txt`), click **Check this text** to see the meter
-   and the swap spots, then **Protect this section**.
+   and the swap spots, then **Protect this section**. A short test paragraph will be refused: as a
+   rough guide, use about 40 sentences of ordinary business prose or longer (the meter gives the exact
+   figure for the text you paste).
 5. **Author switch:** turn Leak Tracer on for this section. (Planned, #45. TODO: confirm with
    Abdullah.)
 6. **Try the label path:** in the label tab, type "Board member 3" and make a copy. Paste that copy
