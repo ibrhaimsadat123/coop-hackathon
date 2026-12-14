@@ -106,7 +106,7 @@ describe('capacity on the two-page demo document', () => {
     const m = r.copiesDistinguishable;
     expect(leakNeeded(fams, r.sentences, m)).not.toBeNull();
     expect(leakNeeded(fams, r.sentences, m + 1)).toBeNull();
-    expect(m).toBeLessThan(1e8); // the one-family model said 26 million; four real families allow about 7 million at 56 marks
+    expect(m).toBeLessThan(1e7); // the one-family model said 26 million; four real families allow about 7 million at 56 marks
   });
 });
 

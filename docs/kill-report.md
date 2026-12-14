@@ -24,6 +24,8 @@ Each run leaks the whole demo document through the biased channel and traces it 
 | **1.2% (highest rate the channel test allows, 95%)** | **99.82% (99,820 of 100,000)** | **about 99.94%** | **0** |
 | 5% (earlier guess; stands in for deliberate rewording) | 92.2% (92,201 of 100,000) | **about 54%** (10,000 runs, 92.4% per run); 53% from the 100,000-run rate | 0 |
 
+**Why these rates are a little lower than the earlier draft.** #66 made one more mark readable ("Currently,"), which brings 56 marks. At 1.2% the change is noise: over 4 seeds (10–13) of 100,000 runs, the mean is 99.82% both before and after. At 5% the drop is small but real, about 0.5 points on every seed (92.7% → 92.2% on the same copies). The 5% channel sometimes flips the new mark itself, and that one extra mismatch pushes a run that was just inside the 1 in 100,000 naming line just outside it. Those runs become a shortlist, not a wrong name: innocents named stay at 0.
+
 **The pass rests on the 1.2% bound, not on 0%.** The channel test saw no changes at all (see below). With only 248 sentence copies, though, a true rate up to about 1.2% can't be ruled out, so we test at 1.2%.
 
 **Deliberate rewording is not covered.** The channel test measures copy-paste and phone photos only. A leaker who rewrites sentences on purpose changes more marks. At 5%, the leaker is named in about 92% of runs and 19 of 20 succeed only about 54% of the time, a FAIL. Even then, no innocent is named; the trace returns a shortlist or no answer instead.
