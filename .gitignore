@@ -6,3 +6,6 @@ node_modules/
 sim/out/*
 !sim/out/kill-report.md
 !sim/out/flip-rates.json
+
+# UI reference pack: screenshots of other companies' sites. Kept local, never committed (#77).
+docs/leak-tracer-orca-pack/
