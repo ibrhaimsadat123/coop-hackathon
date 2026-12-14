@@ -1,6 +1,6 @@
 # Kill report for the 15 Dec decision
 
-Draft, 14 Dec 2026. Issue #16. The kill list is the one agreed on #3 on 13 Dec.
+Draft, 14 Dec 2026 (kill item 3 added from Abdullah's result). Issue #16. The kill list is the one agreed on #3 on 13 Dec.
 
 All simulation numbers come from `sim/src/simulate.ts` at commit d375807 (the tip of PR #31, which includes every decoder change up to the quotes rule). Settings: two-page demo document, fair biased channel (word, content or comma pushed with equal chance), seed 10, naming line 1 in 100,000.
 
@@ -10,7 +10,7 @@ All simulation numbers come from `sim/src/simulate.ts` at commit d375807 (the ti
 |---|---|---|
 | 1 | Naming: 19 or more of 20 full-document leaks named correctly | **PASS at the measured flip rate.** This rests on the 1.2% upper bound from the channel test. |
 | 2 | Innocents: 0 named in 100,000 traces with the leaker among the candidates | **PASS.** 0 of 100,000. |
-| 3 | Forge | Pending: Abdullah's status. |
+| 3 | Forge: the decoder runs on a real Confluence site | **PASS** (Abdullah, 14 Dec, development site). One viewer checked so far. See section 3. |
 
 **Not covered:** a leaker who deliberately rewords the text. If rewording changes marks as often as 5% of the time, the chance of naming 19 of 20 falls to about 57%, which would fail.
 
@@ -38,6 +38,20 @@ Why 5% hurts: when a leak pushes the content family, both content halves are set
 | Leaker among the candidates, 5%, 100,000 runs | 0 | Under 3 in 100,000 |
 
 Not a kill item, reported alongside as agreed. With the leaker left out of the candidates, an innocent was named 3 times in 100,000 at 1.2% and once at 5%. This is the expected size given the 1-in-100,000 naming line: about 1 in 100,000 per trace, with chance variation.
+
+## 3. Forge
+
+Abdullah checked this on 14 Dec on a development Confluence site. The decoder is copied unchanged from d375807 and built to JavaScript in `app/vendor/decoder/`. The block holds the two-page demo document: 55 slots proposed, 54 usable. Source: his comment on #16.
+
+| Check | Result |
+|---|---|
+| Author protects a long text | Pass. The author sees the original and "You are the author. Others see their own copy." |
+| Another account sees a different copy | Pass for one viewer. The copy differs in marks ("believe that" → "believe", "reviewed" → "examined", ", and" → " and", "Finally," → "Finally") and ends with "This copy is marked for you." A second viewer account is not checked yet. |
+| Trace names the right account | Pass. The viewer's full copy pasted into Trace: "Named", 54 of 54 marks matched, odds of a wrong match less than 1 in 1,000,000,000. |
+| Unrelated text names nobody | Pass. "Inconclusive: no marks could be read from the pasted text." |
+| Too-short text is refused | Pass. One sentence is refused with the reason, and nothing is stored. |
+
+Limit: with only one viewer logged, trace has no other candidate to compare with. A second viewer is to be added.
 
 ## Channel test (feeds item 1)
 
