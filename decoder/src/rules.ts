@@ -1,8 +1,10 @@
 import type { SwapRule } from './types.js';
 
-// Three families (decided 13 Dec 2026): `word` (in order to, prior to, optional that),
-// `content` (synonyms) and `comma` (serial and introductory commas). Each rule keeps its own
-// unique id, because the id is what identifies the pair. The codeword and score code group by family.
+// Three rule families: `word` (in order to, prior to, optional that), `content` (synonyms) and
+// `comma` (serial and introductory commas). findSlots splits the content slots in two by alternating
+// them in document order, so slots carry four families: word, content-a, content-b and comma
+// (decided 13 Dec 2026). Each rule keeps its own unique id, because the id is what identifies the pair.
+// The codeword and score code group by the slot's family.
 
 const THAT_VERBS = [
   'said', 'believe', 'expect', 'confirm', 'note',

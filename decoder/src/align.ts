@@ -176,6 +176,11 @@ function statesIn(plan: Plan, haystack: string, checkCut = false, overlapping = 
   return out;
 }
 
+/** A "<verb> that" slot: forms[0] ends with " that" and forms[1] is that form without it. */
+function isThatSlot(s: Slot): boolean {
+  return s.forms[0].endsWith(' that') && s.forms[1] === s.forms[0].slice(0, -' that'.length);
+}
+
 export function align(text: string, slots: Slot[], pasted: string): Observation[] {
   const haystack = normalize(pasted);
   const original = normalize(text);
@@ -183,7 +188,9 @@ export function align(text: string, slots: Slot[], pasted: string): Observation[
   return slots.map((s, k): Observation => {
     if (haystack === '' || base === null) return null;
     // "believe that that schedule": an editor drops one "that", and the short form would read as true.
-    if (s.family === 'that' && /^\s+that(?![A-Za-z0-9])/i.test(text.slice(s.end))) return null;
+    // Found from the slot's own forms (long form = short form + " that"), not from a family name.
+    // slots.ts already refuses to propose such a slot; this is the second line of defence.
+    if (isThatSlot(s) && /^\s+that(?![A-Za-z0-9])/i.test(text.slice(s.end))) return null;
 
     const full = buildPlan(text, slots, k, base, CONTEXT, false);
     if (!full) return null;

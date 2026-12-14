@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { codeword, type CandidateId, type Codeword } from '../src/codeword.js';
 import { formatOdds } from '../src/format.js';
 import { NAMING_LINE, score, type Observation } from '../src/score.js';
+import { findSlots } from '../src/slots.js';
 import type { Slot } from '../src/types.js';
 
 const key = new Uint8Array(32).fill(3);
@@ -332,5 +334,50 @@ describe('innocents under simulated channels', () => {
     expect(named).toBe(0);
     // falseMatch is a conservative (Bonferroni) bound: below 0.05 at most about 5% of the time
     expect(below05 / trials).toBeLessThan(0.05 + 0.02);
+  });
+});
+
+describe('a biased push on one content half of the two-page demo', () => {
+  const memo = readFileSync(new URL('../../sim/fixtures/demo-memo.txt', import.meta.url), 'utf8');
+  const memoSlots = findSlots(memo);
+  const cands = ids(5);
+  const w = codewords(memoSlots, cands);
+  const leaker = cands[1]!;
+  const clean = observe(w.get(leaker)!, all(memoSlots));
+  const size = (fam: string) => indicesOf(memoSlots, fam).length;
+
+  it('sets aside only that half and leaves the other content family in use', () => {
+    for (const half of ['content-a', 'content-b']) {
+      const pushed = [...clean];
+      for (const i of indicesOf(memoSlots, half)) pushed[i] = 1;
+      const s = score(memoSlots, pushed, w);
+      expect(s.setAside, half).toBe(size(half));
+      // found counts every slot in a usable family, before any family is set aside.
+      expect(s.found, half).toBe(memoSlots.length);
+      expect(s.verdict, half).toBe('named');
+      expect(s.named, half).toBe(leaker);
+    }
+  });
+
+  it('reads the same as if that half had never been found', () => {
+    const half = 'content-a';
+    const pushed = [...clean];
+    for (const i of indicesOf(memoSlots, half)) pushed[i] = 0;
+    const without = [...clean];
+    for (const i of indicesOf(memoSlots, half)) without[i] = null;
+    const s = score(memoSlots, pushed, w);
+    const ref = score(memoSlots, without, w);
+    expect(s.setAside).toBe(size(half));
+    expect(s.candidates).toEqual(ref.candidates);
+    expect(s.verdict).toBe(ref.verdict);
+  });
+
+  it('sets aside both halves only when both are pushed', () => {
+    const pushed = [...clean];
+    for (const half of ['content-a', 'content-b']) {
+      for (const i of indicesOf(memoSlots, half)) pushed[i] = 1;
+    }
+    const s = score(memoSlots, pushed, w);
+    expect(s.setAside).toBe(size('content-a') + size('content-b'));
   });
 });

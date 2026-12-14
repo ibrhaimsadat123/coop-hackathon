@@ -81,15 +81,51 @@ describe('findSlots', () => {
     const text = 'The commercial team reviewed the backlog and the operations team examined the leases.';
     const s = findSlots(text);
     expect(s.map((x) => text.slice(x.start, x.end))).toEqual(['reviewed', 'examined']);
-    expect(s[0]).toMatchObject({ family: 'content', original: 0, forms: ['reviewed', 'examined'] });
-    expect(s[1]).toMatchObject({ family: 'content', original: 1, forms: ['reviewed', 'examined'] });
+    expect(s[0]).toMatchObject({ family: 'content-a', original: 0, forms: ['reviewed', 'examined'] });
+    expect(s[1]).toMatchObject({ family: 'content-b', original: 1, forms: ['reviewed', 'examined'] });
   });
 
   it('finds the inflected content forms as separate rules', () => {
     const text = 'Counsel reviews the leases while finance is examining the ledger and reviewing covenants.';
     const s = findSlots(text);
     expect(s.map((x) => text.slice(x.start, x.end))).toEqual(['reviews', 'examining', 'reviewing']);
-    expect(s.every((x) => x.family === 'content')).toBe(true);
+    expect(s.map((x) => x.family)).toEqual(['content-a', 'content-b', 'content-a']);
+  });
+
+  it('splits content slots into content-a and content-b by alternating in document order', () => {
+    // Other families sit between the content slots: they must not shift the alternation.
+    const text =
+      'The team reviewed the file. However, staff examined the log in order to check it. ' +
+      'Counsel assessed the terms, and we believe that the main risk is small. ' +
+      'Finally, the additional work is further evidence.';
+    const s = findSlots(text);
+    const seen = s.map((x) => `${x.family}:${text.slice(x.start, x.end)}`);
+    expect(seen).toEqual([
+      'content-a:reviewed',
+      'comma:However,',
+      'content-b:examined',
+      'word:in order to',
+      'content-a:assessed',
+      'comma:, and',
+      'word:believe that',
+      'content-b:main',
+      'comma:Finally,',
+      'content-a:additional',
+      'content-b:further',
+    ]);
+    // Slot ids are in document order too, and no slot keeps the unsplit family name.
+    expect(s.map((x) => x.id)).toEqual(s.map((_, i) => i));
+    expect(s.some((x) => x.family === 'content')).toBe(false);
+  });
+
+  it('numbers the content halves from the slots kept, not from every match', () => {
+    // The first "reviewed" is rejected by the lock ($5 is close by), so "examined" is the first content slot.
+    const text = 'We reviewed $5 now. Later the team examined the file and the team reviewed the plan.';
+    const s = findSlots(text);
+    expect(s.map((x) => `${x.family}:${text.slice(x.start, x.end)}`)).toEqual([
+      'content-a:examined',
+      'content-b:reviewed',
+    ]);
   });
 
   it('binds plans/intends to the word "to" so the noun "plans" is left alone', () => {

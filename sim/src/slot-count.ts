@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RULES } from '../../decoder/src/rules.js';
-import { findSlots } from '../../decoder/src/slots.js';
+import { CONTENT_FAMILY, CONTENT_HALVES, findSlots } from '../../decoder/src/slots.js';
 import type { Slot } from '../../decoder/src/types.js';
 
 /** A family needs this many slots before the decoder uses it (ADR 0001, point 2). */
@@ -121,7 +121,9 @@ export interface SlotCount {
 export function measureMemo(memo: string): SlotCount {
   const { body } = splitMemo(memo);
   const readings = readSlots(body, findSlots(body));
-  const order = [...new Set(RULES.map((r) => r.family))];
+  // Content slots are split in two families by findSlots, so list the halves in place of `content`.
+  const order = [...new Set(RULES.map((r) => r.family))].flatMap((family) =>
+    family === CONTENT_FAMILY ? [...CONTENT_HALVES] : [family]);
   const families = order.map((family) => {
     const mine = readings.filter((r) => r.slot.family === family);
     return {

@@ -4,6 +4,7 @@ import { align } from '../src/align.js';
 import { normalize } from '../src/normalize.js';
 import { render } from '../src/render.js';
 import { findSlots } from '../src/slots.js';
+import type { Slot } from '../src/types.js';
 
 const memo = readFileSync(new URL('../../sim/fixtures/demo-memo.txt', import.meta.url), 'utf8');
 const slots = findSlots(memo);
@@ -18,16 +19,32 @@ function mulberry32(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+// Families are word, content-a, content-b and comma now, so a test picks a slot by its rule (its forms), not by family.
+const isInOrderTo = (x: Slot): boolean => x.forms[0] === 'in order to';
+const isThat = (x: Slot): boolean => x.forms[0] === `${x.forms[1]} that`;
+const isIntro = (x: Slot): boolean => x.family === 'comma' && x.forms[0] === `${x.forms[1]},`;
+const isSerial = (x: Slot): boolean => x.forms[0] === ', and';
+
 const rand = mulberry32(20261213);
 /** Random state at every slot, not balanced: align must read any state. */
 const cw = Uint8Array.from(slots, () => (rand() < 0.5 ? 0 : 1));
 const copy = render(memo, slots, cw);
 const expected = Array.from(cw);
 
-/** A slot is "unique" if no other slot shares its raw 30+30 window. */
+/**
+ * The one slot of the two-page memo that align reads as null even on a clean copy: "Currently," follows
+ * "..., and shared systems.", so its 30-character context holds the serial-comma slot ", and". That slot's
+ * pattern matches twice in the original (at the comma and at the space), so the context is "not unique".
+ * Null is a missing mark, never a wrong one. The test "reads null on a clean copy at exactly the known slot"
+ * pins this, so the exclusion below cannot silently grow.
+ */
+const KNOWN_NULL_ON_CLEAN = slots.flatMap((s, i) => (isIntro(s) && memo.slice(s.start, s.end) === 'Currently,' ? [i] : []));
+
+/** A slot is "unique" if no other slot shares its raw 30+30 window (and it is not the pinned known-null slot). */
 function uniqueSlots(): number[] {
   const keys = slots.map((s) => memo.slice(Math.max(0, s.start - 30), s.start) + '|' + memo.slice(s.end, s.end + 30));
-  return keys.flatMap((k, i) => (keys.indexOf(k) === keys.lastIndexOf(k) ? [i] : []));
+  return keys.flatMap((k, i) => (keys.indexOf(k) === keys.lastIndexOf(k) && !KNOWN_NULL_ON_CLEAN.includes(i) ? [i] : []));
 }
 
 describe('normalize', () => {
@@ -60,6 +77,12 @@ describe('align', () => {
     const unique = uniqueSlots();
     expect(unique.length).toBeGreaterThan(0);
     for (const i of unique) expect(obs[i], `slot ${i}`).toBe(expected[i]);
+  });
+
+  it('reads null on a clean copy at exactly the known slot and nowhere else', () => {
+    expect(KNOWN_NULL_ON_CLEAN).toHaveLength(1);
+    const nulls = align(memo, slots, memo).flatMap((o, i) => (o === null ? [i] : []));
+    expect(nulls).toEqual(KNOWN_NULL_ON_CLEAN);
   });
 
   it('never reads a wrong state on a clean copy', () => {
@@ -168,7 +191,7 @@ describe('align', () => {
     const at = c.indexOf('in order to');
     // Cut "in order to" in the middle: leaves "der to close ..."
     const obs = align(t, s, c.slice(at + 6));
-    const i = s.findIndex((x) => x.family === 'in-order-to');
+    const i = s.findIndex(isInOrderTo);
     expect(obs[i]).toBeNull();
     // And cut right after the slot's last character: the right context is gone.
     const obs2 = align(t, s, c.slice(0, at + 'in order to'.length));
@@ -178,7 +201,7 @@ describe('align', () => {
   describe('duplicated text', () => {
     const sentence =
       'The finance team reconciled management accounts to the underlying sales ledger in order to assess the quality of reported earnings.';
-    const i = slots.findIndex((s) => s.start >= memo.indexOf(sentence) && s.family === 'in-order-to');
+    const i = slots.findIndex((s) => s.start >= memo.indexOf(sentence) && isInOrderTo(s));
     const sentenceInCopy = copy.slice(
       copy.indexOf('The finance team reconciled'),
       copy.indexOf('earnings.', copy.indexOf('The finance team reconciled')) + 'earnings.'.length,
@@ -189,7 +212,7 @@ describe('align', () => {
     });
 
     it('is null for a slot inside the duplicated sentence when the two copies disagree', () => {
-      const other = sentenceInCopy.replace(/in order to|(?<=ledger )to(?= assess)/i, (m) =>
+      const other = sentenceInCopy.replace(/in order to|(?<=ledger )to(?= (?:assess|evaluate))/i, (m) =>
         m.toLowerCase() === 'to' ? 'in order to' : 'to',
       );
       expect(other).not.toBe(sentenceInCopy);
@@ -209,7 +232,7 @@ describe('align', () => {
     const t = 'In order to close, we said that the plan works. Apples, pears, and figs.';
     const s = findSlots(t);
     const v = Uint8Array.from(s, (x) => x.original);
-    expect(s[0]!.family).toBe('in-order-to');
+    expect(isInOrderTo(s[0]!)).toBe(true);
     expect(align(t, s, render(t, s, v))[0]).toBe(0);
     v[0] = 1;
     const flipped = render(t, s, v);
@@ -261,7 +284,7 @@ describe('align: never misreads an edge, repeated or duplicated context', () => 
     const { sl } = orig(t);
 
     it('reads the full text and the capitalised short form', () => {
-      expect(sl[0]!.family).toBe('in-order-to');
+      expect(isInOrderTo(sl[0]!)).toBe(true);
       expect(align(t, sl, t)[0]).toBe(0);
       expect(align(t, sl, t.replace('In order to', 'To'))[0]).toBe(1);
     });
@@ -277,7 +300,7 @@ describe('align: never misreads an edge, repeated or duplicated context', () => 
     it('reads null at the end of the document when the paste is cut before "that"', () => {
       const e = 'The deal closed late. We agreed on terms and we also said that';
       const es = findSlots(e);
-      expect(es.some((x) => x.family === 'that')).toBe(true);
+      expect(es.some(isThat)).toBe(true);
       expect(align(e, es, e)[es.length - 1]).toBe(0);
       expect(align(e, es, e.replace(/ that$/, ''))[es.length - 1]).toBeNull();
       expect(align(e, es, 'The deal closed late. We agreed on terms and we also said th')[es.length - 1]).toBeNull();
@@ -331,7 +354,7 @@ describe('align: never misreads an edge, repeated or duplicated context', () => 
 
   describe('a context that is not unique in the original (review I2, Gemini 4)', () => {
     const S =
-      'The finance team reconciled management accounts to the underlying sales ledger in order to assess the quality of reported earnings.';
+      'The finance team reconciled management accounts to the underlying sales ledger in order to judge the quality of reported earnings.';
     it('review I2: the same sentence twice, only one of them pasted', () => {
       const t = `${S} Other filler text goes here for a while. ${S}`;
       const sl = findSlots(t);
@@ -344,8 +367,8 @@ describe('align: never misreads an edge, repeated or duplicated context', () => 
     });
 
     it('Gemini 4A: two slots with the same 30+30 context, only paragraph 1 pasted', () => {
-      const p1 = 'In Q1, the audit team reviewed records in order to verify compliance with policy. Revenue rose.';
-      const p2 = 'In Q2, the audit team reviewed records in order to verify compliance with policy. Costs fell.';
+      const p1 = 'In Q1, the audit team checked records in order to verify compliance with policy. Revenue rose.';
+      const p2 = 'In Q2, the audit team checked records in order to verify compliance with policy. Costs fell.';
       const t = `${p1}\n\n${p2}`;
       const sl = findSlots(t);
       expect(sl).toHaveLength(2);
@@ -355,8 +378,8 @@ describe('align: never misreads an edge, repeated or duplicated context', () => 
     });
 
     it('Gemini 4B: one slot and one non-slot short form, only the short one pasted', () => {
-      const p1 = 'In Q1, the audit team reviewed records in order to verify compliance with policy.';
-      const p2 = 'In Q2, the audit team reviewed records to verify compliance with policy.';
+      const p1 = 'In Q1, the audit team checked records in order to verify compliance with policy.';
+      const p2 = 'In Q2, the audit team checked records to verify compliance with policy.';
       const t = `${p1}\n\n${p2}`;
       const sl = findSlots(t);
       expect(sl).toHaveLength(1);
@@ -376,11 +399,11 @@ describe('align: never misreads an edge, repeated or duplicated context', () => 
     const C = 'We believe that the schedule is realistic given current resources.';
     const t = `${A} ${B} ${C}`;
     const sl = findSlots(t);
-    const at = sl.findIndex((x) => x.family === 'intro-comma');
+    const at = sl.findIndex(isIntro);
 
     it('finds the slots', () => {
       expect(at).toBeGreaterThanOrEqual(0);
-      expect(sl.some((x) => x.family === 'that')).toBe(true);
+      expect(sl.some(isThat)).toBe(true);
     });
 
     it('sentence 2 pasted twice with both forms reads null', () => {
@@ -397,7 +420,7 @@ describe('align: never misreads an edge, repeated or duplicated context', () => 
       const Wn = 'The warehouse holds tools, filters, gaskets and spare cables.';
       const u = `Staff checked the dock before noon. ${W} Drivers loaded the trucks quickly.`;
       const us = findSlots(u);
-      const sc = us.findIndex((x) => x.family === 'serial-comma');
+      const sc = us.findIndex(isSerial);
       expect(sc).toBeGreaterThanOrEqual(0);
       const pre = 'Staff checked the dock before noon. ';
       const post = ' Drivers loaded the trucks quickly.';
@@ -420,22 +443,22 @@ describe('align: never misreads an edge, repeated or duplicated context', () => 
       const S = 'However, the staff report raised several concerns about delivery.';
       const t = `The committee found the approach sound. ${S} The crew finished the repair work on time. ${S} Then it ended.`;
       const sl = findSlots(t);
-      const hs = sl.map((x, i) => (x.family === 'intro-comma' && t.slice(x.start, x.end).startsWith('However') ? i : -1)).filter((i) => i >= 0);
+      const hs = sl.map((x, i) => (isIntro(x) && t.slice(x.start, x.end).startsWith('However') ? i : -1)).filter((i) => i >= 0);
 
       it('has two However slots whose long context is different and whose short context is the same', () => {
         expect(hs).toHaveLength(2);
       });
 
       it('copy 1 plus the tail of copy 2 (cut at its first sentence S) gives null at both slots', () => {
-        const c1 = render(t, sl, Uint8Array.from(sl, (x) => (x.family === 'intro-comma' ? 0 : x.original)));
-        const c2 = render(t, sl, Uint8Array.from(sl, (x) => (x.family === 'intro-comma' ? 1 : x.original)));
+        const c1 = render(t, sl, Uint8Array.from(sl, (x) => (isIntro(x) ? 0 : x.original)));
+        const c2 = render(t, sl, Uint8Array.from(sl, (x) => (isIntro(x) ? 1 : x.original)));
         const pasted = `${c1} ${c2.slice(c2.indexOf('However the staff'))}`;
         const obs = align(t, sl, pasted);
         for (const i of hs) expect(obs[i], `slot ${i}`).toBeNull();
       });
 
       it('one copy with a chunk repeated so that the second S follows the first sentence gives null, never the second slot\'s state', () => {
-        const states = Uint8Array.from(sl, (x) => (x.family === 'intro-comma' ? (x.start === sl[hs[0]!]!.start ? 0 : 1) : x.original));
+        const states = Uint8Array.from(sl, (x) => (isIntro(x) ? (x.start === sl[hs[0]!]!.start ? 0 : 1) : x.original));
         const c = render(t, sl, states);
         expect(c).toContain('However, the staff');
         expect(c).toContain('However the staff');
@@ -446,17 +469,17 @@ describe('align: never misreads an edge, repeated or duplicated context', () => 
       });
 
       it('the same two copies, both whole, give null at both slots', () => {
-        const c1 = render(t, sl, Uint8Array.from(sl, (x) => (x.family === 'intro-comma' ? 0 : x.original)));
-        const c2 = render(t, sl, Uint8Array.from(sl, (x) => (x.family === 'intro-comma' ? 1 : x.original)));
+        const c1 = render(t, sl, Uint8Array.from(sl, (x) => (isIntro(x) ? 0 : x.original)));
+        const c2 = render(t, sl, Uint8Array.from(sl, (x) => (isIntro(x) ? 1 : x.original)));
         for (const i of hs) expect(align(t, sl, `${c1} ${c2}`)[i], `slot ${i}`).toBeNull();
       });
 
       it('a first or last slot anchored with ^ or $ reads null when the whole document is pasted twice with different forms', () => {
         const d = 'In order to close the deal quickly, we agreed on terms. The board met later in the day, and we also said that';
         const ds = findSlots(d);
-        const first = ds.findIndex((x) => x.family === 'in-order-to');
+        const first = ds.findIndex(isInOrderTo);
         const last = ds.length - 1;
-        expect(ds[last]!.family).toBe('that');
+        expect(isThat(ds[last]!)).toBe(true);
         const c0 = render(d, ds, Uint8Array.from(ds, () => 0));
         const c1 = render(d, ds, Uint8Array.from(ds, () => 1));
         for (const pasted of [`${c0} ${c1}`, `${c1} ${c0}`, `${c0.slice(0, -5)} ${c1}`]) {
@@ -496,21 +519,50 @@ describe('align: never misreads an edge, repeated or duplicated context', () => 
   });
 
   describe('"<verb> that" followed by "that" (Gemini 7)', () => {
+    // slots.ts no longer proposes a "believe that" slot in front of "that", so align's own guard (the second
+    // line of defence) is tested with a slot built by hand, as if an older or other slot finder had made it.
     const g = 'We believe that that schedule is realistic given current resources.';
+    const believe = (text: string): Slot => {
+      const start = text.indexOf('believe that');
+      return {
+        id: 0,
+        start,
+        end: start + 'believe that'.length,
+        family: 'word',
+        forms: ['believe that', 'believe'],
+        original: 0,
+        capitalised: false,
+      };
+    };
+
+    it('slots.ts does not propose the slot at all', () => {
+      expect(findSlots(g).some(isThat)).toBe(false);
+    });
+
     it('Gemini 7, exact input: the slot reads null', () => {
-      const gs = findSlots(g);
-      expect(gs.some((x) => x.family === 'that')).toBe(true);
+      const gs = [believe(g)];
       expect(align(g, gs, 'We believe that schedule is realistic given current resources.')[0]).toBeNull();
       expect(align(g, gs, g)[0]).toBeNull();
     });
+
     it('also in the middle of a text', () => {
       const t = `The committee reviewed the proposal and found the approach sound. ${g}`;
-      const ts = findSlots(t);
-      const i = ts.findIndex((x) => x.family === 'that');
-      expect(i).toBeGreaterThanOrEqual(0);
+      const ts = [believe(t)];
       const edited = t.replace('believe that that schedule', 'believe that schedule');
-      expect(align(t, ts, edited)[i]).toBeNull();
-      expect(align(t, ts, t)[i]).toBeNull();
+      expect(align(t, ts, edited)[0]).toBeNull();
+      expect(align(t, ts, t)[0]).toBeNull();
+    });
+
+    it('the guard looks at the slot, not a family name: a "that" slot in any family is guarded', () => {
+      const gs = [{ ...believe(g), family: 'whatever' }];
+      expect(align(g, gs, g)[0]).toBeNull();
+    });
+
+    it('a "<verb> that" slot not followed by "that" still reads', () => {
+      const t = 'The committee reviewed the proposal and found the approach sound. We believe that the schedule is realistic given current resources.';
+      const ts = [believe(t)];
+      expect(align(t, ts, t)[0]).toBe(0);
+      expect(align(t, ts, t.replace('believe that the', 'believe the'))[0]).toBe(1);
     });
   });
 
@@ -524,7 +576,7 @@ describe('align: never misreads an edge, repeated or duplicated context', () => 
     it('in the middle of a text, the slot still reads and a changed bullet does not', () => {
       const t = 'We reviewed the plan carefully. \uE000\uE001 In order to close the deal quickly, we met with the board.';
       const ts = findSlots(t);
-      const i = ts.findIndex((x) => x.family === 'in-order-to');
+      const i = ts.findIndex(isInOrderTo);
       expect(i).toBeGreaterThanOrEqual(0);
       expect(align(t, ts, t)[i]).toBe(0);
       expect(align(t, ts, t.replace('\uE000\uE001', '\u2022'))[i]).toBeNull();
