@@ -24,7 +24,7 @@
 
 **Label**: free text the author types for a judge-path copy. It may contain a real name. It is unique within a block version, checked without regard to case or spacing.
 
-**Trace**: scoring a pasted passage against every candidate of one block version. It produces a TraceResult with a verdict: `named`, `shortlist` or `inconclusive`.
+**Trace**: scoring a pasted passage against every copy ever issued for one block version (all of them are candidates). It produces a TraceResult with a verdict: `named`, `shortlist` or `inconclusive`.
 
 **Missing slot**: a slot not found in the paste, or one belonging to a family set aside because 90% or more of its found slots came back in one state. It counts neither for nor against anyone.
 
