@@ -95,10 +95,14 @@ const FOREIGN_WORDS = new Set(
     // Polish
     'się nie jest są był była było byli były być ale lub albo oraz że który która które którzy tym tego przy przez bez między',
     'oni mnie ciebie jego jej mój twój nasz wasz już jeszcze bardzo tylko też także więc dlatego ponieważ jeśli gdy kiedy',
-    'tutaj wszyscy wszystko',
+    'tutaj wszyscy wszystko jako może będzie mają tych tej',
+    // Romanian, Hungarian, Indonesian
+    'și este sunt pentru sau din că dar și az egy hogy nem volt már még csak vagy ezt azt yang dan dari untuk dengan ini itu pada',
+    'adalah akan tidak sudah juga bahwa kami kita anda mereka',
     // Czech
     'jsou byl byla bylo byli být nebo také který která které kteří tom tomu při přes mezi mne tebe jeho její nás vás jejich můj',
-    'tvůj náš váš už ještě velmi jen protože pokud když zde všichni všechno',
+    'tvůj náš váš už ještě velmi jen protože pokud když zde všichni všechno jako však tedy proto pouze může mohou bude budou jsme',
+    'jste byly mají má této tato tyto všech tento podle před své děkuji prosím žádné stále',
     // Finnish
     'ja tai mutta ei ole ovat oli olivat olla että joka jotka mikä kun jos kuin myös vain vielä hyvin minä sinä hän tämä nämä tuo',
     'nuo heidän meidän teidän ettei jotta koska niin siitä siinä tässä tästä kanssa ilman ennen jälkeen aikana kaikki',
