@@ -2,6 +2,8 @@ import { createHmac } from 'node:crypto';
 import type { Slot } from './types.js';
 
 export type CandidateId = `acct:${string}` | `label:${string}`;
+/** Someone shown or issued a copy. `name` is what the author sees; the id is never shown. */
+export type Candidate = { id: CandidateId; name: string };
 /** One value per slot, 0 or 1. Value v means render slot.forms[v]. */
 export type Codeword = Uint8Array;
 
