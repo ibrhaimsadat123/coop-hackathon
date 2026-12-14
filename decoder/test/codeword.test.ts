@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { codeword, candidateIdForLabel, usableFamilies } from '../src/codeword.js';
+import { codeword, codewordStream, drawCodeword, nearCopies, candidateIdForLabel, usableFamilies } from '../src/codeword.js';
 import { findSlots } from '../src/slots.js';
 import type { Slot } from '../src/types.js';
 
@@ -114,5 +114,75 @@ describe('codeword on the two-page demo document', () => {
       if (pa !== pb) differ++;
     }
     expect(differ).toBeGreaterThan(45);
+  });
+});
+
+describe('redraw guard: a copy is never the original', () => {
+  const memo = readFileSync(new URL('../../sim/fixtures/demo-memo.txt', import.meta.url), 'utf8');
+  const memoSlots = findSlots(memo);
+
+  /** The draw as it was before the guard, written out again here. */
+  function oldCodeword(id: string, bv: string, sl: Slot[]): Uint8Array {
+    const stream = codewordStream(key, id as never, bv);
+    return drawCodeword(stream, sl, usableFamilies(sl));
+  }
+  const isOriginal = (c: Uint8Array, sl: Slot[]): boolean => c.every((v, i) => v === sl[i]!.original);
+
+  it('leaves every codeword that was not the original byte-identical', () => {
+    const small = make('that', 4, 0);
+    for (const sl of [memoSlots, small, slots]) {
+      for (let n = 0; n < 3000; n++) {
+        const id = `label:person ${n}`;
+        const old = oldCodeword(id, 'bv', sl);
+        const now = codeword(key, id as never, 'bv', sl);
+        if (!isOriginal(old, sl)) expect(Buffer.from(now).equals(Buffer.from(old))).toBe(true);
+        else expect(isOriginal(now, sl)).toBe(false);
+      }
+    }
+  });
+
+  it('redraws when the first draw is the original, stays balanced, and is deterministic', () => {
+    // One family of 4 whose original is balanced (1,1,0,0): 1 draw in 6 is the original.
+    const sl = make('that', 4, 0).map((s, i) => ({ ...s, original: (i < 2 ? 1 : 0) as 0 | 1 }));
+    const hits: string[] = [];
+    for (let n = 0; n < 2000 && hits.length < 5; n++) {
+      const id = `label:probe ${n}`;
+      if (isOriginal(oldCodeword(id, 'bv', sl), sl)) hits.push(id);
+    }
+    expect(hits.length).toBe(5);
+    for (const id of hits) {
+      const c = codeword(key, id as never, 'bv', sl);
+      expect(isOriginal(c, sl)).toBe(false);
+      expect(ones(c, [0, 1, 2, 3])).toBe(2);
+      expect(codeword(key, id as never, 'bv', sl)).toEqual(c);
+    }
+  });
+
+  it('returns the original when there is no usable family, without looping', () => {
+    const sl = make('that', 3, 0);
+    expect(isOriginal(codeword(key, 'label:x', 'bv', sl), sl)).toBe(true);
+  });
+});
+
+describe('nearCopies', () => {
+  const sl = make('that', 6, 0);
+  const cw = (...v: number[]): Uint8Array => Uint8Array.from(v);
+  it('lists pairs that differ in within or fewer usable slots', () => {
+    const m = new Map([
+      ['label:a', cw(1, 1, 1, 0, 0, 0)],
+      ['label:b', cw(1, 1, 0, 1, 0, 0)],
+      ['label:c', cw(0, 0, 0, 1, 1, 1)],
+    ] as const);
+    expect(nearCopies(sl, m as never)).toEqual([{ a: 'label:a', b: 'label:b', differ: 2 }]);
+    expect(nearCopies(sl, m as never, 1)).toEqual([]);
+    expect(nearCopies(sl, m as never, 6).length).toBe(3);
+  });
+  it('counts only usable-family slots', () => {
+    const mixed = [...make('that', 4, 0), ...make('x', 2, 4)];
+    const m = new Map([
+      ['label:a', cw(1, 1, 0, 0, 0, 0)],
+      ['label:b', cw(1, 1, 0, 0, 1, 1)],
+    ] as const);
+    expect(nearCopies(mixed, m as never, 0)).toEqual([{ a: 'label:a', b: 'label:b', differ: 0 }]);
   });
 });

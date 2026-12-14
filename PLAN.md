@@ -196,6 +196,10 @@ Every later call to `capacity`, `codeword`, `render` and `trace` gets that same 
 `findSlots` again with a changed rule list would move slots between families, and old copies could
 no longer be traced. An unticked slot is simply left out of the list.
 
+`index.ts` also exports the strings `ORIGINAL_VERDICT` and `MATCHES_ORIGINAL`, and `nearCopies(slots, codewords: Map<CandidateId, Codeword>, within = 2)`, which lists pairs of candidates whose copies differ in `within` or fewer usable-family slots (not used by the app before 21 Dec).
+
+`codeword` never returns the original text itself: if a draw equals it, it draws again from the same key stream, so trace still rebuilds every copy from the key alone.
+
 `trace` rebuilds every candidate's code with the same `codeword()` that `render` uses, so the two can never drift apart.
 
 **Names in trace strings (decided 13 Dec 2026).** The author sees names, never raw ids. The Forge
@@ -219,6 +223,7 @@ leaker at 1 in 100,000.
 **TraceResult** is the only source of numbers. It holds:
 
 - `verdict`: `named` | `shortlist` | `inconclusive` | `original` (the paste is the author's own unmarked text: verdict text "This is the original, unmarked text", no candidates listed; given when the whole original is pasted, or when the original, scored as an extra pseudo-candidate, would be Named under the usual rule)
+- `text.matchesOriginal`: one line (`MATCHES_ORIGINAL`) when every mark read matches the original but too few were read to call it the original; null otherwise
 - `unjudged` and `text.unjudged`: candidates with no marks read from the paste are not listed; the string is "N viewers can't be judged from this paste." (null when none)
 - slot counts: in the block, found in the paste, and set aside as missing
 - for each candidate: candidate id, display name, matched, found, and the odds of a wrong match

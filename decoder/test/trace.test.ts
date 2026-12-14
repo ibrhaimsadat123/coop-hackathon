@@ -205,7 +205,7 @@ describe('trace', () => {
   });
 
   it('does not crash with no slots', () => {
-    const r = trace('Nothing to swap here.', [], 'Nothing to swap.', key, BLOCK, cands);
+    const r = trace('Nothing to swap here.', [], 'Nothing to swap here.', key, BLOCK, cands);
     expect(r.verdict).toBe('inconclusive');
     expect(r.slots).toEqual({ total: 0, found: 0, setAside: 0 });
     expect(r.moreSentencesNeeded).toBe(0);

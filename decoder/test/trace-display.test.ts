@@ -153,3 +153,14 @@ describe('recognise the author\'s original', () => {
     }
   });
 });
+
+describe('whole-text paste needs a readable original mark', () => {
+  it('a text with only 3 comma marks (no usable family) is inconclusive, not the original', () => {
+    const t = 'The shelf holds apples, pears, and plums. The crate holds nuts, figs, and dates. The bag holds rice, oats, and corn.';
+    const sl = findSlots(t);
+    expect(sl.length).toBe(3);
+    const r = trace(t, sl, t, key, BLOCK, people(3));
+    expect(r.verdict).toBe('inconclusive');
+    expect(r.text.verdict).not.toBe(ORIGINAL_VERDICT);
+  });
+});

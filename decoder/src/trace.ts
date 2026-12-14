@@ -182,7 +182,7 @@ export function trace(
   const readOriginal = usableIdx.filter((i) => observed[i] === slots[i]!.original).length;
   const readOther = observed.some((o, i) => o !== null && o !== slots[i]!.original);
   const flat = normalize(pasted);
-  let isOriginal = flat !== '' && flat === normalize(text);
+  let isOriginal = flat !== '' && flat === normalize(text) && readOriginal >= 1;
   if (!isOriginal && !readOther && readOriginal >= 1) {
     const withOriginal = new Map(codewords);
     withOriginal.set(ORIGINAL_ID, Uint8Array.from(slots, (sl) => sl.original));

@@ -10,9 +10,9 @@ import { findSlots as findSlotsWithRules } from './slots.js';
 import type { Slot } from './types.js';
 
 export { capacity, type CapacityReport } from './capacity.js';
-export { candidateIdForLabel, codeword, type Candidate, type CandidateId, type Codeword } from './codeword.js';
+export { candidateIdForLabel, codeword, nearCopies, type Candidate, type CandidateId, type Codeword } from './codeword.js';
 export { render } from './render.js';
-export { trace, ORIGINAL_VERDICT, type TraceCandidate, type TraceOptions, type TraceResult } from './trace.js';
+export { trace, ORIGINAL_VERDICT, MATCHES_ORIGINAL, type TraceCandidate, type TraceOptions, type TraceResult } from './trace.js';
 export type { Slot } from './types.js';
 
 /**

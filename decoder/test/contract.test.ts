@@ -5,7 +5,7 @@ import type { Candidate, CandidateId, CapacityReport, Codeword, Slot, TraceOptio
 /** PLAN.md, "Shared contracts". If this file stops compiling, the contract and the code have drifted. */
 describe('public entry point', () => {
   it('exports the five functions, candidateIdForLabel and the ORIGINAL_VERDICT string, nothing else', () => {
-    expect(Object.keys(api).sort()).toEqual(['ORIGINAL_VERDICT', 'candidateIdForLabel', 'capacity', 'codeword', 'findSlots', 'render', 'trace']);
+    expect(Object.keys(api).sort()).toEqual(['MATCHES_ORIGINAL', 'ORIGINAL_VERDICT', 'candidateIdForLabel', 'capacity', 'codeword', 'findSlots', 'nearCopies', 'render', 'trace']);
   });
 
   it('has the signatures PLAN.md gives', () => {
