@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { codeword, candidateIdForLabel, usableFamilies } from '../src/codeword.js';
+import { findSlots } from '../src/slots.js';
 import type { Slot } from '../src/types.js';
 
 const key = new Uint8Array(32).fill(7);
@@ -79,5 +81,38 @@ describe('codeword', () => {
 describe('candidateIdForLabel', () => {
   it('trims, collapses spaces and lowercases', () => {
     expect(candidateIdForLabel('  Board   Member 3 ')).toBe('label:board member 3');
+  });
+});
+
+describe('codeword on the two-page demo document', () => {
+  const memo = readFileSync(new URL('../../sim/fixtures/demo-memo.txt', import.meta.url), 'utf8');
+  const memoSlots = findSlots(memo);
+  const families = usableFamilies(memoSlots);
+
+  it('balances each content half on its own, and the other families too', () => {
+    expect([...families.keys()].sort()).toEqual(['comma', 'content-a', 'content-b', 'word']);
+    for (let n = 0; n < 50; n++) {
+      const w = codeword(key, `label:m${n}`, 'bv1', memoSlots);
+      for (const [name, idx] of families) {
+        const total = ones(w, idx);
+        // Exactly half, or one more or fewer in a family with an odd number of slots.
+        const expected = idx.length / 2;
+        expect(Math.abs(total - expected), `${name} for candidate ${n}`).toBeLessThanOrEqual(0.5);
+      }
+    }
+  });
+
+  it('does not force the two content halves to match each other', () => {
+    // Balanced per half, but the two halves are shuffled independently: their patterns differ.
+    const a = families.get('content-a')!;
+    const b = families.get('content-b')!;
+    let differ = 0;
+    for (let n = 0; n < 50; n++) {
+      const w = codeword(key, `label:h${n}`, 'bv1', memoSlots);
+      const pa = a.map((i) => w[i]!).join('');
+      const pb = b.map((i) => w[i]!).join('');
+      if (pa !== pb) differ++;
+    }
+    expect(differ).toBeGreaterThan(45);
   });
 });
