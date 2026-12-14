@@ -4,6 +4,7 @@ import { capacity, ENGLISH_BAR, englishShare, foreignShare, looksEnglish } from 
 import { findSlots } from '../src/slots.js';
 import { english, other } from './language-samples.js';
 import { reviewEnglish, reviewOther } from './review-samples.js';
+import { round2English, round2Lists, round2Other } from './review2-samples.js';
 
 const memo = readFileSync(new URL('../../sim/fixtures/demo-memo.txt', import.meta.url), 'utf8');
 const kpi = english['finance KPI text, numbers heavy']!;
@@ -213,5 +214,98 @@ describe('texts with no way to tell the language: all capitals and tables', () =
     for (const name of ['usMemo', 'possessives', 'legal', 'informalEmail']) {
       expect(looksEnglish(`${reviewEnglish[name]}\n\n${reviewEnglish[name]}`.toUpperCase()), name).toBe(true);
     }
+  });
+});
+
+describe('the English check, review round 2: casual foreign text, loanwords and English homographs', () => {
+  const full = (t: string) => {
+    let x = t;
+    while (x.split(/\s+/).length < 110) x += `\n\n${t}`;
+    return x;
+  };
+
+  it('refuses casual and natural Czech, Finnish, Estonian, Portuguese and others as "not English", at full length', () => {
+    for (const [name, t] of Object.entries(round2Other)) {
+      const long = full(t);
+      expect(looksEnglish(long), `${name}: ${englishShare(long).toFixed(3)} vs ${foreignShare(long).toFixed(3)}`).toBe(false);
+      expect(looksEnglish(long.toLowerCase()), `${name} lowercase`).toBe(false);
+      expect(looksEnglish(long.toUpperCase()), `${name} CAPS`).toBe(false);
+      expect(capacity(long, findSlots(long), 5).refused, name).toMatch(/does not look like English/);
+    }
+  });
+
+  it('refuses Finnish full of "on", Portuguese full of "as" and Czech full of "to", where only shared words score for English', () => {
+    for (const name of ['finnishOn', 'estonian', 'portugueseAs', 'czechColloq']) {
+      const long = full(round2Other[name]!);
+      expect(englishShare(long), name).toBeGreaterThan(0.15);
+      expect(looksEnglish(long), name).toBe(false);
+    }
+  });
+
+  it('passes English with loanwords, PDF ligatures, legal abbreviations and slang', () => {
+    for (const [name, t] of Object.entries(round2English)) {
+      const long = full(t);
+      expect(looksEnglish(long), `${name}: ${englishShare(long).toFixed(3)} vs ${foreignShare(long).toFixed(3)}`).toBe(true);
+      // a menu has "açaí": one foreign-letter word in 59, against 4 English words
+      expect(foreignShare(long), name).toBeLessThan(englishShare(long) / 2);
+    }
+  });
+
+  it('finds no foreign evidence in lowercase English lists: a catalogue with "pendant", a shopping list, tags', () => {
+    for (const [name, t] of Object.entries(round2Lists)) {
+      expect(foreignShare(t), name).toBe(0);
+    }
+  });
+
+  it('does not count English words, abbreviations or loan phrase parts as foreign', () => {
+    const words = 'want pour pendant encore volt vain hem din para nos est dos dir yang tai avant pas déjà über dont après à sus num tem dove lei muss nog af jag vid ska ale nem dan tom proto ole nous';
+    for (const w of words.split(' ')) expect(foreignShare(w), w).toBe(0);
+  });
+
+  it('counts lowercase words with letters English does not use, but not loanword letters or ligatures', () => {
+    for (const w of ['udělá', 'hyväksytty', 'estão', 'straße', 'søknad', 'łatwo', 'yaklaşım', 'ångström']) expect(foreignShare(w), w).toBe(1);
+    for (const w of ['café', 'naïve', 'résumé', 'façade', 'fiancée', 'piñata', 'coöperate', 'crème', 'pâté', 'rôle', 'encyclopædia', 'ﬁnance']) {
+      expect(foreignShare(w), w).toBe(0);
+    }
+    // capitalised names never count
+    expect(foreignShare('São Paulo, Zürich, Łódź, Škoda and Ålesund')).toBe(0);
+  });
+});
+
+describe('lowercase English lists: "not English" only on real foreign evidence (review round 2, #33)', () => {
+  const yaml = Array(6)
+    .fill('server:\n  host: api.example.com\n  port: 8443\n  timeout: 30s\n  retries: 5\ndatabase:\n  user: admin\n  pool: 20\n  replica: true\nlogging:\n  level: info\n  format: json.')
+    .join('\n');
+  const twice = (t: string) => `${t}\n\n${t}`;
+
+  it('gives a catalogue, a shopping list, tags and a YAML file the slot-based reason, not "not English"', () => {
+    const cases: Record<string, string> = { yaml };
+    for (const [name, t] of Object.entries(round2Lists)) cases[name] = twice(t);
+    for (const [name, t] of Object.entries(cases)) {
+      expect(looksEnglish(t), name).toBe(true);
+      const r = capacity(t, findSlots(t), 5);
+      expect(r.refused, name).not.toBeNull();
+      expect(r.refused, name).not.toMatch(/English/);
+    }
+  });
+
+  it('still refuses casual and natural text in other languages in capitals', () => {
+    for (const [name, t] of Object.entries(round2Other)) {
+      // at two copies; from three copies the all-caps Spanish KPI block has 30 single-letter unit words ("M", "X")
+      // and is judged on those, as before this change ("unknown", no slots)
+      expect(looksEnglish(twice(t).toUpperCase()), name).toBe(false);
+    }
+  });
+
+  it('says "unknown", not "not English", for a language with no listed words and no special letters', () => {
+    // Turkish written without its own letters: no evidence either way; it has no slots, so capacity still refuses it
+    const plainTurkish = round2Other.turkish!.replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ç/g, 'c').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/Ü/g, 'U');
+    const long = twice(twice(plainTurkish));
+    expect(foreignShare(long)).toBe(0);
+    expect(looksEnglish(long)).toBe(true);
+    expect(findSlots(long)).toHaveLength(0);
+    expect(capacity(long, findSlots(long), 5).refused).toMatch(/readable marks/);
+    // with its letters, Turkish is refused as not English
+    expect(looksEnglish(twice(twice(round2Other.turkish!)))).toBe(false);
   });
 });

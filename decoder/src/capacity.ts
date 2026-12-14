@@ -59,58 +59,88 @@ const ENGLISH_WORDS = new Set(
 /**
  * Common function words of the languages a block is most likely to be written in, other than
  * English: French, Spanish, Portuguese, Italian, German, Dutch, Danish/Norwegian/Swedish, Polish,
- * Czech and Finnish. Only words that are clearly foreign are listed: nothing a person could meet in
- * an English document (no word that is also an English word, a name, an abbreviation, a file or web
- * address part, or a single letter), at the cost of leaving out some real foreign words ("on", "as",
- * "to", "by", "met", "her", "men", "come", "door", "hat" and so on stay English). A foreign text is
+ * Czech, Finnish, Estonian, Romanian, Hungarian and Indonesian. Only words that are clearly foreign
+ * are listed: nothing a person could meet in an English document (no word that is also an English
+ * word, a name, an abbreviation, a loan phrase part, a file or web address part, or a single letter),
+ * at the cost of leaving out some real foreign words ("on", "as", "to", "by", "met", "her", "men",
+ * "come", "door", "hat", "want", "pour", "pendant", "para", "nos", "est", "ale" and so on stay
+ * English). Words with a letter English does not use count too (see hasForeignLetter). A foreign text is
  * full of the words that are listed, so it still wins. Only lowercase words count (see foreignShare),
  * so names like "Da Silva" or "De La Torre" never do. Counted with ENGLISH_WORDS in looksEnglish.
  */
 const FOREIGN_WORDS = new Set(
   [
     // French
-    'les des une aux dans pour avec sur chez mais donc ne pas que qui quoi dont sont été être avoir avons avez ont cette ces',
-    'nous vous ils elles je sa ses leur leurs notre nos votre vos peut pouvoir tous toute toutes déjà encore alors ainsi après',
-    'avant pendant depuis entre contre selon chaque même très aussi comme est il elle le la du de où à',
+    'les des une aux dans avec sur chez mais donc ne que qui quoi sont été être avoir avons avez ont cette ces',
+    'vous ils elles je sa ses leur leurs notre votre vos peut pouvoir tous toute toutes alors ainsi',
+    'depuis entre contre selon chaque même très aussi comme il elle le la du de où',
     // Spanish
-    'los las unos unas del fue fueron ser está están hemos como pero porque cuando donde para por sobre hasta desde muy más menos',
-    'también todas esta este estos estas ese esa sus nuestro nuestra ellos ellas usted ustedes tiene tienen puede pueden',
+    'los las unos unas del fue fueron ser está están hemos como pero porque cuando donde por sobre hasta desde muy más menos',
+    'también todas esta este estos estas ese esa nuestro nuestra ellos ellas usted ustedes tiene tienen puede pueden',
     // Portuguese
-    'dos das num numa pelo pela pelos pelas não são foi foram estão têm tem pode podem também já mais muito muitos muitas porque',
+    'das numa pelo pela pelos pelas não são foi foram estão têm pode podem também já mais muito muitos muitas porque',
     'quando onde isso isto esse essa estes seu sua seus suas meu minha nosso nossa eles você vocês ele nós uma umas ao aos às',
     // Italian
-    'il gli dei delle della dello degli nel nella nei nelle sul sulla tra anche perché dove più meno molto sono è hanno abbiamo',
-    'questo questa questi queste quello quella suo sua suoi loro noi voi lui lei uno cui',
+    'il gli dei delle della dello degli nel nella nei nelle sul sulla tra anche perché più meno molto sono è hanno abbiamo',
+    'questo questa questi queste quello quella suo sua suoi loro noi voi lui uno cui',
     // German
     'der das dem des ein eine einen einem einer eines und oder aber denn weil dass daß wenn wie ist sind wird werden wurde wurden',
-    'haben hatte hatten kann können muss müssen soll sollen ich wir ihr mich mir dich dir ihn ihm uns euch ihnen mein dein sein',
-    'unser nicht kein keine auch noch nur schon sehr mehr zum zur vom beim aus nach seit von zu für über unter gegen ohne durch',
+    'haben hatte hatten kann können müssen soll sollen ich wir ihr mich mir dich ihn ihm uns euch ihnen mein dein sein',
+    'unser nicht kein keine auch noch nur schon sehr mehr zum zur vom beim aus nach seit von zu für unter gegen ohne durch',
     'auf doch ganz einfach wohl eben sie',
     // Dutch
     'het een de dat dit deze zijn wordt worden werd heeft hebben hadden kunnen moet moeten zal zullen ik jij je hij wij jullie mij',
-    'hem haar mijn jouw niet geen ook nog maar wel dus omdat want toen naar voor zonder tegen tussen bij uit aan hier daar',
+    'haar mijn jouw niet geen ook maar wel dus omdat toen naar voor zonder tegen tussen bij uit aan hier daar',
     // Danish, Norwegian, Swedish
-    'og eller ikke jeg som af på ved har havde være blev bliver skal der også ett och inte är hade jag ni från för vid att ska',
+    'og eller ikke jeg som på ved har havde være blev bliver skal der også ett och inte är hade ni från för att',
     'vill måste här mycket mer',
     // Polish
-    'się nie jest są był była było byli były być ale lub albo oraz że który która które którzy tym tego przy przez bez między',
+    'się nie jest są był była było byli były być lub albo oraz że który która które którzy tym tego przy przez bez między',
     'oni mnie ciebie jego jej mój twój nasz wasz już jeszcze bardzo tylko też także więc dlatego ponieważ jeśli gdy kiedy',
     'tutaj wszyscy wszystko jako może będzie mają tych tej',
     // Romanian, Hungarian, Indonesian
-    'și este sunt pentru sau din că dar și az egy hogy nem volt már még csak vagy ezt azt yang dan dari untuk dengan ini itu pada',
+    'și este sunt pentru sau că dar și az egy hogy már még csak vagy ezt azt dari untuk dengan ini itu pada',
     'adalah akan tidak sudah juga bahwa kami kita anda mereka',
     // Czech
-    'jsou byl byla bylo byli být nebo také který která které kteří tom tomu při přes mezi mne tebe jeho její nás vás jejich můj',
-    'tvůj náš váš už ještě velmi jen protože pokud když zde všichni všechno jako však tedy proto pouze může mohou bude budou jsme',
+    'jsou byl byla bylo byli být nebo také který která které kteří tomu při přes mezi mne tebe jeho její nás vás jejich můj',
+    'tvůj náš váš už ještě velmi jen protože pokud když zde všichni všechno jako však tedy pouze může mohou bude budou jsme',
     'jste byly mají má této tato tyto všech tento podle před své děkuji prosím žádné stále',
+    'jsem jsi bych jestli kde kdy není nevím teď mám díky',
     // Finnish
-    'ja tai mutta ei ole ovat oli olivat olla että joka jotka mikä kun jos kuin myös vain vielä hyvin minä sinä hän tämä nämä tuo',
+    'ja mutta ei ovat oli olivat olla että joka jotka mikä kun jos kuin myös vielä hyvin minä sinä hän tämä nämä tuo',
     'nuo heidän meidän teidän ettei jotta koska niin siitä siinä tässä tästä kanssa ilman ennen jälkeen aikana kaikki',
+    'nyt sitä minulle minun sinun hänen meillä sinulla voimme ihan kello sekä siis vaan sitten mitä miten missä olen olet olemme ollut',
+    // Estonian
+    'ning kuid väga',
   ]
     .join(' ')
     .split(/\s+/),
 );
 for (const w of ENGLISH_WORDS) FOREIGN_WORDS.delete(w);
+
+/**
+ * Letters with a mark that English borrows often enough to meet in an English document: café,
+ * résumé, déjà vu, à la carte, naïve, Noël, crêpe, pâté, rôle, façade, piñata, jalapeño, über,
+ * coöperate, encyclopædia, hors d'œuvre. A word with one of these is not foreign evidence.
+ */
+const LOANWORD_LETTERS = new Set('éèàïëêâôîûçñüöæœ');
+
+/**
+ * Whether a lowercase word has a Latin letter that English does not use: ä å ø ß č ř š ž ě ů ł ś ż ń
+ * ą ę ã õ á í ó ú ő ș ț ğ ş ı and so on. Such letters fill Finnish, Estonian, Czech, Polish,
+ * Portuguese, Swedish, Danish, Hungarian, Romanian and Turkish text whatever its function words are.
+ * The letters of LOANWORD_LETTERS do not count, nor do ligatures ("ﬁ" in text copied from a PDF) or
+ * letters of other scripts (those are judged elsewhere).
+ */
+function hasForeignLetter(word: string): boolean {
+  for (const c of word) {
+    if (c <= '\u007f' || LOANWORD_LETTERS.has(c) || !/\p{Script=Latin}/u.test(c)) continue;
+    const parts = c.normalize('NFKD');
+    // a letter with a mark (á = a + ´) or a letter of its own (ß, ø, ł); not a ligature (ﬁ = f + i)
+    if (/\p{M}/u.test(parts) || /[^\u0000-\u007f]/u.test(parts)) return true;
+  }
+  return false;
+}
 
 /** French and Italian elisions: "l'approche", "d'œuvre", "qu'il", "dell'acqua" count as one foreign word. */
 const ELISIONS = new Set(['l', 'd', 'qu', 'jusqu', 'lorsqu', 'puisqu', 'dell', 'nell', 'sull', 'quest', 'anch']);
@@ -156,9 +186,23 @@ function englishShareOf(words: string[]): number {
 }
 
 /**
+ * English function words that are also everyday function words of another language: "on" (Finnish,
+ * Estonian, French), "as" (Portuguese), "to" (Czech, Polish, Slovak), "by" (Czech), "also" (German).
+ * They count for English, but a text whose only English words are these is not English.
+ */
+const SHARED_WORDS = new Set(['on', 'as', 'to', 'by', 'also']);
+
+/** The share of English function words other than SHARED_WORDS. */
+function plainEnglishShareOf(words: string[]): number {
+  if (words.length === 0) return 0;
+  return words.filter((w) => ENGLISH_WORDS.has(w.toLowerCase()) && !SHARED_WORDS.has(w.toLowerCase())).length / words.length;
+}
+
+/**
  * The share of a text's words that are lowercase common function words of another language (see
- * FOREIGN_WORDS), counted over the same words as englishShare. Capitalised words never count (names
- * such as "De La Torre"), nor does the part after an apostrophe ("it's", "Dana's", "I've"); only
+ * FOREIGN_WORDS) or have a letter English does not use (hasForeignLetter: "udělá", "hyväksytty",
+ * "estão"), counted over the same words as englishShare. Capitalised words never count (names such
+ * as "De La Torre", "São Paulo"), nor does the part after an apostrophe ("it's", "Dana's", "I've"); only
  * a French or Italian elision before it ("l'approche", "d'œuvre") counts. 0 when there is no word.
  */
 export function foreignShare(text: string): number {
@@ -174,7 +218,7 @@ function foreignWordsIn(words: string[], ignoreCase: boolean): string[] {
   return words.filter((w) => {
     if (!ignoreCase && w[0] !== w[0]!.toLowerCase()) return false;
     const lower = w.toLowerCase();
-    if (FOREIGN_WORDS.has(lower)) return true;
+    if (FOREIGN_WORDS.has(lower) || hasForeignLetter(lower)) return true;
     const [head, rest] = lower.split(/['\u2019]/u);
     return rest !== undefined && ELISIONS.has(head!) && rest.length >= 2;
   });
@@ -183,36 +227,35 @@ function foreignWordsIn(words: string[], ignoreCase: boolean): string[] {
 /** The share of English function words at or above which a text can count as English. See the calibration table in the tests. */
 export const ENGLISH_BAR = 0.03;
 
-/** Fewer counted words than this is too little to tell a language from; the verdict is "unknown". */
+/** A text with fewer lowercase words than this (all capitals, or very short) is judged again with the capitals counted. */
 const MIN_JUDGED_WORDS = 30;
-/** When more than this share of the words start with a capital (a table of names, headings), they carry no language evidence. */
-const CAPITALISED_TEXT = 0.5;
-/** A text with more figures than this share of its word count (a price list, a table of figures) is too thin on words to judge. */
-const FIGURES_TEXT = 0.25;
 
-/** Foreign function words must make up at least this share of the words before they alone say "other" on a text too thin or too capitalised to judge. */
+/** Foreign evidence (foreignShare) must make up at least this share of the words before it says "other". */
 const FOREIGN_BAR = 0.05;
 
 /**
- * "english" when the share of English function words (englishShare) is at least ENGLISH_BAR and
- * beats the share of function words of other languages (foreignShare). "other" when another
- * language clearly wins (foreign share at least FOREIGN_BAR and above the English share), when
- * the English share is under the bar and the text has plenty of lowercase words, when it has no
- * words at all, or when most of its words are in a non-Latin script. "unknown" when the words cannot
- * show a language: fewer than MIN_JUDGED_WORDS of them, more figures than FIGURES_TEXT times the words
- * (a price list), or mostly capitalised ones (a flattened
- * table, a list of names or headings), with no clear foreign signal. Capitalised words never
- * count as foreign evidence there (names such as "De La Torre"), so a Title Case text in another
- * language is "unknown" and gets the slot-based reason, not "not English".
- * A text with fewer than MIN_JUDGED_WORDS lowercase words (all capitals) is judged again with the
- * capitals words counted without case, so all-caps English reads as English and all-caps French
- * as French.
+ * The English rule on the three shares: English share e at least ENGLISH_BAR and above the foreign
+ * share f, and f no more than twice the share of English words other than SHARED_WORDS. The last part
+ * stops Finnish or Estonian full of "on", Portuguese full of "as" and Czech full of "to" from passing:
+ * their only English words are shared ones. Ordinary English has three to ten times more of the
+ * other English words than of any foreign evidence (see the calibration in the tests).
  */
-/** How many figures (runs of digits) the text has. */
-function figures(text: string): number {
-  return text.match(/\p{N}+/gu)?.length ?? 0;
+function englishWins(e: number, plain: number, f: number): boolean {
+  return e >= ENGLISH_BAR && e > f && f <= 2 * plain;
 }
 
+/**
+ * "english" when englishWins. "other" only on positive evidence of another language: foreign
+ * evidence (foreignShare: foreign function words and words with letters English does not use) of at
+ * least FOREIGN_BAR, or words mostly in a non-Latin script (Arabic, Russian, Chinese), or no words at
+ * all. Otherwise "unknown": a table, a list, a catalogue, a config file or a list of names, which
+ * shows no language either way; the slot checks that follow give the reason. Capitalised words never
+ * count as foreign evidence (names such as "De La Torre"), so a Title Case text in another language
+ * is "unknown" too, and so is a language with no listed words and no special letters (Turkish
+ * written without its letters); neither has slots. A text with fewer than MIN_JUDGED_WORDS lowercase
+ * words (all capitals) is judged again with the capitals words counted without case, so all-caps
+ * English reads as English and all-caps French as French.
+ */
 function languageVerdict(text: string): 'english' | 'other' | 'unknown' {
   let words = wordsOf(text);
   let allCaps = false;
@@ -220,15 +263,12 @@ function languageVerdict(text: string): 'english' | 'other' | 'unknown' {
     words = wordsOf(text, true);
     allCaps = true;
   }
-  const e = englishShareOf(words);
   const f = foreignShareOf(words, allCaps);
-  if (e >= ENGLISH_BAR && e > f) return 'english';
-  if (f > e && f >= FOREIGN_BAR) return 'other';
+  if (englishWins(englishShareOf(words), plainEnglishShareOf(words), f)) return 'english';
+  if (f >= FOREIGN_BAR) return 'other';
   // no words at all, or mostly words with no Latin letter (Arabic, Russian, Chinese): never English
   if (words.length === 0 || words.filter((w) => !/\p{Script=Latin}/u.test(w)).length / words.length > 0.5) return 'other';
-  if (words.length < MIN_JUDGED_WORDS || figures(text) > FIGURES_TEXT * words.length) return 'unknown';
-  const capitalised = words.filter((w) => w !== w.toLowerCase() && w[0] === w[0]!.toUpperCase()).length / words.length;
-  return capitalised > CAPITALISED_TEXT ? 'unknown' : 'other';
+  return 'unknown';
 }
 
 /**
@@ -236,10 +276,10 @@ function languageVerdict(text: string): 'english' | 'other' | 'unknown' {
  * languageVerdict). It guards against marking a text whose swaps were designed for English and could
  * not be trusted in another language; it is not a language detector, and it is only used on texts
  * long enough for the shares to mean something (capacity checks the length first). A text whose
- * language cannot be told (all capitals with no evidence, a table, a list of names) is not refused
- * here; the slot checks that follow give the real reason. Short words that several languages share
+ * language cannot be told (all capitals with no evidence, a table, a list) is not refused here; the
+ * slot checks that follow give the real reason. Short words that several languages share
  * ("on", "as", "to", "by") score for English, but a French, Polish or Finnish text is full of its own
- * function words and wins the comparison.
+ * function words and of letters English does not use, and wins the comparison.
  */
 export function looksEnglish(text: string): boolean {
   return languageVerdict(text) !== 'other';
