@@ -205,7 +205,7 @@ describe('trace', () => {
   });
 
   it('does not crash with no slots', () => {
-    const r = trace('Nothing to swap here.', [], 'Nothing to swap here.', key, BLOCK, cands);
+    const r = trace('Nothing to swap here.', [], 'Nothing to swap.', key, BLOCK, cands);
     expect(r.verdict).toBe('inconclusive');
     expect(r.slots).toEqual({ total: 0, found: 0, setAside: 0 });
     expect(r.moreSentencesNeeded).toBe(0);
@@ -548,8 +548,6 @@ describe('trace and the meter give one answer', () => {
             expect(r.moreSentencesNeeded).toBe(0);
             continue;
           }
-          // a part holding only original-form marks cannot be told from the original (see trace-display tests)
-          if (r.verdict === 'original') continue;
           checked++;
           expect(countSentences(pasted) + r.moreSentencesNeeded, `${n} candidates, ${len} sentences from ${from}`).toBeGreaterThanOrEqual(x);
         }

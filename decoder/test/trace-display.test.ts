@@ -4,7 +4,7 @@ import { capacity } from '../src/capacity.js';
 import { candidateIdForLabel, codeword, type Candidate } from '../src/codeword.js';
 import { render } from '../src/render.js';
 import { findSlots } from '../src/slots.js';
-import { trace } from '../src/trace.js';
+import { MATCHES_ORIGINAL, ORIGINAL_VERDICT, trace } from '../src/trace.js';
 
 const memo = readFileSync(new URL('../../sim/fixtures/demo-memo.txt', import.meta.url), 'utf8');
 const slots = findSlots(memo);
@@ -76,18 +76,26 @@ describe('trace takes the meter\'s candidate count', () => {
 });
 
 describe('recognise the author\'s original', () => {
-  const ORIGINAL = 'This is the original, unmarked text';
+  const ORIGINAL = ORIGINAL_VERDICT;
+  it('uses the exact sentence', () => expect(ORIGINAL_VERDICT).toBe('This is the original, unmarked text'));
   const paragraphs = memo.split(/\n\s*\n/).filter((p) => p.trim().length > 200);
 
-  it('calls the full original, and a paragraph of it, the original', () => {
+  it('calls the full original, also reformatted, the original', () => {
     const cs = people(5);
-    for (const pasted of [memo, paragraphs[1]!, memo.replace(/ /g, '\u00A0'), memo.replace(/\n/g, ' ')]) {
+    for (const pasted of [memo, memo.replace(/ /g, '\u00A0'), memo.replace(/\n/g, ' ')]) {
       const r = trace(memo, slots, pasted, key, BLOCK, cs);
       expect(r.verdict).toBe('original');
       expect(r.text.verdict).toBe(ORIGINAL);
       expect(r.candidates).toEqual([]);
       expect(r.named).toBeNull();
     }
+  });
+
+  it('does not call a paragraph of the original the original: too few marks to rule out a viewer', () => {
+    const r = trace(memo, slots, paragraphs[1]!, key, BLOCK, people(5), { candidateCount: 5 });
+    expect(r.verdict).not.toBe('original');
+    expect(r.text.matchesOriginal).toBe(MATCHES_ORIGINAL);
+    expect(r.moreSentencesNeeded).toBeGreaterThan(0);
   });
 
   it('does not call an unrelated or empty paste the original', () => {
@@ -111,12 +119,37 @@ describe('recognise the author\'s original', () => {
     expect(anyOther).toBe(true);
   });
 
-  it('calls a viewer-copy part that holds only original-form marks the original (it cannot be told apart)', () => {
+  it('calls the original pasted twice, with a typo, or in lower case the original', () => {
+    const cs = people(20);
+    for (const pasted of [memo + '\n\n' + memo, memo.replace(/\bthe\b/, 'teh'), memo.toLowerCase()]) {
+      const r = trace(memo, slots, pasted, key, BLOCK, cs);
+      expect(r.verdict).toBe('original');
+      expect(r.candidates).toEqual([]);
+    }
+  });
+
+  it('does not call a short excerpt of a viewer copy the original, even if its marks match', () => {
     const cs = people(5);
     const copy = copyOf(cs[0]!);
-    const parts = copy.split(/\n\s*\n/).filter((x) => x.trim() !== '');
-    const same = parts.find((p) => memo.replace(/\s+/g, ' ').includes(p.replace(/\s+/g, ' ').trim()) && trace(memo, slots, p, key, BLOCK, cs).verdict === 'original');
-    // at least one such part exists in the demo copy, and it reads as the original
-    if (same !== undefined) expect(trace(memo, slots, same, key, BLOCK, cs).text.verdict).toBe(ORIGINAL);
+    const i = copy.indexOf('Treasury has obtained indicative pricing');
+    expect(i).toBeGreaterThan(-1);
+    const excerpt = copy.slice(i).split(/(?<=[.!?]) +/).slice(0, 2).join(' ');
+    const r = trace(memo, slots, excerpt, key, BLOCK, cs, { candidateCount: 5 });
+    expect(r.verdict).not.toBe('original');
+    expect(r.text.verdict).not.toBe(ORIGINAL_VERDICT);
+    expect(r.text.matchesOriginal).toBe(MATCHES_ORIGINAL);
+    expect(r.moreSentencesNeeded).toBeGreaterThan(0);
+    expect(r.text.moreText).toMatch(/more sentences/);
+  });
+
+  it('does not change how real candidates are named', () => {
+    const cs = people(5);
+    for (const c of cs) {
+      const r = trace(memo, slots, copyOf(c), key, BLOCK, cs);
+      expect(r.verdict).toBe('named');
+      expect(r.named).toBe(c.id);
+      expect(r.text.matchesOriginal).toBeNull();
+      expect(Object.values(r.text).join(' ')).not.toMatch(/original/i);
+    }
   });
 });

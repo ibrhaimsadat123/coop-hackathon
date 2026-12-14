@@ -19,6 +19,10 @@ export interface TraceCandidate extends CandidateScore {
 
 /** The sentence the verdict gives when the paste is the author's own original text. */
 export const ORIGINAL_VERDICT = 'This is the original, unmarked text';
+/** Said when every mark read matches the original but there are too few to call the paste the original. */
+export const MATCHES_ORIGINAL = 'The marks read so far match the original text. More text is needed to rule out a viewer\'s copy.';
+/** The id of the original as a pseudo-candidate. Never shown; the NUL keeps it from clashing with a real label. */
+const ORIGINAL_ID: CandidateId = 'label:\u0000original';
 
 export interface TraceResult extends Omit<Score, 'verdict'> {
   /** Score's three verdicts, plus 'original': the paste is the author's own text, so no copy is implicated. */
@@ -42,6 +46,8 @@ export interface TraceResult extends Omit<Score, 'verdict'> {
     disclaimer: 'Evidence, not proof.';
     /** "N viewers can't be judged from this paste." ("1 viewer ..." for one); null when unjudged is 0. */
     unjudged: string | null;
+    /** One line when every mark read matches the original but too few were read to call it the original; else null. */
+    matchesOriginal: string | null;
   };
 }
 
@@ -168,13 +174,21 @@ export function trace(
   const usableIdx = [...usableFamilies(slots).values()].flat();
   const usable = usableIdx.length;
 
-  // The author's own text: a whole copy of it, or a contiguous part that shows at least one readable
-  // mark in its original form and none in another form. A part of a viewer copy that happens to
-  // hold only original-form marks cannot be told from the original, so it is called the original too.
-  const flat = normalize(pasted);
+  // The author's own text. It is treated like one more candidate whose codeword is every slot's
+  // original value, scored in a separate run (so the real candidates' odds and verdicts are exactly
+  // what they were without it). It is called the original when the whole normalised original was
+  // pasted, or when that pseudo-candidate would be Named under the usual rule. Otherwise it is
+  // never shown anywhere.
   const readOriginal = usableIdx.filter((i) => observed[i] === slots[i]!.original).length;
   const readOther = observed.some((o, i) => o !== null && o !== slots[i]!.original);
-  if (flat !== '' && normalize(text).includes(flat) && readOriginal >= 1 && !readOther) {
+  const flat = normalize(pasted);
+  let isOriginal = flat !== '' && flat === normalize(text);
+  if (!isOriginal && !readOther && readOriginal >= 1) {
+    const withOriginal = new Map(codewords);
+    withOriginal.set(ORIGINAL_ID, Uint8Array.from(slots, (sl) => sl.original));
+    isOriginal = score(slots, observed, withOriginal).named === ORIGINAL_ID;
+  }
+  if (isOriginal) {
     return {
       ...result,
       verdict: 'original',
@@ -191,9 +205,12 @@ export function trace(
         moreText: 'No more text is needed.',
         disclaimer: 'Evidence, not proof.',
         unjudged: null,
+        matchesOriginal: null,
       },
     };
   }
+  const matchesOriginal =
+    result.verdict !== 'named' && !readOther && readOriginal >= 1 ? MATCHES_ORIGINAL : null;
 
   const kept = result.found - result.setAside;
   // How much more of the leak is needed comes from reach.ts, the same function and the same
@@ -266,6 +283,6 @@ export function trace(
     unjudged,
     slots: { total: usable, found: result.found, setAside: result.setAside },
     moreSentencesNeeded: more ?? 0,
-    text: { verdict, evidence, gap, moreText, disclaimer: 'Evidence, not proof.', unjudged: unjudgedText },
+    text: { verdict, evidence, gap, moreText, disclaimer: 'Evidence, not proof.', unjudged: unjudgedText, matchesOriginal },
   };
 }
