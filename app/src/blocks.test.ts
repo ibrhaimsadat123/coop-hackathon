@@ -1,7 +1,21 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { trace, type Slot } from "../vendor/decoder/dist/index.js";
-import { SavedTrace, Store, blockVersionId, checkText, getView, keys, listViewers, protect, traceBlock } from "./blocks";
+import {
+  LabelEntry,
+  SavedTrace,
+  Store,
+  blockVersionId,
+  checkText,
+  formatVersionDate,
+  getView,
+  issueLabel,
+  keys,
+  listLabels,
+  listViewers,
+  protect,
+  traceBlock,
+} from "./blocks";
 import { BlockRecord, CallerContext, VIEWER_NOTICE } from "./logic";
 
 const MEMO = readFileSync(new URL("./__fixtures__/demo-memo.txt", import.meta.url), "utf8");
@@ -369,15 +383,12 @@ describe("traceBlock", () => {
     expect(JSON.stringify(entry)).not.toContain("Evidence");
   });
 
-  it("traces against labels as well as viewers", async () => {
-    await viewerCopy(omer);
-    store.plain.set(keys.labels(LOCAL, 1), ["Board pack"]);
+  it("says which version matched, with the date it was saved", async () => {
     const copy = await viewerCopy(omer);
     const response = await traceBlock(store, author, LOCAL, { text: copy });
-    const saved = await store.listByPrefix<SavedTrace>(keys.tracesPrefix(LOCAL));
-    expect(saved[0].value.candidates[0].ids).toHaveLength(2);
     if (!response.ok || !response.result) throw new Error("expected a result");
-    expect(response.result.verdict).toContain(omer.accountId!);
+    expect(response.result.version).toBe(1);
+    expect(response.result.versionSaved).toMatch(/^\d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2} UTC$/);
   });
 
   it("says so when no copy has been shown yet", async () => {
@@ -398,5 +409,126 @@ describe("traceBlock", () => {
 
   it("refuses an empty paste", async () => {
     expect(await traceBlock(store, author, LOCAL, { text: "  " })).toEqual({ ok: false, reason: expect.any(String) });
+  });
+});
+
+describe("label copies", () => {
+  beforeEach(async () => {
+    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+  });
+
+  async function labelCopy(label: string): Promise<string> {
+    const response = await issueLabel(store, author, LOCAL, { label });
+    if (!response.ok) throw new Error(response.reason);
+    return response.copy;
+  }
+
+  it("gives the author a reworded copy for a label and stores the label for the current version", async () => {
+    const response = await issueLabel(store, author, LOCAL, { label: "  Board   pack " });
+    expect(response).toMatchObject({ ok: true, label: "Board pack", version: 1, reissued: false, timesIssued: 1 });
+    if (!response.ok) return;
+    expect(response.copy).not.toBe(MEMO);
+    const labels = await listLabels(store, LOCAL, 1);
+    expect(labels).toEqual([
+      { labelId: "label:board pack", label: "Board pack", version: 1, issues: [{ time: expect.any(String), byAccountId: author.accountId }] },
+    ]);
+  });
+
+  it("gives the same copy for the same label, ignoring case and spacing, and logs a re-issue", async () => {
+    const first = await labelCopy("Board pack");
+    const again = await issueLabel(store, author, LOCAL, { label: "board   PACK" });
+    expect(again).toMatchObject({ ok: true, label: "Board pack", reissued: true, timesIssued: 2, copy: first });
+    const labels = await listLabels(store, LOCAL, 1);
+    expect(labels).toHaveLength(1);
+    expect(labels[0].issues).toHaveLength(2);
+  });
+
+  it("gives different labels different copies", async () => {
+    expect(await labelCopy("Board pack")).not.toBe(await labelCopy("Investor deck"));
+  });
+
+  it("traces a label copy to that label, named as typed", async () => {
+    await viewerCopy(omer);
+    await viewerCopy(sara);
+    const copy = await labelCopy("Board pack");
+    await labelCopy("Investor deck");
+    const response = await traceBlock(store, author, LOCAL, { text: copy });
+    if (!response.ok || !response.result) throw new Error("expected a result");
+    expect(response.result.kind).toBe("named");
+    expect(response.result.verdict).toContain("Board pack");
+    expect(response.result.rows[0].name).toBe("Board pack");
+    const saved = await store.listByPrefix<SavedTrace>(keys.tracesPrefix(LOCAL));
+    expect(saved[0].value.candidates[0].ids.sort()).toEqual(
+      ["label:board pack", "label:investor deck", `acct:${omer.accountId}`, `acct:${sara.accountId}`].sort(),
+    );
+  });
+
+  it("tells labels and viewers apart, even when a label is typed like an account id", async () => {
+    const omerCopy = await viewerCopy(omer);
+    const lookalike = await labelCopy(omer.accountId!);
+    expect(lookalike).not.toBe(omerCopy);
+
+    const fromLabel = await traceBlock(store, author, LOCAL, { text: lookalike });
+    const fromViewer = await traceBlock(store, author, LOCAL, { text: omerCopy });
+    if (!fromLabel.ok || !fromLabel.result || !fromViewer.ok || !fromViewer.result) throw new Error("expected results");
+    expect(fromLabel.result.kind).toBe("named");
+    expect(fromViewer.result.kind).toBe("named");
+    // Both rows carry the same text as a name, so check which copy each verdict named through the stored ids.
+    const ids = (await store.listByPrefix<SavedTrace>(keys.tracesPrefix(LOCAL))).map((e) => e.value.candidates[0].ids.sort());
+    expect(ids[0]).toEqual(["acct:712020:omer-1111", "label:712020:omer-1111"]);
+    // The label's copy is the label's codeword, not Omer's.
+    const key = new Uint8Array(Buffer.from(store.secret.get(keys.key(LOCAL, 1)) as string, "base64"));
+    const named = (pasted: string) =>
+      trace(MEMO, store.plain.get(keys.slots(LOCAL, 1)) as Slot[], pasted, key, blockVersionId(LOCAL, 1), [
+        { id: `acct:${omer.accountId}`, name: "viewer" },
+        { id: `label:${omer.accountId!.toLowerCase()}`, name: "label" },
+      ]).named;
+    expect(named(lookalike)).toBe(`label:${omer.accountId}`);
+    expect(named(omerCopy)).toBe(`acct:${omer.accountId}`);
+  });
+
+  it("issues labels for the current version, and an old version's label still traces", async () => {
+    const oldCopy = await labelCopy("Board pack");
+    await protect(store, author, LOCAL, { text: MEMO.replace("Recommendation", "Our recommendation") }, fixedKey);
+    const newCopy = await labelCopy("Board pack");
+    expect(newCopy).not.toBe(oldCopy);
+    expect(await listLabels(store, LOCAL, 1)).toHaveLength(1);
+    expect(await listLabels(store, LOCAL, 2)).toHaveLength(1);
+
+    const response = await traceBlock(store, author, LOCAL, { text: oldCopy });
+    if (!response.ok || !response.result) throw new Error("expected a result");
+    expect(response.result.kind).toBe("named");
+    expect(response.result.version).toBe(1);
+    expect(response.result.verdict).toContain("Board pack");
+  });
+
+  it("never returns the original, the key or the slots", async () => {
+    const response = await issueLabel(store, author, LOCAL, { label: "Board pack" });
+    expect(Object.keys(response).sort()).toEqual(["copy", "label", "ok", "reissued", "timesIssued", "version"]);
+    const json = JSON.stringify(response);
+    expect(json).not.toContain(store.secret.get(keys.key(LOCAL, 1)) as string);
+    expect(json).not.toContain(MEMO.slice(0, 200));
+    expect(json).not.toContain('"forms"');
+  });
+
+  it("refuses anyone but the author, and an empty or too long label", async () => {
+    await viewerCopy(omer);
+    expect(await issueLabel(store, omer, LOCAL, { label: "Board pack" })).toEqual({ ok: false, reason: expect.any(String) });
+    expect(await issueLabel(store, anon, LOCAL, { label: "Board pack" })).toEqual({ ok: false, reason: expect.any(String) });
+    expect(await issueLabel(store, author, LOCAL, { label: "   " })).toEqual({ ok: false, reason: expect.any(String) });
+    expect(await issueLabel(store, author, LOCAL, { label: "x".repeat(101) })).toEqual({ ok: false, reason: expect.any(String) });
+    expect(await listLabels(store, LOCAL, 1)).toEqual([]);
+  });
+
+  it("keeps no block text in label entries", async () => {
+    await labelCopy("Board pack");
+    const entries = await store.listByPrefix<LabelEntry>(`block:${LOCAL}:labels:`);
+    expect(JSON.stringify(entries)).not.toContain("Alder");
+  });
+});
+
+describe("formatVersionDate", () => {
+  it("writes a short UTC date", () => {
+    expect(formatVersionDate("2026-12-14T09:05:00.000Z")).toBe("14 Dec 2026, 09:05 UTC");
   });
 });

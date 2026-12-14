@@ -7,8 +7,8 @@
 // - Every save makes a new version. Old versions keep their text, slots and key, so old copies stay traceable.
 // - A viewer response never holds the original, the key or the slots.
 
-import { randomBytes, randomUUID } from "node:crypto";
-import { candidateIdForLabel, capacity, codeword, findSlots, render, trace, type Candidate, type Slot, type TraceResult } from "../vendor/decoder/dist/index.js";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { candidateIdForLabel, capacity, codeword, findSlots, render, trace, type Candidate, type CandidateId, type Slot, type TraceResult } from "../vendor/decoder/dist/index.js";
 import {
   BlockRecord,
   CallerContext,
@@ -38,8 +38,12 @@ export const keys = {
   // One key per viewer and version, so two viewers arriving at once can never overwrite each other.
   viewersPrefix: (localId: string) => `block:${localId}:viewers:`,
   viewer: (localId: string, n: number, accountId: string) => `block:${localId}:viewers:${n}:${accountId}`,
-  /** Issued labels for one version (task 5). None are issued yet, but trace already reads them. */
-  labels: (localId: string, n: number) => `block:${localId}:v:${n}:labels`,
+  /** When the version was saved, shown with a trace result. */
+  versionMeta: (localId: string, n: number) => `block:${localId}:v:${n}:meta`,
+  // One key per label and version. KVS keys allow only some characters, so the key holds a hash of the label id.
+  labelsPrefix: (localId: string, n: number) => `block:${localId}:labels:${n}:`,
+  label: (localId: string, n: number, labelId: string) =>
+    `block:${localId}:labels:${n}:${createHash("sha256").update(labelId).digest("hex").slice(0, 32)}`,
   tracesPrefix: (localId: string) => `block:${localId}:traces:`,
   /** The time comes first, so traces list oldest first. */
   trace: (localId: string, time: string, traceId: string) => `block:${localId}:traces:${time}:${traceId}`,
@@ -48,6 +52,20 @@ export const keys = {
 
 /** The id the decoder uses for one version. It includes the block id, so two blocks never share one. */
 export const blockVersionId = (localId: string, n: number) => `${localId}:v${n}`;
+
+export interface VersionMeta {
+  createdAt: string;
+}
+
+/** A label copy issued by the author, for one version. */
+export interface LabelEntry {
+  labelId: CandidateId;
+  /** The label as the author first typed it. It is the name trace shows. */
+  label: string;
+  version: number;
+  /** Every time this label's copy was handed out, the first one included. */
+  issues: { time: string; byAccountId: string }[];
+}
 
 export interface ViewerEntry {
   accountId: string;
@@ -157,6 +175,7 @@ export async function protect(
   await store.setSecret(keys.text(id, n), m.text);
   await store.set(keys.slots(id, n), m.slots);
   await store.setSecret(keys.key(id, n), Buffer.from(newKey()).toString("base64"));
+  await store.set<VersionMeta>(keys.versionMeta(id, n), { createdAt: new Date().toISOString() });
 
   const record: BlockRecord = {
     pageId: block?.pageId ?? ctx.pageId!,
@@ -217,12 +236,83 @@ export async function getView(store: Store, ctx: CallerContext, localId: string 
   return { state: "viewer", copy, notice: VIEWER_NOTICE };
 }
 
+export const MAX_LABEL_LENGTH = 100;
+
+export type LabelResponse =
+  | { ok: false; reason: string }
+  | { ok: true; label: string; copy: string; version: number; reissued: boolean; timesIssued: number };
+
+/** Every label issued for one version. */
+export async function listLabels(store: Store, localId: string, n: number): Promise<LabelEntry[]> {
+  return (await store.listByPrefix<LabelEntry>(keys.labelsPrefix(localId, n))).map((e) => e.value);
+}
+
+/**
+ * "Label copy": author only. Makes the copy for a label of the current version, such as "Board pack",
+ * for the author to paste elsewhere. The same label again, ignoring case and spacing, gives the
+ * same copy and logs a re-issue. The issue is logged before the copy is returned. The response
+ * never holds the original, the key or the slots.
+ */
+export async function issueLabel(
+  store: Store,
+  ctx: CallerContext,
+  localId: string | undefined,
+  payload: unknown,
+): Promise<LabelResponse> {
+  if (!ctx.accountId) return { ok: false, reason: "Sign in to make a label copy." };
+  if (!localId) return { ok: false, reason: "This section has no id yet. Reload the page." };
+  const block = await store.get<BlockRecord>(keys.record(localId));
+  if (decideRole(block, ctx) !== "author") return { ok: false, reason: "Only the author can make label copies." };
+
+  const typed = (payload as { label?: unknown } | undefined)?.label;
+  if (typeof typed !== "string" || typed.trim() === "") return { ok: false, reason: "Type a label, for example Board pack." };
+  const label = typed.trim().replace(/\s+/g, " ");
+  if (label.length > MAX_LABEL_LENGTH) return { ok: false, reason: `Keep the label to ${MAX_LABEL_LENGTH} characters or fewer.` };
+
+  const n = block!.currentVersion!;
+  const text = await store.getSecret<string>(keys.text(localId, n));
+  const slots = await store.get<Slot[]>(keys.slots(localId, n));
+  const key64 = await store.getSecret<string>(keys.key(localId, n));
+  if (text === undefined || !slots || !key64) return { ok: false, reason: "This section could not be loaded." };
+
+  const labelId = candidateIdForLabel(label);
+  let copy: string;
+  try {
+    const key = new Uint8Array(Buffer.from(key64, "base64"));
+    copy = render(text, slots, codeword(key, labelId, blockVersionId(localId, n), slots));
+  } catch (e) {
+    console.error("label render failed", e);
+    return { ok: false, reason: "This section could not be loaded." };
+  }
+
+  const entryKey = keys.label(localId, n, labelId);
+  const existing = await store.get<LabelEntry>(entryKey);
+  const issue = { time: new Date().toISOString(), byAccountId: ctx.accountId };
+  const entry: LabelEntry = existing
+    ? { ...existing, issues: [...existing.issues, issue] }
+    : { labelId, label, version: n, issues: [issue] };
+  await store.set<LabelEntry>(entryKey, entry);
+  return { ok: true, label: entry.label, copy, version: n, reissued: existing !== undefined, timesIssued: entry.issues.length };
+}
+
+/** "14 Dec 2026, 09:30 UTC". Written on the server, so every author sees the same text. */
+export function formatVersionDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const hh = String(d.getUTCHours()).padStart(2, "0");
+  const mm = String(d.getUTCMinutes()).padStart(2, "0");
+  return `${d.getUTCDate()} ${months[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${hh}:${mm} UTC`;
+}
+
 /** Longest paste accepted for a trace: a leak may carry more around it than the block itself. */
 export const MAX_PASTE_LENGTH = 50_000;
 
 /** The strings the author sees for one trace. Only the decoder's own strings, as they are. */
 export interface TraceView {
   version: number;
+  /** When that version was saved, as formatVersionDate writes it; null for versions saved before dates were kept. */
+  versionSaved: string | null;
   /** The decoder's verdict kind. Only "named" names someone. */
   kind: "named" | "shortlist" | "inconclusive";
   verdict: string;
@@ -253,13 +343,6 @@ function stronger(a: TraceResult, b: TraceResult): boolean {
   return a.slots.found > b.slots.found;
 }
 
-/**
- * The display name for a candidate. For now the account id itself (no Confluence read scope yet);
- * after the scope change this becomes the display name, looked up now and never stored.
- */
-function nameFor(id: string): string {
-  return id.startsWith("acct:") ? id.slice("acct:".length) : id.slice("label:".length);
-}
 
 /**
  * "Trace": author only. For each version of the block, runs trace against every logged viewer of
@@ -288,8 +371,12 @@ export async function traceBlock(
   let best: { version: number; result: TraceResult } | null = null;
 
   for (let n = 1; n <= block!.currentVersion!; n++) {
-    const ids = new Set<string>(viewers.filter((v) => v.version === n).map((v) => `acct:${v.accountId}`));
-    for (const label of (await store.get<string[]>(keys.labels(localId, n))) ?? []) ids.add(candidateIdForLabel(label));
+    // Id -> the name the author sees. Viewers: the account id for now (no Confluence read scope yet;
+    // later the display name, looked up then and never stored). Labels: the label as typed.
+    const names = new Map<string, string>();
+    for (const v of viewers) if (v.version === n) names.set(`acct:${v.accountId}`, v.accountId);
+    for (const l of await listLabels(store, localId, n)) names.set(l.labelId, l.label);
+    const ids = new Set(names.keys());
     if (ids.size === 0) continue; // No copy of this version was ever issued.
 
     const text = await store.getSecret<string>(keys.text(localId, n));
@@ -299,7 +386,7 @@ export async function traceBlock(
       console.error(`trace: version ${n} of ${localId} is missing a stored piece`);
       continue;
     }
-    const candidates = [...ids].map((id) => ({ id, name: nameFor(id) }) as Candidate);
+    const candidates = [...names].map(([id, name]) => ({ id, name }) as Candidate);
     candidatesUsed.push({ version: n, ids: [...ids] });
     try {
       const key = new Uint8Array(Buffer.from(key64, "base64"));
@@ -323,12 +410,14 @@ export async function traceBlock(
     return { ok: true, traceId, result: null, message };
   }
   const r = best.result;
+  const meta = await store.get<VersionMeta>(keys.versionMeta(localId, best.version));
   return {
     ok: true,
     traceId,
     message: null,
     result: {
       version: best.version,
+      versionSaved: meta ? formatVersionDate(meta.createdAt) : null,
       kind: r.verdict,
       verdict: r.text.verdict,
       evidence: r.text.evidence,

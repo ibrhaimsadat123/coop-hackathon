@@ -15,7 +15,7 @@ import ForgeReconciler, {
 } from "@forge/react";
 import { invoke } from "@forge/bridge";
 import type { Check, View } from "../logic";
-import type { CheckResult, TraceResponse, TraceView } from "../blocks";
+import type { CheckResult, LabelResponse, TraceResponse, TraceView } from "../blocks";
 
 // The browser sends nothing about who it is or which page it is on.
 // The resolver decides, from Forge's own context, what this viewer gets.
@@ -157,6 +157,7 @@ function AuthorView({ original, onSaved }: { original: string; onSaved: () => vo
     <Tabs id="author-tabs">
       <TabList>
         <Tab>Text</Tab>
+        <Tab>Label copies</Tab>
         <Tab>Trace</Tab>
       </TabList>
       <TabPanel>
@@ -169,9 +170,78 @@ function AuthorView({ original, onSaved }: { original: string; onSaved: () => vo
         </Stack>
       </TabPanel>
       <TabPanel>
+        <LabelPanel />
+      </TabPanel>
+      <TabPanel>
         <TracePanel />
       </TabPanel>
     </Tabs>
+  );
+}
+
+/** Author only: make a marked copy for a label, such as "Board pack", to paste somewhere else. */
+function LabelPanel() {
+  const [label, setLabel] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [response, setResponse] = useState<LabelResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async () => {
+    setBusy(true);
+    setError(null);
+    setResponse(null);
+    try {
+      setResponse((await invoke("issueLabel", { label })) as LabelResponse);
+    } catch {
+      setError("Could not make the copy. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Stack space="space.100">
+      <Text>
+        Give a copy a label, for example Board pack, when it goes somewhere other than this page. The same label
+        always gives the same copy.
+      </Text>
+      <Label labelFor="label-name">Label</Label>
+      <Textfield
+        id="label-name"
+        value={label}
+        onChange={(e) => {
+          setLabel(e.target.value);
+          setResponse(null);
+        }}
+        isDisabled={busy}
+      />
+      <Button appearance="primary" onClick={run} isDisabled={busy || label.trim() === ""}>
+        Make copy
+      </Button>
+      {error && (
+        <SectionMessage appearance="error">
+          <Text>{error}</Text>
+        </SectionMessage>
+      )}
+      {response && !response.ok && (
+        <SectionMessage appearance="error">
+          <Text>{response.reason}</Text>
+        </SectionMessage>
+      )}
+      {response && response.ok && (
+        <Stack space="space.100">
+          <SectionMessage appearance="success">
+            <Text>
+              {response.reissued
+                ? `Same copy as before for "${response.label}". Handed out ${response.timesIssued} times.`
+                : `New copy for "${response.label}".`}
+            </Text>
+          </SectionMessage>
+          <Label labelFor="label-copy">{`Copy for "${response.label}". Select all and copy it.`}</Label>
+          <TextArea id="label-copy" value={response.copy} isReadOnly />
+        </Stack>
+      )}
+    </Stack>
   );
 }
 
@@ -243,7 +313,11 @@ function TraceResultView({ result }: { result: TraceView }) {
         {result.moreText ? <Text>{result.moreText}</Text> : null}
         <Text>{result.disclaimer}</Text>
       </SectionMessage>
-      <Text>{`Checked against version ${result.version} of this section.`}</Text>
+      <Text>
+        {`${result.kind === "named" ? "Matched" : "Closest"} version: ${result.version}${
+          result.versionSaved ? `, saved ${result.versionSaved}` : ""
+        }.`}
+      </Text>
     </Stack>
   );
 }
