@@ -126,4 +126,14 @@ describe('comparePairs on constructed files', () => {
     const lines = entries.map((e) => `${e.number}. ${e === a ? b.sentence : e === b ? a.sentence : e.sentence}`);
     expect(nonPass(lines.join('\n'))).toEqual([]);
   });
+
+  it('does not strip a number that starts a wrapped continuation line', () => {
+    const a = entries.find((e) => e.sentence === 'The team reviewed the records last week.')!;
+    const t1 = entries.map((e) => (e === a ? `${e.number}. The team reviewed the\n12 records last week.` : `${e.number}. ${e.sentence}`));
+    expect(nonPass(t1.join('\n')).map((x) => x.id)).toContain(a.id);
+    const b = entries.find((e) => e.id === 'serial-comma' && e.sentence.includes('inventory,'))!;
+    const t2 = entries.map((e) => (e === b ? `${e.number}. The files cover payroll, inventory\n,3 and insurance.` : `${e.number}. ${e.sentence}`));
+    const r = nonPass(t2.join('\n'));
+    expect(r.find((x) => x.id === 'serial-comma')?.status).toBe('FAIL');
+  });
 });

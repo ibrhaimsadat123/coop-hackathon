@@ -26,7 +26,16 @@ function clean(text: string): string {
 const LINE_NUMBER = /^\s*[\u2022\u00b7*\-\u2013\u2014.,;:(\[]*\d+[.):\]]*(?:\s+|$)/;
 
 function returnedSentences(text: string): string[] {
-  const lines = text.split(/\r?\n/).map((line) => line.replace(LINE_NUMBER, ''));
+  // Only strip at a sentence boundary: a line that continues a wrapped sentence keeps its
+  // leading number ("the\n12 records" must fail).
+  const lines: string[] = [];
+  let gathered = '';
+  for (const raw of text.split(/\r?\n/)) {
+    const atBoundary = gathered.trim() === '' || /[.!?]\s*$/.test(gathered);
+    const line = atBoundary ? raw.replace(LINE_NUMBER, '') : raw;
+    lines.push(line);
+    gathered += ' ' + line;
+  }
   // The committed slack capture doubles every full stop ("..."), so repeated terminal periods
   // are collapsed; this is punctuation noise, not a word change.
   const stripped = clean(lines.join(' ')).replace(/\.{2,}(?= |$)/g, '.');
