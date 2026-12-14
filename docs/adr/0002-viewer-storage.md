@@ -24,7 +24,9 @@ real name ("Sarah Khan, Deloitte").
 - **Retention (changed 14 Dec 2026, #52):** viewing records delete themselves 90 days after the view.
   This replaces the 13 Dec rule (keep them while the block exists). We accept that a viewer whose
   last view is more than 90 days old drops out of the candidate list, because the acceptable use
-  policy outweighs it. Labels, the issue log and saved traces stay until "Delete everything".
+  policy outweighs it. Saved traces also hold account ids (their candidate ids), so they delete
+  themselves 90 days after they were saved; a trace older than that can't be shown again. Labels
+  and the issue log stay until "Delete everything".
 - **Forge user privacy:** the viewer log stores Atlassian account ids, so Forge's user privacy
   guidelines apply. We report the stored account ids through the personal data reporting API, and we
   erase a viewer's entries when the API says their account has closed.

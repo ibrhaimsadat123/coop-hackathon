@@ -123,7 +123,7 @@ rendered per reader at view time, with odds attached and an AI helper that expla
   3. **Trace:** a paste box, then a verdict card and an evidence table, both labelled "evidence, not
      proof". Each trace gets a trace id.
   4. **Log:** copies issued (including re-issues), viewers, traces, and "Delete everything". It says
-     "Viewing records are deleted after 90 days."
+     "Viewing records and saved traces are deleted after 90 days."
 - **Switches:** Leak Tracer is off by default. A site admin turns it on for the site, then the author
   turns it on for their section. Nothing is marked or logged until both are on.
 
@@ -164,7 +164,8 @@ Teamwork Graph "viewed page" data.
     marked or logged until both are on.
   - The banner above every marked section is always shown (see "Screens").
   - Per view, we store only the account ID, the block version and the time. Nothing else about the viewer.
-  - Viewing records delete themselves after 90 days, plus "Delete everything".
+  - Viewing records (from the view) and saved traces (from when saved) delete themselves after 90
+    days, plus "Delete everything".
   - Stored account IDs are reported through Forge's personal data reporting and deleted when an
     account is closed.
   - The README has a privacy section: what's stored, who sees it, how long, how to delete it.

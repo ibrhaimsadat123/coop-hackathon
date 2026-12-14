@@ -135,7 +135,7 @@ Screens, Rovo, banner and log tickets get created after 15 Dec, and only if Leak
 - **Anonymous viewers are refused** with "sign in to view this section".
 - **Only the block's author** (the account that created it) sees the original, issues copies, traces, or reads the log.
 - **One key per block version** in the secret store. "Delete everything" removes the keys of every version, plus labels, the viewer log, traces and the original text.
-- **The viewer log** holds one record per view: the account id, the block version id and the time, and nothing else. Records are deleted after 90 days (ADR 0002, #52).
+- **The viewer log** holds one record per view: the account id, the block version id and the time, and nothing else. Records, and saved traces, are deleted after 90 days (ADR 0002, #52).
 - **The app never computes or formats numbers about a trace.** It shows the decoder's ready-made strings exactly as they come.
 - **Only the shared contract crosses between the two halves.** Call the decoder only through the functions PLAN.md lists.
 

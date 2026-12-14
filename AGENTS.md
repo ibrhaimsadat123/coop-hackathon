@@ -42,7 +42,7 @@ Agreed by Ibrahim and posted on #3. Newest first. Change these only by a new dec
   - **Off by default.** A site admin turns it on, then each author turns it on per section. Nothing is marked or logged until both are on (#45).
   - **Banner above every marked section, always shown:** "This copy is marked for you. Each reader sees slightly different wording, and this app records that your account viewed this version so a leak can be traced." (#44)
   - **Per view, store only account ID, version and time.** Nothing else about the viewer (#53).
-  - **Viewing records delete themselves after 90 days**, plus "Delete everything" (#54, #43). This replaces the 13 Dec "keep while the block exists" rule.
+  - **Viewing records and saved traces delete themselves after 90 days**, plus "Delete everything" (#54, #43). A viewing record counts from the view, a saved trace from when it was saved. This replaces the 13 Dec "keep while the block exists" rule.
   - **Stored account IDs are reported through Forge's personal data reporting** and deleted when an account is closed (#55).
   - **The README has a privacy section:** what's stored, who sees it, how long, how to delete it (#56).
   - **Wording:** Leak Tracer is "a visible deterrent that viewers are told about", never hidden tracking. The video's responsible-by-design screen shows the banner, both switches, the log and Delete everything (#57).
