@@ -90,4 +90,4 @@ npx tsx src/simulate.ts --fulldoc-runs 100000 --seed 10 --flip 0.05 --leaker-abs
 npx tsx src/slot-count.ts
 ```
 
-Look at `leakerNamed` and `innocentsNamed` in each output. Each run takes a few seconds. Run these on the code at d375807 (PR #31).
+Look at `leakerNamed` and `innocentsNamed` in each output. The 100,000-run commands take about 40 seconds to a minute each; the 10,000-run one a few seconds. Run these on the code at d375807 (PR #31).
