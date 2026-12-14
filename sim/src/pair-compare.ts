@@ -4,7 +4,13 @@ import { fileURLToPath } from 'node:url';
 import { pairSheetEntries } from './pair-sheet.js';
 
 export type PairEntry = { id: string; number: number; sentence: string };
-export type PairResult = { id: string; status: 'PASS' | 'FLIP' | 'FAIL'; entries: number[] };
+export type PairResult = {
+  id: string;
+  status: 'PASS' | 'FLIP' | 'FAIL';
+  entries: number[];
+  /** Only on the trailing EXTRA result: returned sentences nothing on the sheet explains. */
+  leftover?: string[];
+};
 
 function clean(text: string): string {
   return text
@@ -14,14 +20,16 @@ function clean(text: string): string {
     .trim();
 }
 
-// Numbering noise only: a standalone token that is digits with optional bullet/dot/bracket
-// decoration ("12.", ".37", "•44", "(5)"). Sentence words are never touched.
-const NUMBER_TOKEN = /(?:^| )[•·*\-–—.,;:(\[]*\d+[.):\]]*(?= |$)/g;
+// Numbering noise only, and only at the start of a line: digits with optional bullet/dot/comma/
+// bracket decoration ("12.", ".37", "bullet 44", ",62"), alone on the line or before the sentence.
+// Numbers inside a sentence are never touched, so an inserted "12" still fails.
+const LINE_NUMBER = /^\s*[\u2022\u00b7*\-\u2013\u2014.,;:(\[]*\d+[.):\]]*(?:\s+|$)/;
 
 function returnedSentences(text: string): string[] {
+  const lines = text.split(/\r?\n/).map((line) => line.replace(LINE_NUMBER, ''));
   // The committed slack capture doubles every full stop ("..."), so repeated terminal periods
   // are collapsed; this is punctuation noise, not a word change.
-  const stripped = clean(clean(text).replace(NUMBER_TOKEN, ' ').replace(/\.{2,}(?= |$)/g, '.'));
+  const stripped = clean(lines.join(' ')).replace(/\.{2,}(?= |$)/g, '.');
   return stripped.split(/(?<=[.!?]) /).filter(Boolean);
 }
 
@@ -41,6 +49,12 @@ function count(list: string[]): Map<string, number> {
  * contains (an unconsumed surplus copy: that form turned up in place of this one), otherwise
  * FAIL (words changed, or the sentence is missing). Each surplus copy explains at most one
  * flip.
+ *
+ * Any returned sentence still unexplained afterwards (duplicate, extra, stray fragment) is
+ * reported in a final EXTRA result with status FAIL.
+ *
+ * Two forms trading places (5 <-> 6) is PASS by design: numbering is ignored and no words
+ * change, so every sheet sentence is still present exactly once.
  */
 export function comparePairs(returnedText: string, entries: PairEntry[] = pairSheetEntries()): PairResult[] {
   const returned = count(returnedSentences(returnedText));
@@ -82,7 +96,10 @@ export function comparePairs(returnedText: string, entries: PairEntry[] = pairSh
     }
     results.set(e.id, r);
   }
-  return [...results.values()];
+  const out = [...results.values()];
+  const leftover = [...surplus].flatMap(([text, n]) => Array<string>(n).fill(text));
+  if (leftover.length) out.push({ id: 'EXTRA', status: 'FAIL', entries: [], leftover });
+  return out;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -93,7 +110,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   }
   console.log(`Channel: ${channel}`);
   for (const r of comparePairs(readFileSync(filename, 'utf8'))) {
-    console.log(r.status === 'PASS' ? `${r.id}: PASS` : `${r.id}: ${r.status} (entries ${r.entries.join(', ')})`);
+    if (r.leftover) console.log(`EXTRA: FAIL (${r.leftover.length} leftover sentences: ${r.leftover.map((t) => JSON.stringify(t)).join('; ')})`);
+    else console.log(r.status === 'PASS' ? `${r.id}: PASS` : `${r.id}: ${r.status} (entries ${r.entries.join(', ')})`);
     if (r.status !== 'PASS') process.exitCode = 1;
   }
 }

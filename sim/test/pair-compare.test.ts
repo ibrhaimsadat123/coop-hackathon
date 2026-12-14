@@ -54,7 +54,8 @@ describe('comparePairs on constructed files', () => {
       (e) => `${e.number}. ${e === target ? e.sentence.replace('records', 'documents').replace('team', 'group') : e.sentence}`,
     );
     const bad = comparePairs(lines.join('\n')).filter((r) => r.status !== 'PASS');
-    expect(bad).toEqual([{ id: target.id, status: 'FAIL', entries: [target.number] }]);
+    expect(bad.filter((r) => r.id !== 'EXTRA')).toEqual([{ id: target.id, status: 'FAIL', entries: [target.number] }]);
+    expect(bad.map((r) => r.id)).toContain('EXTRA');
   });
 
   it('does not let a form that is a substring of the other pass by inclusion', () => {
@@ -63,11 +64,66 @@ describe('comparePairs on constructed files', () => {
     const target = entries[0];
     const lines = entries.map((e) => `${e.number}. ${e === target ? e.sentence.slice(0, -1) + ' today.' : e.sentence}`);
     const bad = comparePairs(lines.join('\n')).filter((r) => r.status !== 'PASS');
-    expect(bad.map((r) => r.status)).toEqual(['FAIL']);
+    expect(bad.map((r) => r.id)).toEqual([target.id, 'EXTRA']);
   });
 
   it('normalises smart quotes and whitespace', () => {
     const text = sheetLines().join('\n\n').replace(/'/g, '\u2019');
     expect(comparePairs(text).every((r) => r.status === 'PASS')).toBe(true);
+  });
+
+  const nonPass = (text: string) => comparePairs(text).filter((r) => r.status !== 'PASS');
+
+  it('fails a duplicated sentence as EXTRA', () => {
+    const r = nonPass([...sheetLines(), `7. ${entries[6].sentence}`].join('\n'));
+    expect(r).toEqual([{ id: 'EXTRA', status: 'FAIL', entries: [], leftover: [entries[6].sentence] }]);
+  });
+
+  it('fails an extra sentence with changed words', () => {
+    const extra = 'The team reviewed the documents last week.';
+    const r = nonPass([...sheetLines(), extra].join('\n'));
+    expect(r.map((x) => x.id)).toEqual(['EXTRA']);
+  });
+
+  it('fails the whole sheet twice', () => {
+    expect(nonPass([...sheetLines(), ...sheetLines()].join('\n')).map((x) => x.id)).toEqual(['EXTRA']);
+  });
+
+  it('fails a stray full stop', () => {
+    expect(nonPass(sheetLines().join('\n') + '\n.\n').map((x) => x.id)).toEqual(['EXTRA']);
+  });
+
+  it('a flip hidden by an appended copy is still a failure', () => {
+    const t = entries[2];
+    const o = entries.find((e) => e.id === t.id && e.number !== t.number)!;
+    const lines = [...sheetLines(entries.filter((e) => e !== t)), o.sentence];
+    expect(nonPass(lines.join('\n'))).toEqual([{ id: t.id, status: 'FLIP', entries: [t.number] }]);
+  });
+
+  it('fails a number inserted mid-sentence', () => {
+    const t = entries[0];
+    const lines = entries.map((e) => `${e.number}. ${e === t ? e.sentence.replace('records', '12 records') : e.sentence}`);
+    expect(nonPass(lines.join('\n')).map((x) => x.id)).toEqual([t.id, 'EXTRA']);
+  });
+
+  it('does not eat a comma inside a sentence', () => {
+    const t = entries.find((e) => e.id === 'serial-comma' && e.sentence.includes('inventory,'))!;
+    const lines = entries.map((e) => (e === t ? `${e.number}. ${e.sentence.replace('inventory,', 'inventory ,3')}` : `${e.number}. ${e.sentence}`));
+    expect(nonPass(lines.join('\n')).map((x) => x.id)).toContain('serial-comma');
+  });
+
+  for (const id of ['serial-comma', 'intro-however']) {
+    it(`reports a flip in ${id}`, () => {
+      const t = entries.find((e) => e.id === id)!;
+      const o = entries.find((e) => e.id === id && e !== t)!;
+      const lines = entries.map((e) => `${e.number}. ${e === t ? o.sentence : e.sentence}`);
+      expect(nonPass(lines.join('\n'))).toEqual([{ id, status: 'FLIP', entries: [t.number] }]);
+    });
+  }
+
+  it('treats two forms trading places as PASS (numbering is ignored, no words change)', () => {
+    const [a, b] = entries;
+    const lines = entries.map((e) => `${e.number}. ${e === a ? b.sentence : e === b ? a.sentence : e.sentence}`);
+    expect(nonPass(lines.join('\n'))).toEqual([]);
   });
 });
