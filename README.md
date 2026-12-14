@@ -1,5 +1,10 @@
 # Leak Tracer
 
+**In short:**
+- A visible deterrent that viewers are told about: it makes leaking risky, and catches the verbatim leak. Every result is "evidence, not proof".
+- Kill test passed: 0 of 248 sentences changed through four copy channels; at the 1.2% upper bound, the leaker was named in 99.85% of runs and no innocent in 100,000.
+- The pass rests on that 1.2% bound. Deliberate rewording is not covered.
+
 A Forge app for Confluence. Codegeist entry, category Business Teams, with a Rovo agent for the Best
 Rovo Agent prize.
 
@@ -33,13 +38,15 @@ the work is.
 | Viewing records and saved traces deleted after 90 days | Planned (#54). |
 | Forge personal data reporting for stored account IDs | Planned (#55). |
 | Rovo agent "Leak investigator": four actions, instructions and test conversations | Planned (#39, #40). |
+| Real copy tests and the rewrite check | Pending (#14). |
+| Leak-route tests, re-run after real copies | 7 of 7 routes gave no leak; routes 3 to 5 to be re-run (#12). |
 
 ## Two paths
 
 **Label copies for outsiders (this one leads).** The author types a label, such as "Board member 3",
 and gets that label's copy as plain text to send by email or print. The line "This copy is
 individually marked for its recipient" is shown apart from the marked text, so deleting it removes no
-marks. Use it for board members, outside lawyers or a deal counterparty. Label copies are working on
+marks (planned, #42). Use it for board members, outside lawyers or a deal counterparty. Label copies are working on
 a development site (PR #36); the finished Issue copy tab is planned (#42).
 
 **Per-viewer copies inside Confluence.** Each signed-in viewer of the section gets their own copy,
@@ -80,7 +87,8 @@ both as a shortlist, never one wrong name.
 - It is for **copy-paste leaks**: text copied out of Confluence and pasted into email, chat or a
   document. In our channel test, a phone photo read back with text recognition kept every mark too.
 - It does **not** claim to beat screenshots, retyping or rewriting.
-- A reworded leak comes back **inconclusive** or as a shortlist. The app says so instead of guessing.
+- Rewording removes marks. When too few are left, the trace comes back **inconclusive** or as a
+  shortlist, and says so, instead of guessing. (The real rewrite check, #14, is still pending.)
 - A short excerpt carries too few marks to name anyone. Leak Tracer is meant for a page of text, not a
   paragraph. The meter tells the author how much leaked text is needed.
 - English only.
@@ -89,7 +97,7 @@ both as a shortlist, never one wrong name.
 ## The kill test
 
 Before building the screens, we set a test that would end the project if it failed. Full details,
-settings and commands are in [docs/kill-report.md](docs/kill-report.md).
+settings and commands are in [docs/kill-report.md](docs/kill-report.md) (added by PR #35).
 
 - **Demo document:** two pages, 67 sentences and 56 usable marks.
 - **Copy channels:** we sent every swap in both forms through Slack, Gmail, Google Docs and a phone
@@ -97,7 +105,8 @@ settings and commands are in [docs/kill-report.md](docs/kill-report.md).
 - **Naming:** 0 changes in 248 sentences can't rule out a true rate up to about 1.2% (95% upper bound),
   so we tested at 1.2%. The leaker was named in 99.85% of runs (99,845 of 100,000), which gives about
   99.96% for naming 19 or more of 20 leaks.
-- **Innocents:** 0 innocents named in 100,000 traces with the leaker among the candidates.
+- **Innocents:** 0 innocents named in 100,000 traces with the leaker among the candidates (under 3 in
+  100,000 at 95%, at both 1.2% and 5%).
 
 Limits, in plain words:
 
@@ -131,7 +140,8 @@ text and never starts a trace. It has four read-only actions:
 - It quotes the decoder's sentences word for word. It never works out or rounds a number, and never
   names anyone the decoder did not name.
 - It explains the result in plain words, suggests next steps and drafts an investigation note.
-- Asked "what if they reworded it?", it says that a reworded leak comes back inconclusive.
+- Asked "what if they reworded it?", it says that a heavily reworded leak comes back inconclusive or
+  as a shortlist.
 - If an action fails, it says so.
 
 ## Privacy
@@ -187,7 +197,12 @@ section. It only knows who was shown which copy. A trace result is labelled "evi
 
 ## Install and try it
 
-Steps marked TODO are not yet checked against the finished app.
+Steps marked TODO are not yet checked against the finished app. The `app/` folder is on `main`
+as the placeholder from #11 (PR #22). Real copies arrive with PR #36, and the decoder and simulations
+reach `main` through PR #29.
+
+To deploy your own copy, you register it under your own Forge account (`forge register` below),
+because only our developer account can deploy to the app id in `app/manifest.yml`.
 
 **You need:** Node.js 22, the Forge CLI (`npm install -g @forge/cli`), and an Atlassian developer
 site with Confluence (free at http://go.atlassian.com/cloud-dev). Turn on Rovo for the site if you
@@ -199,8 +214,8 @@ second reader's copy.
 
    ```sh
    cd app
-   npm install
-   forge register   # TODO: confirm with Abdullah. The manifest holds our app id; others may need their own.
+   npm ci
+   forge register   # gives the app your own id; you can't deploy to ours
    forge deploy
    forge install --site <your-site>.atlassian.net --product confluence
    ```
@@ -226,7 +241,7 @@ Decoder tests:
 
 ```sh
 cd decoder
-npm install
+npm ci
 npm test           # vitest
 npm run typecheck
 ```
@@ -235,7 +250,7 @@ Simulation tests and the kill simulation (from the "How to check" part of the ki
 
 ```sh
 cd sim
-npm install
+npm ci
 npm test
 npx tsx src/simulate.ts --fulldoc-runs 100000 --seed 10 --flip 0.012
 npx tsx src/simulate.ts --fulldoc-runs 100000 --seed 10 --flip 0.05
@@ -255,7 +270,7 @@ minute on our laptop. The report's numbers come from commit d375807.
 | `decoder/` | The decoder: a TypeScript package with no Forge imports. Finds swap spots, builds each copy, traces a paste, and writes every sentence the app shows. | Ibrahim |
 | `sim/` | Simulations for the kill test, the channel test sheets and their results, and the demo document (`sim/fixtures/demo-memo.txt`). | Ibrahim |
 | `app/` | The Forge app for Confluence: the macro, the server code that calls the decoder, and the screens. | Abdullah |
-| `docs/` | Decisions (`docs/adr/`), the kill report, the video script and build plans. | Both |
+| `docs/` | Decisions (`docs/adr/`), the kill report (`docs/kill-report.md`, PR #35), the video script (`docs/video-script.md`, PR #60) and build plans. | Both |
 
 `PLAN.md` is the agreed design and `GLOSSARY.md` defines the words we use.
 
