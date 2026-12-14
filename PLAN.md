@@ -186,7 +186,8 @@ candidateIdForLabel(label): CandidateId                      // the one way to b
 capacity(text, slots, candidateCount): CapacityReport
 codeword(key, candidateId, blockVersionId, slots): Codeword  // balanced per family
 render(text, slots, codeword): string                        // the marked copy, notice line not included
-trace(text, slots, pasted, key, blockVersionId, candidates: Candidate[]): TraceResult
+trace(text, slots, pasted, key, blockVersionId, candidates: Candidate[], options?: { candidateCount?: number }): TraceResult
+                                                             // pass the same number you give capacity(): "more sentences" then matches the meter
 ```
 
 **Slots are stored, never recomputed.** `findSlots` proposes slots once. The author unticks any slot
@@ -194,6 +195,10 @@ they don't want, and the approved list (each slot with its family) is stored wit
 Every later call to `capacity`, `codeword`, `render` and `trace` gets that same stored list. Running
 `findSlots` again with a changed rule list would move slots between families, and old copies could
 no longer be traced. An unticked slot is simply left out of the list.
+
+`index.ts` also exports the strings `ORIGINAL_VERDICT` and `MATCHES_ORIGINAL`, and `nearCopies(slots, codewords: Map<CandidateId, Codeword>, within = 2)`, which lists pairs of candidates whose copies differ in `within` or fewer usable-family slots (not used by the app before 21 Dec).
+
+When at least one family is usable (4 or more slots), `codeword` never returns the original text itself: if a draw equals it, it draws again from the same key stream, so trace still rebuilds every copy from the key alone. When no family is usable, `codeword` throws instead of returning a copy; capacity already refuses that text, so no copy is ever issued for it.
 
 `trace` rebuilds every candidate's code with the same `codeword()` that `render` uses, so the two can never drift apart.
 
@@ -217,7 +222,9 @@ leaker at 1 in 100,000.
 
 **TraceResult** is the only source of numbers. It holds:
 
-- `verdict`: `named` | `shortlist` | `inconclusive`
+- `verdict`: `named` | `shortlist` | `inconclusive` | `original` (the paste is the author's own unmarked text: verdict text "This is the original, unmarked text", no candidates listed; given when the whole original is pasted, or when the original, scored as an extra pseudo-candidate, would be Named under the usual rule)
+- `text.matchesOriginal`: one line (`MATCHES_ORIGINAL`) when every mark read matches the original but too few were read to call it the original; null otherwise
+- `unjudged` and `text.unjudged`: candidates with no marks read from the paste are not listed; the string is "N viewers can't be judged from this paste." (null when none)
 - slot counts: in the block, found in the paste, and set aside as missing
 - for each candidate: candidate id, display name, matched, found, and the odds of a wrong match
 - the gap to the runner-up
