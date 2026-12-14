@@ -57,35 +57,129 @@ const ENGLISH_WORDS = new Set(
 );
 
 /**
+ * Common function words of the languages a block is most likely to be written in, other than
+ * English: French, Spanish, Portuguese, Italian, German, Dutch, Danish/Norwegian/Swedish, Polish,
+ * Czech and Finnish. Words that are also English words (a, i, in, an, or, so, do, no, he, me, my,
+ * us, was, war, die, man, over, for, of, is, at, van, to, on, as, by) are left out, so ordinary
+ * English never scores here beyond a few borrowed names and quotes. Counted with ENGLISH_WORDS in
+ * looksEnglish: a text is English only when the English words win.
+ */
+const FOREIGN_WORDS = new Set(
+  (
+    // French
+    'le la les un une des du de au aux et est sont été être avoir avons avez ont ce cet cette ces que qui quoi dont où ' +
+    'dans par pour sur avec sans sous chez vers mais ou donc car ni ne pas plus très aussi comme si on nous vous ils elles ' +
+    'je tu il elle se son sa ses leur leurs mon ma mes ton ta tes notre nos votre vos y en été fait faire peut pouvoir ' +
+    'tout tous toute toutes déjà encore alors ainsi après avant pendant depuis entre contre selon chaque même ' +
+    // Spanish
+    'el los las una unos unas del al lo que es son fue fueron ser está están hay han hemos como pero porque cuando donde ' +
+    'para por con sin sobre entre hasta desde muy más menos ya también todo todos toda todas esta este estos estas ese esa ' +
+    'su sus mi tus nuestro nuestra se les nos ello ellos ellas yo tú usted ustedes y o ni sí tiene tienen puede pueden ' +
+    // Portuguese
+    'os as um uma uns umas dos das do da ao aos nas nos num numa pelo pela pelos pelas não são foi foram ' +
+    'está estão têm tem pode podem também já mais menos muito muitos muitas mas porque quando onde com sem sobre ' +
+    'até desde isso isto esse essa este esta estes estas seu sua seus suas meu minha nosso nossa eles elas ' +
+    'você vocês eu ele ela nós que se à às para ' +
+    // Italian
+    'il lo gli una uno dei delle della dello degli nel nella nei nelle sul sulla con per tra fra ma anche perché quando ' +
+    'dove come più meno molto sono è ha hanno abbiamo questo questa questi queste quello quella suo sua suoi loro ' +
+    'noi voi lui lei io tu che cui non si mi ti ci vi ' +
+    // German
+    'der das den dem des ein eine einen einem einer eines und oder aber denn weil dass daß wenn als wie ' +
+    'ist sind wird werden wurde wurden hat haben hatte hatten kann können muss müssen soll sollen ' +
+    'ich du er sie es wir ihr mich mir dich dir ihn ihm uns euch ihnen mein dein sein unser eure ' +
+    'nicht kein keine auch noch nur schon sehr mehr oder zum zur vom beim im am ans ins aus bei mit nach seit von zu ' +
+    'für über unter gegen ohne durch um auf also doch ganz einfach wohl eben mal ' +
+    // Dutch
+    'het een de van dat die dit deze is zijn was waren wordt worden werd heeft hebben had hadden kan kunnen moet moeten zal zullen ' +
+    'ik jij je hij zij ze wij we jullie u mij hem haar ons hun mijn jouw zijn ' +
+    'niet geen ook nog maar wel dus omdat want als dan toen naar voor met zonder over tegen tussen door bij uit op aan ' +
+    'er hier daar ' +
+    // Danish, Norwegian, Swedish
+    'og eller men ikke jeg du han hun vi de det den en et som til af fra med for på om ved har havde være blev bliver ' +
+    'kan skal vil må der her også nu nok meget mere alle ' +
+    'ett och inte som är var har hade jag vi ni ni de det den en av från med för på om vid till ' +
+    'att eller men kan ska vill måste här också nu mycket mer alla ' +
+    // Polish
+    'się nie jest są był była było byli były być jak ale lub albo oraz że który która które którzy tym tego ten ta te ' +
+    'na w z ze od do dla po przy przez nad pod bez między o u za ' +
+    'ja ty on ona ono my wy oni one mnie ciebie jego jej nas was ich mój twój nasz wasz ' +
+    'już jeszcze bardzo tylko też także więc dlatego ponieważ jeśli gdy kiedy tutaj tam wszyscy wszystko ' +
+    // Czech
+    'je jsou byl byla bylo byli být jak ale nebo a také že který která které kteří tom tomu ten ta to ' +
+    'na v ve se si s z ze od do pro po při přes nad pod bez mezi o u za k ke ' +
+    'já ty on ona ono my vy oni mne tebe jeho její nás vás jejich můj tvůj náš váš ' +
+    'už ještě velmi jen také tak protože pokud když zde tam všichni všechno ' +
+    // Finnish
+    'ja tai mutta ei ole ovat oli olivat olla että joka jotka mikä kun jos kuin myös vain jo vielä hyvin ' +
+    'se he me te minä sinä hän tämä nämä tuo nuo sen heidän meidän teidän ' +
+    'on ' +
+    'ettei jotta koska niin siitä siinä tässä tästä kanssa ilman ennen jälkeen aikana kaikki'
+  ).split(/\s+/),
+);
+for (const w of ENGLISH_WORDS) FOREIGN_WORDS.delete(w);
+// English words that are also foreign function words: never count them as foreign
+for (const w of 'a i in an or so do no he me my us was war die man over for of is at van it all one end can son'.split(' ')) FOREIGN_WORDS.delete(w);
+
+/** French and Italian elisions: "l'approche", "d'œuvre", "qu'il", "dell'" count as a foreign word. */
+const ELISIONS = new Set(['l', 'd', 'qu', 'jusqu', 'lorsqu', 'puisqu', 'c', 'n', 'j', 'dell', 'all', 'nell', 'un', 'sull', 'quest', 'anch']);
+
+/** The lowercased words the language checks look at. See englishShare for what is left out. */
+function wordsOf(text: string, keepCapitals = false): string[] {
+  const words: string[] = [];
+  for (const m of text.matchAll(/\p{L}+(?:['\u2019]\p{L}+)?/gu)) {
+    const w = m[0];
+    // letters stuck to a figure ("4.2M", "Q3", "1.4x") are units, not words
+    if (/\p{N}/u.test(text[m.index! - 1] ?? '') || /\p{N}/u.test(text[m.index! + w.length] ?? '')) continue;
+    if (!keepCapitals && w.length > 1 && w === w.toUpperCase() && w !== w.toLowerCase()) continue;
+    words.push(w.toLowerCase());
+  }
+  return words;
+}
+
+/**
  * The share of a text's words that are on the English list. Only lowercased alphabetic words are
  * counted: numbers, symbols and bullet markers are not words, and an all-caps word of two letters
  * or more (a heading, an acronym) is left out of both sides, because a heading says little about
  * the language of the text under it. 0 when there is no such word.
  */
 export function englishShare(text: string): number {
-  const words: string[] = [];
-  for (const m of text.matchAll(/\p{L}+(?:'\p{L}+)?/gu)) {
-    const w = m[0];
-    // letters stuck to a figure ("4.2M", "Q3", "1.4x") are units, not words
-    if (/\p{N}/u.test(text[m.index! - 1] ?? '') || /\p{N}/u.test(text[m.index! + w.length] ?? '')) continue;
-    if (w.length > 1 && w === w.toUpperCase() && w !== w.toLowerCase()) continue;
-    words.push(w.toLowerCase());
-  }
+  const words = wordsOf(text);
   if (words.length === 0) return 0;
   return words.filter((w) => ENGLISH_WORDS.has(w)).length / words.length;
 }
 
-/** The share of English function words at or above which a text counts as English. See the calibration table in the tests. */
+/**
+ * The share of a text's words that are common function words of another language (see
+ * FOREIGN_WORDS), counted over the same words as englishShare. 0 when there is no such word.
+ */
+export function foreignShare(text: string): number {
+  const words = wordsOf(text);
+  if (words.length === 0) return 0;
+  const foreign = words.filter((w) => {
+    if (FOREIGN_WORDS.has(w)) return true;
+    const parts = w.split(/['\u2019]/u);
+    if (parts.length < 2) return false;
+    return (ELISIONS.has(parts[0]!) && /^[\p{L}]{2,}$/u.test(parts[1]!)) || FOREIGN_WORDS.has(parts[1]!);
+  });
+  return foreign.length / words.length;
+}
+
+/** The share of English function words at or above which a text can count as English. See the calibration table in the tests. */
 export const ENGLISH_BAR = 0.03;
 
 /**
- * A simple, fixed test for English: the share of function words (englishShare) is at least
- * ENGLISH_BAR. It guards against marking a text whose swaps were designed for English and could not
- * be trusted in another language; it is not a language detector, and it is only used on texts long
- * enough for the share to mean something (capacity checks the length first).
+ * A simple, fixed test for English: the share of English function words (englishShare) is at least
+ * ENGLISH_BAR, and it beats the share of function words of other languages (foreignShare). It guards
+ * against marking a text whose swaps were designed for English and could not be trusted in another
+ * language; it is not a language detector, and it is only used on texts long enough for the shares to
+ * mean something (capacity checks the length first). Short words that several languages share
+ * ("on", "as", "to", "by") score for English, but a French, Polish or Finnish text is full of its own
+ * function words and wins the comparison.
  */
 export function looksEnglish(text: string): boolean {
-  return englishShare(text) >= ENGLISH_BAR;
+  const e = englishShare(text);
+  return e >= ENGLISH_BAR && e > foreignShare(text);
 }
 
 const plural = (n: number, one: string, many: string): string => (n === 1 ? one : many);

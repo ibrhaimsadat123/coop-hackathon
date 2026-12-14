@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { capacity, ENGLISH_BAR, englishShare, looksEnglish } from '../src/capacity.js';
+import { capacity, ENGLISH_BAR, englishShare, foreignShare, looksEnglish } from '../src/capacity.js';
 import { findSlots } from '../src/slots.js';
 import { english, other } from './language-samples.js';
 
@@ -31,14 +31,40 @@ describe('the English check', () => {
     }
   });
 
-  it('keeps a clear gap on both sides of the bar', () => {
-    const top = Math.max(...Object.values(other).map(englishShare));
-    const bottom = Math.min(...[...Object.values(english), memo, boardPack].map(englishShare));
-    expect(top).toBeLessThan(ENGLISH_BAR);
-    expect(bottom).toBeGreaterThan(ENGLISH_BAR);
-    // at least 1.5 points of share between the bar and the nearest sample on either side
-    expect(ENGLISH_BAR - top).toBeGreaterThanOrEqual(0.015);
-    expect(bottom - ENGLISH_BAR).toBeGreaterThanOrEqual(0.015);
+  it('keeps a clear gap: English beats the foreign share by a wide margin, foreign text loses by a wide margin', () => {
+    const margin = (t: string) => englishShare(t) - foreignShare(t);
+    const englishTexts = [...Object.values(english), memo, boardPack];
+    for (const t of englishTexts) expect(englishShare(t)).toBeGreaterThanOrEqual(ENGLISH_BAR + 0.015);
+    // English never looks foreign: its foreign share stays under a quarter of its English share
+    for (const t of englishTexts) expect(foreignShare(t)).toBeLessThan(englishShare(t) / 4);
+    for (const [name, t] of Object.entries(other)) {
+      expect(margin(t), `${name}: ${margin(t).toFixed(3)}`).toBeLessThan(0.015);
+    }
+  });
+
+  it('refuses French, Portuguese, Polish, Czech, Finnish and colloquial Dutch and German as "not English"', () => {
+    const names = ['french, colloquial with on', 'portuguese memo', 'polish memo', 'czech memo', 'finnish memo', 'dutch, colloquial', 'german, colloquial'];
+    for (const name of names) {
+      const long = `${other[name]} ${other[name]}`;
+      const r = capacity(long, findSlots(long), 5);
+      expect(r.english, name).toBe(false);
+      expect(r.refused, name).toMatch(/does not look like English/);
+    }
+  });
+
+  it('passes the demo memo, and English with a few foreign names and quotes', () => {
+    expect(looksEnglish(memo)).toBe(true);
+    const mixed = english['English memo with foreign names and a quote']!;
+    expect(looksEnglish(mixed), `${englishShare(mixed).toFixed(3)} vs ${foreignShare(mixed).toFixed(3)}`).toBe(true);
+    expect(foreignShare(mixed)).toBeGreaterThan(0);
+    const r = capacity(`${mixed} ${mixed}`, findSlots(`${mixed} ${mixed}`), 5);
+    expect(r.english).toBe(true);
+    expect(r.refused ?? '').not.toMatch(/English/);
+  });
+
+  it('does not offer a swap inside a French word: "main-d\'oeuvre" text is refused as not English', () => {
+    const t = `${other['french, colloquial with on']} ${other['french, colloquial with on']}`;
+    expect(capacity(t, findSlots(t), 5).refused).toMatch(/English/);
   });
 
   it('counts lowercased alphabetic words only: numbers, all-caps words and bullet markers are ignored', () => {
