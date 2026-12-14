@@ -28,10 +28,50 @@ function formRegex(form: string): RegExp {
   return new RegExp(`${before}${escape(form)}${after}`, 'gi');
 }
 
+/** Words that end in a full stop without ending the sentence ("Rs. 40", "Dr. Khan"). Single letters ("e.g.", "J. Smith") count too. */
+const ABBREVIATIONS = new Set([
+  'rs', 'dr', 'mr', 'mrs', 'ms', 'prof', 'sr', 'jr', 'st', 'mt', 'no', 'nos', 'vs', 'etc', 'inc', 'ltd', 'co', 'corp',
+  'approx', 'ca', 'cf', 'est', 'dept', 'fig', 'ref', 'vol', 'pp', 'ext', 'tel', 'gov', 'sen', 'rep', 'hon', 'eg', 'ie',
+  'jan', 'feb', 'mar', 'apr', 'jun', 'jul', 'aug', 'sep', 'sept', 'oct', 'nov', 'dec',
+]);
+
+/**
+ * True if a sentence ends between the word `prev` and the text at `nextStart`: a line break, or . ! ?
+ * (and closing quotes) then a space and a capital letter, the way atSentenceStart reads it. A full stop
+ * after an abbreviation or a single letter, or before a lower-case word or a digit, is not an end: a
+ * false end would unlock a slot next to a real figure or name, so when unsure it is not an end.
+ */
+function sentenceEndBetween(text: string, prev: TokenSpan, nextStart: number): boolean {
+  const gap = text.slice(prev.start, nextStart);
+  if (/\n/.test(text.slice(prev.end, nextStart))) return true;
+  if (!/[.!?]["')\]\u2019\u201D]*\s+$/.test(gap)) return false;
+  const word = prev.text.replace(/[.,]+$/, '').toLowerCase();
+  if (ABBREVIATIONS.has(word) || /^[a-z]$/.test(word)) return false;
+  const c = text[nextStart] ?? '';
+  return c !== c.toLowerCase();
+}
+
+/** The tokens within WINDOW words of a match, not reaching past the end of the match's own sentence in either direction. */
+function windowTokens(text: string, spans: TokenSpan[], start: number, end: number): TokenSpan[] {
+  const out: TokenSpan[] = [];
+  let at = start;
+  for (let i = spans.filter((t) => t.end <= start).length - 1, n = 0; i >= 0 && n < WINDOW; i--, n++) {
+    const t = spans[i]!;
+    if (sentenceEndBetween(text, t, at)) break;
+    out.push(t);
+    at = t.start;
+  }
+  let prev = spans.filter((t) => t.end <= end).at(-1);
+  for (const t of spans.filter((x) => x.start >= end).slice(0, WINDOW)) {
+    if (prev && sentenceEndBetween(text, prev, t.start)) break;
+    out.push(t);
+    prev = t;
+  }
+  return out;
+}
+
 function touchesLocked(text: string, spans: TokenSpan[], start: number, end: number): boolean {
-  const left = spans.filter((t) => t.end <= start).slice(-WINDOW);
-  const right = spans.filter((t) => t.start >= end).slice(0, WINDOW);
-  return [...left, ...right].some((t) => tokenLocked(t.text) || isNameAt(text, t));
+  return windowTokens(text, spans, start, end).some((t) => tokenLocked(t.text) || isNameAt(text, t));
 }
 
 /** Words are joined by whitespace (and quote marks) only, and a blank line (a paragraph break) is not a join. */

@@ -35,15 +35,15 @@ describe('slot count on the two-page demo document', () => {
       .toEqual(readableFamilies(memo, slots).map((f) => [f.n, f.readable]).sort());
   });
 
-  it('pins the demo document: 55 slots, 54 usable marks in 67 sentences', () => {
-    expect(count.proposedSlots).toBe(55);
-    expect(count.usableSlots).toBe(55);
-    expect(count.usableMarks).toBe(54);
+  it('pins the demo document: 56 slots, 55 usable marks in 67 sentences', () => {
+    expect(count.proposedSlots).toBe(56);
+    expect(count.usableSlots).toBe(56);
+    expect(count.usableMarks).toBe(55);
     expect(count.sentences).toBe(67);
     expect(families.map((f) => [f.family, f.slots, f.readable])).toEqual([
       ['word', 14, 14],
       ['content-a', 12, 12],
-      ['content-b', 11, 11],
+      ['content-b', 12, 12],
       ['comma', 18, 17],
     ]);
     // The one slot align cannot read: see the kill report, swap list.

@@ -299,3 +299,66 @@ describe('findSlots with trickier quotes', () => {
     expect(words("The 'main risk' for us is low. The nurses' view is that we believe that it works.")).toEqual(['believe that']);
   });
 });
+
+describe('the lock window stops at the sentence end (#68)', () => {
+  const next = ' I believe that the plan is sound.';
+  const matched = (text: string) => findSlots(text).map((x) => text.slice(x.start, x.end));
+
+  it.each([
+    'The budget is 42 million.',
+    'The budget is now Rs forty million.',
+    'The contractor has asked for a response by Friday.',
+  ])('a figure or date ending "%s" does not lock the next sentence', (first) => {
+    expect(matched(first + next)).toEqual(['believe that']);
+  });
+
+  it('gives one slot after a plain sentence, as before', () => {
+    expect(matched('The warehouse in Lahore is ready.' + next)).toEqual(['believe that']);
+  });
+
+  it('a name at the end of the sentence before does not lock the next one', () => {
+    expect(matched('The meeting is with Sana Ahmed.' + next)).toEqual(['believe that']);
+  });
+
+  it('a figure at the start of the next sentence does not lock this one', () => {
+    expect(matched('I believe that the plan is sound. The budget is 42 million.')).toEqual(['believe that']);
+    expect(matched('I believe that the plan is sound. Friday is the deadline.')).toEqual(['believe that']);
+  });
+
+  it('a locked word or name in the same sentence still locks (right and left)', () => {
+    expect(matched('I believe that 42 people came.')).toEqual([]);
+    expect(matched('I believe that Sana Ahmed came.')).toEqual([]);
+    expect(matched('42 people said that it works.')).toEqual([]);
+    expect(matched('The plan, said Sana Ahmed, is that it works.')).toEqual([]);
+    expect(matched('Yesterday Sana said that it works.')).toEqual([]);
+  });
+
+  it('an abbreviation or an initial is not a sentence end', () => {
+    expect(matched('We think that Rs. 40 will do.')).toEqual([]);
+    expect(matched('Ask Dr. Khan, who said that it works.')).toEqual([]);
+    expect(matched('Pay Rs. 40 as we think that it works.')).toEqual([]);
+    expect(matched('Please ask Dr. Khan, and he will help.')).toEqual([]);
+    expect(matched('We think that Dr. Khan agrees.')).toEqual([]);
+    expect(matched('Dr. Khan will say that it works.')).toEqual([]);
+    expect(matched('Ask J. Smith, and say that it works.')).toEqual([]);
+  });
+
+  it('e.g. and i.e. are not sentence ends', () => {
+    expect(matched('Bring e.g. Friday, and note that it works.')).toEqual([]);
+    expect(matched('We said that e.g. 42 will do.')).toEqual([]);
+  });
+
+  it('a decimal is not a sentence end', () => {
+    expect(matched('We think that 3.5 million will do.')).toEqual([]);
+    expect(matched('The price is 3.5 million so we think that it is fine.')).toEqual([]);
+  });
+
+  it('a line break ends the sentence, a heading does not join the next line', () => {
+    expect(matched('Budget 2027\nI believe that the plan is sound.')).toEqual(['believe that']);
+    expect(matched('The budget is 42 million.\n\nI believe that the plan is sound.')).toEqual(['believe that']);
+  });
+
+  it('a full stop before a lower-case word is not a sentence end', () => {
+    expect(matched('The budget is 42 million. i believe that it is sound.')).toEqual([]);
+  });
+});
