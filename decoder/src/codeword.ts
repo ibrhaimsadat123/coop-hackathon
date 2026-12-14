@@ -100,15 +100,22 @@ export function codeword(
   blockVersionId: string,
   slots: Slot[],
 ): Codeword {
-  const stream = codewordStream(key, candidateId, blockVersionId);
   const families = usableFamilies(slots);
+  // With no usable family every copy would be the original text, which can't be traced to anyone.
+  // capacity already refuses such a text, so asking for a copy of it is a caller's mistake.
+  if (families.size === 0) {
+    throw new RangeError('codeword: no family has 4 or more slots, so no copy can be marked (capacity refuses this text)');
+  }
+  const stream = codewordStream(key, candidateId, blockVersionId);
+  const isOriginal = (c: Codeword): boolean => c.every((v, i) => v === slots[i]!.original);
   let cw = drawCodeword(stream, slots, families);
   // A copy identical to the author's original could not be traced to anyone. Draw again from the same
-  // stream (so trace rebuilds the same copy from the key alone). With no usable family there is
-  // nothing to redraw.
-  for (let n = 0; n < MAX_REDRAWS && families.size > 0 && cw.every((v, i) => v === slots[i]!.original); n++) {
+  // stream (so trace rebuilds the same copy from the key alone).
+  for (let n = 0; n < MAX_REDRAWS && isOriginal(cw); n++) {
     cw = drawCodeword(stream, slots, families);
   }
+  // Unreachable in practice (chance at most 6^-65), but it keeps "never the original" exact.
+  if (isOriginal(cw)) throw new Error('codeword: every redraw equalled the original');
   return cw;
 }
 

@@ -198,7 +198,7 @@ no longer be traced. An unticked slot is simply left out of the list.
 
 `index.ts` also exports the strings `ORIGINAL_VERDICT` and `MATCHES_ORIGINAL`, and `nearCopies(slots, codewords: Map<CandidateId, Codeword>, within = 2)`, which lists pairs of candidates whose copies differ in `within` or fewer usable-family slots (not used by the app before 21 Dec).
 
-`codeword` never returns the original text itself: if a draw equals it, it draws again from the same key stream, so trace still rebuilds every copy from the key alone.
+When at least one family is usable (4 or more slots), `codeword` never returns the original text itself: if a draw equals it, it draws again from the same key stream, so trace still rebuilds every copy from the key alone. When no family is usable, `codeword` throws instead of returning a copy; capacity already refuses that text, so no copy is ever issued for it.
 
 `trace` rebuilds every candidate's code with the same `codeword()` that `render` uses, so the two can never drift apart.
 

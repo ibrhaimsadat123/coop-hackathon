@@ -166,8 +166,11 @@ export function trace(
   if (dup !== undefined) throw new RangeError(`trace: candidate id listed twice: ${dup}`);
   const names = displayNames(candidates);
   const who = (id: CandidateId): string => names.get(id) ?? NO_NAME;
+  // With no usable family nothing can be read, and codeword() refuses to make a copy; the result is
+  // inconclusive either way, so every candidate gets the original values (score ignores them).
+  const anyUsable = usableFamilies(slots).size > 0;
   const codewords = new Map<CandidateId, Codeword>(
-    ids.map((id) => [id, codeword(key, id, blockVersionId, slots)]),
+    ids.map((id) => [id, anyUsable ? codeword(key, id, blockVersionId, slots) : Uint8Array.from(slots, (s) => s.original)]),
   );
   const observed = align(text, slots, pasted);
   const result = score(slots, observed, codewords);

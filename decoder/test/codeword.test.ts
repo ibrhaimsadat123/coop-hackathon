@@ -158,9 +158,10 @@ describe('redraw guard: a copy is never the original', () => {
     }
   });
 
-  it('returns the original when there is no usable family, without looping', () => {
+  it('throws when there is no usable family (capacity refuses that text)', () => {
     const sl = make('that', 3, 0);
-    expect(isOriginal(codeword(key, 'label:x', 'bv', sl), sl)).toBe(true);
+    expect(() => codeword(key, 'label:x', 'bv', sl)).toThrow(RangeError);
+    expect(() => codeword(key, 'label:x', 'bv', [])).toThrow(RangeError);
   });
 });
 
