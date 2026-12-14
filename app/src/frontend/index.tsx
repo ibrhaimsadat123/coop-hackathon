@@ -1,45 +1,161 @@
 import React, { useEffect, useState } from "react";
-import ForgeReconciler, { Button, Label, SectionMessage, Spinner, Stack, Text, TextArea } from "@forge/react";
+import ForgeReconciler, {
+  Button,
+  Label,
+  SectionMessage,
+  Spinner,
+  Stack,
+  Text,
+  TextArea,
+  Textfield,
+} from "@forge/react";
 import { invoke } from "@forge/bridge";
 import type { Check, View } from "../logic";
+import type { CheckResult } from "../blocks";
 
 // The browser sends nothing about who it is or which page it is on.
 // The resolver decides, from Forge's own context, what this viewer gets.
 
-function ProtectForm({ onSaved }: { onSaved: () => void }) {
-  const [text, setText] = useState("");
-  const [saving, setSaving] = useState(false);
+const DEFAULT_AUDIENCE = "10";
+
+/** Shows text with its line breaks, one Text per non-empty line. */
+function Paragraphs({ text }: { text: string }) {
+  const lines = text.split(/\r?\n/).filter((line) => line.trim() !== "");
+  return (
+    <Stack space="space.100">
+      {lines.map((line, i) => (
+        <Text key={i}>{line}</Text>
+      ))}
+    </Stack>
+  );
+}
+
+function ProtectForm({
+  initialText,
+  onSaved,
+  onCancel,
+}: {
+  initialText?: string;
+  onSaved: () => void;
+  onCancel?: () => void;
+}) {
+  const [text, setText] = useState(initialText ?? "");
+  const [audience, setAudience] = useState(DEFAULT_AUDIENCE);
+  const [busy, setBusy] = useState(false);
+  const [check, setCheck] = useState<CheckResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const save = async () => {
-    setSaving(true);
+  // Any change to the input makes the last check stale, so Protect is hidden until the next check.
+  const edit = (update: () => void) => {
+    update();
+    setCheck(null);
+    setError(null);
+  };
+
+  const runCheck = async () => {
+    setBusy(true);
     setError(null);
     try {
-      // No metadata is requested, so the response is the resolver's own return value.
-      const result = (await invoke("saveBlock", { text })) as Check;
+      setCheck((await invoke("checkText", { text, expectedAudience: audience })) as CheckResult);
+    } catch {
+      setError("Could not check the text. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const runProtect = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const result = (await invoke("protectBlock", { text, expectedAudience: audience })) as Check;
       if (result.ok) onSaved();
       else setError(result.reason);
     } catch {
-      setError("Could not save. Try again.");
+      setError("Could not protect the section. Try again.");
     } finally {
-      setSaving(false);
+      setBusy(false);
     }
   };
 
   return (
     <Stack space="space.100">
-      <Text>Type the text to protect. Each viewer will see their own copy.</Text>
+      <Text>
+        Paste the text to protect with Ctrl+V. Do not type it. Each viewer will see their own reworded copy.
+      </Text>
       <Label labelFor="protect-text">Text to protect</Label>
-      <TextArea
-        id="protect-text"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        isDisabled={saving}
+      <TextArea id="protect-text" value={text} onChange={(e) => edit(() => setText(e.target.value))} isDisabled={busy} />
+      <Label labelFor="protect-audience">Expected readers</Label>
+      <Textfield
+        id="protect-audience"
+        type="number"
+        value={audience}
+        onChange={(e) => edit(() => setAudience(e.target.value))}
+        isDisabled={busy}
       />
-      {error && <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage>}
-      <Button appearance="primary" onClick={save} isDisabled={saving || text.trim() === ""}>
-        Protect this section
+      <Button onClick={runCheck} isDisabled={busy || text.trim() === ""}>
+        Check this text
       </Button>
+
+      {check && !check.ok && (
+        <SectionMessage appearance="error">
+          <Text>This text cannot be protected. {check.reason}</Text>
+        </SectionMessage>
+      )}
+
+      {check && check.ok && (
+        <Stack space="space.100">
+          <SectionMessage appearance={check.level === "warn" ? "warning" : "success"}>
+            <Text>{check.meter}</Text>
+            {check.warning ? <Text>{check.warning}</Text> : null}
+          </SectionMessage>
+          <Text>{`${check.slots.length} swap spots. Each copy uses one wording or the other at each spot:`}</Text>
+          <Stack space="space.050">
+            {check.slots.map((s) => (
+              <Text key={s.id}>{`${s.forms[0]} / ${s.forms[1]} (${s.family}): "${s.context}"`}</Text>
+            ))}
+          </Stack>
+          <Button appearance="primary" onClick={runProtect} isDisabled={busy}>
+            Protect this section
+          </Button>
+        </Stack>
+      )}
+
+      {error && (
+        <SectionMessage appearance="error">
+          <Text>{error}</Text>
+        </SectionMessage>
+      )}
+      {onCancel && (
+        <Button appearance="subtle" onClick={onCancel} isDisabled={busy}>
+          Cancel
+        </Button>
+      )}
+    </Stack>
+  );
+}
+
+function AuthorView({ original, onSaved }: { original: string; onSaved: () => void }) {
+  const [editing, setEditing] = useState(false);
+  if (editing) {
+    return (
+      <ProtectForm
+        initialText={original}
+        onSaved={() => {
+          setEditing(false);
+          onSaved();
+        }}
+        onCancel={() => setEditing(false)}
+      />
+    );
+  }
+  return (
+    <Stack space="space.100">
+      <SectionMessage appearance="information">
+        <Text>You are the author. Others see their own copy.</Text>
+      </SectionMessage>
+      <Paragraphs text={original} />
+      <Button onClick={() => setEditing(true)}>Change the text</Button>
     </Stack>
   );
 }
@@ -70,16 +186,14 @@ function App() {
     case "empty":
       return <ProtectForm onSaved={load} />;
     case "author":
+      return <AuthorView original={view.original} onSaved={load} />;
+    case "viewer":
       return (
         <Stack space="space.100">
-          <SectionMessage appearance="information">
-            <Text>You are the author. Others see their own copy.</Text>
-          </SectionMessage>
-          <Text>{view.original}</Text>
+          <Paragraphs text={view.copy} />
+          <Text>{view.notice}</Text>
         </Stack>
       );
-    case "viewer":
-      return <Text>{view.copy}</Text>;
   }
 }
 
