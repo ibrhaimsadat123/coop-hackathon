@@ -1,0 +1,41 @@
+# ADR 0001: Scoring rule for traces
+
+Status: accepted, 12 Dec 2026
+
+## Context
+
+Each slot carries one mark. Copy channels flip marks, and they do not flip them at random: Gmail or phone
+text recognition can push a whole family one way (for example, drop every optional comma). With
+plain random codes, an innocent copy that happens to share that lean would match far above chance,
+so a biased channel could produce a **wrong** naming, not just a weaker one.
+
+## Decision
+
+1. **Balanced codewords.** Within each family, every codeword has exactly half its slots in each
+   state. In a family with an odd number of slots, the key decides which state gets the extra slot.
+   A uniform push then adds the same matches to every candidate, so it carries no information and
+   no bias.
+2. **Tiny families are ignored.** Families with fewer than 4 slots are skipped, in both the capacity
+   meter and the decoder.
+3. **Missing, not mismatched.** A slot not found in the paste is missing. If 90% or more of a
+   family's found slots are in one state, the whole family is treated as missing.
+4. **Exact odds.** For each candidate, the chance that an innocent balanced codeword matches at
+   least this well is calculated exactly, family by family (a counting formula per family, then the
+   families combined), covering both splits of odd families. That chance is multiplied by the number
+   of candidates.
+5. **Naming rule.** Name a candidate only if (a) that multiplied figure is below 1 in 1,000 and
+   (b) the runner-up's figure is at least 100 times worse. Otherwise show a ranked shortlist labelled
+   "not enough evidence", or "inconclusive" if nothing stands out.
+6. **One maths.** The capacity meter and `trace` use the same code. The measured flip rate affects
+   how much text is needed, never the naming rule.
+7. **One source of numbers.** `trace` returns ready-made strings. The panel and Rovo never calculate
+   or round.
+
+## Consequences
+
+- Slightly harder maths than the 50/50 coin model, all inside `decoder/`.
+- A biased channel costs capacity (families get set aside) but cannot frame an innocent. The
+  biased-channel simulation on the kill list checks this.
+- The model still treats families as independent of each other. Correlation between families (for
+  example, a channel that rewrites both commas and "that"s) is measured in the real copy tests and fed
+  into the simulations.
