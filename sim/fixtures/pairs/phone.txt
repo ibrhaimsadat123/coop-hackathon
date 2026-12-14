@@ -1,0 +1,101 @@
+1. The team reviewed the records in order to verify the forecast.
+2. The team reviewed the records to verify the forecast.
+3. The team reviewed the records prior to submitting the offer.
+4. The team reviewed the records before submitting the offer.
+5. We said that the records are complete.
+6. We said the records are complete.
+7. We believe that the records are complete.
+8. We believe the records are complete.
+9. We expect that the records are complete.
+10. We expect the records are complete.
+11. We
+confirm that the records are complete.
+12. We
+confirm the records are complete.
+13. We note that the records are complete.
+14. We note the records are complete.
+15. We
+agree that the records are complete.
+16.
+We
+agree the records are complete.
+17. We
+ensure that the records are complete.
+18. We ensure the records are complete.
+19. We indicate that the records are complete.
+20. We indicate the records are complete.
+21. We think that the records are complete.
+22. We think the records are complete.
+23. We know that the records are complete.
+24.
+We know the records are complete.
+25. Management requests approval to submit the offer.
+26. Management seeks approval to submit the offer.
+27. The team reviewed the records last week.
+28.
+The team examined the records last week.
+29.
+Counsel reviews the records each week.
+30.
+Counsel examines the records each week.
+31.
+The team is reviewing the records this week.
+32.
+The team is examining the records this week.
+33.
+The deal team plans to review the escrow terms.
+34.
+The deal team intends to review the escrow terms.
+35.
+The team reviewed the records to assess the forecast.
+36. The team reviewed the records to evaluate the forecast.
+.37
+The engineer assesses the condition of the presses.
+38.
+The engineer evaluates the condition of the presses.
+39.
+The engineer assessed the condition of the presses.
+40.
+The engineer evaluated the condition of the presses.
+41.
+The engineer is assessing the condition of the presses.
+42.
+The engineer is evaluating the condition of the presses.
+43.
+The main risk is the loss of a customer.
+•44
+The primary risk is the loss of a customer.
+45.
+The plan includes additional diligence on receivables.
+46.
+The plan includes further diligence on receivables.
+47. A significant share of the output depends on a few contracts.
+48. A substantial share of the output depends on a few contracts.
+49.
+.50
+The files cover payroll, inventory, and insurance.
+The files cover payroll, inventory and insurance.
+51.
+However, the review remains open.
+52.
+However
+the review remains open.
+53.
+.54
+Therefore, the review remains open.
+Therefore the review remains open.
+55.
+56.
+Additionally, the review remains open.
+57.
+Additionally the review remains open.
+58.
+Meanwhile, the review remains open.
+Meanwhile the review remains open.
+59.
+Finally, the review remains open.
+60.
+,62
+Finally the review remains open.
+Currently, the review remains open.
+62. Currently the review remains open.

@@ -1,169 +1,100 @@
+/**
+ * Slot count for the demo document, made only from the decoder's own functions, so it shows what
+ * the app's capacity meter shows. The whole file is the document, as the app stores it: the slots
+ * are findSlots(memo), the families of 4 or more are usableFamilies, a slot counts as readable when
+ * align reads it back from the clean original (the check readableFamilies makes), and the headline
+ * marks and sentences come from capacity(). Nothing here has its own slot or readability logic.
+ */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { align } from '../../decoder/src/align.js';
+import { usableFamilies } from '../../decoder/src/codeword.js';
+import { capacity, findSlots } from '../../decoder/src/index.js';
 import { RULES } from '../../decoder/src/rules.js';
-import { CONTENT_FAMILY, CONTENT_HALVES, findSlots } from '../../decoder/src/slots.js';
+import { CONTENT_FAMILY, CONTENT_HALVES } from '../../decoder/src/slots.js';
 import type { Slot } from '../../decoder/src/types.js';
 
-/** A family needs this many slots before the decoder uses it (ADR 0001, point 2). */
-export const MIN_FAMILY = 4;
-/** Context kept on each side of a slot when checking that align can find it again. */
-const CONTEXT = 30;
-
-const WORD = /[A-Za-z0-9]/;
-
-function normalize(text: string): string {
-  return text
-    .replace(/[\u2018\u2019]/g, "'")
-    .replace(/[\u201c\u201d]/g, '"')
-    .replace(/\s+/g, ' ')
-    .toLowerCase();
-}
-
-function escape(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function countOccurrences(haystack: string, needle: RegExp): number {
-  let n = 0;
-  for (let i = 0; i <= haystack.length; ) {
-    needle.lastIndex = i;
-    const m = needle.exec(haystack);
-    if (!m) break;
-    n++;
-    i = m.index + 1; // overlapping matches count too
-  }
-  return n;
-}
-
-/** Up to CONTEXT characters of context, cut at a word boundary so no half word is kept. */
-function leftContext(text: string, start: number): string {
-  const from = Math.max(0, start - CONTEXT);
-  let ctx = text.slice(from, start);
-  if (from > 0 && WORD.test(text[from - 1]!) && WORD.test(ctx[0] ?? ' ')) {
-    ctx = ctx.replace(/^[A-Za-z0-9]+/, '');
-  }
-  return ctx;
-}
-
-function rightContext(text: string, end: number): string {
-  const to = Math.min(text.length, end + CONTEXT);
-  let ctx = text.slice(end, to);
-  if (to < text.length && WORD.test(text[to]!) && WORD.test(ctx[ctx.length - 1] ?? ' ')) {
-    ctx = ctx.replace(/[A-Za-z0-9]+$/, '');
-  }
-  return ctx;
-}
+/** Copies the meter is asked about. usableMarks does not depend on it; it only sets the meter line. */
+export const METER_CANDIDATES = 10;
 
 export interface SlotReading {
   slot: Slot;
   matched: string;
-  /** Matched form plus up to 30 characters each side occurs exactly once in the document. */
+  /** align reads this slot back from a clean copy of the original. */
   readable: boolean;
-  /** Stricter: the same context occurs once even with either form of the pair in the slot. */
-  readableAnyForm: boolean;
-}
-
-/** Approximates align: a mark is readable only if its context points at one place. */
-export function readSlots(body: string, slots: Slot[]): SlotReading[] {
-  const doc = normalize(body);
-  return slots.map((slot) => {
-    const left = normalize(leftContext(body, slot.start));
-    const matched = body.slice(slot.start, slot.end);
-    const right = normalize(rightContext(body, slot.end));
-    const exact = new RegExp(escape(left + normalize(matched) + right), 'g');
-    const anyForm = new RegExp(
-      escape(left) + '(?:' + slot.forms.map((f) => escape(normalize(f))).join('|') + ')' + escape(right),
-      'g',
-    );
-    return {
-      slot,
-      matched,
-      readable: countOccurrences(doc, exact) === 1,
-      readableAnyForm: countOccurrences(doc, anyForm) === 1,
-    };
-  });
-}
-
-export function splitMemo(memo: string): { header: string; body: string } {
-  const blocks = memo.replace(/\r\n/g, '\n').split(/\n\n/);
-  return { header: blocks[0] ?? '', body: blocks.slice(1).join('\n\n').trim() };
-}
-
-/** Sentences in the body. A short paragraph with no end punctuation is a heading, not a sentence. */
-export function countSentences(body: string): number {
-  let total = 0;
-  for (const para of body.split(/\n\s*\n/)) {
-    const text = para.trim();
-    if (!text) continue;
-    if (!/[.!?]$/.test(text) && !text.includes('\n') && text.split(/\s+/).length <= 8) continue;
-    total += text.split(/[.!?]+(?:\s+|$)/).filter(Boolean).length;
-  }
-  return total;
 }
 
 export interface FamilyCount {
   family: string;
   slots: number;
   readable: number;
-  readableAnyForm: number;
+  /** The family has 4 or more slots, so codeword marks it and trace scores it (usableFamilies). */
+  usable: boolean;
 }
 
 export interface SlotCount {
+  /** Sentences, as capacity counts them. */
   sentences: number;
   readings: SlotReading[];
   families: FamilyCount[];
+  /** Every slot findSlots proposes: what the app stores for the block. */
+  proposedSlots: number;
+  /** Slots in usable families: the slots a copy is marked in. */
   usableSlots: number;
-  readableUsable: number;
-  readableAnyFormUsable: number;
+  /** capacity().usableMarks: readable slots in usable families. The meter's number. */
+  usableMarks: number;
+  marksPerSentence: number;
+  /** capacity().text.meter, word for word. */
+  meter: string;
 }
 
 export function measureMemo(memo: string): SlotCount {
-  const { body } = splitMemo(memo);
-  const readings = readSlots(body, findSlots(body));
+  const slots = findSlots(memo);
+  const seen = align(memo, slots, memo);
+  const readings = slots.map((slot, i) => ({
+    slot,
+    matched: memo.slice(slot.start, slot.end),
+    readable: seen[i] !== null,
+  }));
+  const usable = usableFamilies(slots);
   // Content slots are split in two families by findSlots, so list the halves in place of `content`.
   const order = [...new Set(RULES.map((r) => r.family))].flatMap((family) =>
     family === CONTENT_FAMILY ? [...CONTENT_HALVES] : [family]);
   const families = order.map((family) => {
     const mine = readings.filter((r) => r.slot.family === family);
-    return {
-      family,
-      slots: mine.length,
-      readable: mine.filter((r) => r.readable).length,
-      readableAnyForm: mine.filter((r) => r.readableAnyForm).length,
-    };
+    return { family, slots: mine.length, readable: mine.filter((r) => r.readable).length, usable: usable.has(family) };
   });
-  const sum = (pick: (f: FamilyCount) => number) =>
-    families.reduce((n, f) => (pick(f) >= MIN_FAMILY ? n + pick(f) : n), 0);
+  const meter = capacity(memo, slots, METER_CANDIDATES);
   return {
-    sentences: countSentences(body),
+    sentences: meter.sentences,
     readings,
     families,
-    usableSlots: sum((f) => f.slots),
-    readableUsable: sum((f) => f.readable),
-    readableAnyFormUsable: sum((f) => f.readableAnyForm),
+    proposedSlots: slots.length,
+    usableSlots: [...usable.values()].reduce((n, idx) => n + idx.length, 0),
+    usableMarks: meter.usableMarks,
+    marksPerSentence: meter.marksPerSentence,
+    meter: meter.text.meter,
   };
 }
 
 export function report(m: SlotCount): string {
-  const per = (n: number) => (n / m.sentences).toFixed(3);
   const lines = [
     `Sentences: ${m.sentences}`,
-    'Slots per family (slots / readable / readable with either form):',
+    'Slots per family (slots / readable):',
     ...m.families.map(
-      (f) => `  ${f.family}: ${f.slots} / ${f.readable} / ${f.readableAnyForm}` +
-        (f.slots < MIN_FAMILY ? ' (family too small, ignored)' : ''),
+      (f) => `  ${f.family}: ${f.slots} / ${f.readable}` + (f.usable ? '' : ' (family too small, ignored)'),
     ),
-    `Usable slots (families with ${MIN_FAMILY} or more): ${m.usableSlots}`,
-    `Usable marks per sentence: ${per(m.usableSlots)}`,
-    `Readable usable marks (context is unique, families with ${MIN_FAMILY} or more readable): ${m.readableUsable}`,
-    `Readable marks per sentence: ${per(m.readableUsable)}`,
-    `Readable with either form (stricter check): ${m.readableAnyFormUsable} (${per(m.readableAnyFormUsable)} per sentence)`,
+    `Slots proposed: ${m.proposedSlots}`,
+    `Slots in usable families (4 or more): ${m.usableSlots}`,
+    `Usable marks (capacity meter): ${m.usableMarks}`,
+    `Usable marks per sentence: ${m.marksPerSentence.toFixed(3)}`,
+    `Meter (${METER_CANDIDATES} copies): ${m.meter}`,
     '',
     'Slots:',
     ...m.readings.map(
       (r) => `  [${r.slot.family}] ${JSON.stringify(r.matched)} at ${r.slot.start}: ` +
-        (r.readable ? 'readable' : 'NOT readable') + (r.readableAnyForm ? '' : ' (repeats with other form)'),
+        (r.readable ? 'readable' : 'NOT readable'),
     ),
   ];
   return lines.join('\n') + '\n';
