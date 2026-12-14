@@ -35,6 +35,8 @@ export interface CapacityReport {
 /** A text shorter than this is refused: a leak of it could not carry enough marks. */
 export const MIN_SENTENCES = 5;
 export const MIN_WORDS = 100;
+/** Added to every refusal a short page can hit, so a reader knows roughly how much text is needed (#75). The meter gives the exact figure per text. */
+export const ROUGH_GUIDE = 'As a rough guide, a section needs about 40 sentences of ordinary prose before a leak of it can be traced.';
 /** A full text under this many times the marks a leak needs is "warn". */
 const WARN_BELOW = 1.5;
 /**
@@ -325,7 +327,7 @@ export function capacity(text: string, slots: Slot[], candidateCount: number): C
   if (words === 0) return refuse('There is no text to mark.', 'No capacity figure: there is no text.');
   if (sentences < MIN_SENTENCES || words < MIN_WORDS) {
     return refuse(
-      `This text is too short to mark (${fmt(sentences)} ${plural(sentences, 'sentence', 'sentences')}, ${fmt(words)} ${plural(words, 'word', 'words')}; at least ${MIN_SENTENCES} sentences and ${MIN_WORDS} words are needed). A leak of it could not carry enough marks to name one copy.`,
+      `This text is too short to mark (${fmt(sentences)} ${plural(sentences, 'sentence', 'sentences')}, ${fmt(words)} ${plural(words, 'word', 'words')}; the minimum checked is ${MIN_SENTENCES} sentences and ${MIN_WORDS} words). ${ROUGH_GUIDE}`,
     );
   }
   if (!english) {
@@ -336,16 +338,16 @@ export function capacity(text: string, slots: Slot[], candidateCount: number): C
   }
   if (usableMarks === 0 && slots.length > 0 && families.length === 0) {
     return refuse(
-      `Every family of swaps has fewer than 4 slots in this text, so none of them can carry a mark. Add swaps or tick more of the proposed ones.`,
+      `Every family of swaps has fewer than 4 slots, so none can carry a mark; tick more swaps or add text. ${ROUGH_GUIDE}`,
       'No capacity figure: every family has fewer than 4 slots.',
     );
   }
   if (usableMarks === 0) {
-    return refuse('No amount of this text can name one copy: it has no readable marks.', 'No capacity figure: the text has no readable marks.');
+    return refuse(`No amount of this text can name one copy: it has no readable marks. ${ROUGH_GUIDE}`, 'No capacity figure: the text has no readable marks.');
   }
   if (need === null) {
     return refuse(
-      `Too few marks: this text has ${fmt(usableMarks)} readable ${plural(usableMarks, 'mark', 'marks')}, which cannot name one of ${fmt(candidates)} ${plural(candidates, 'copy', 'copies')} at 1 in 100,000, even from a leak of the whole text. Add swaps or give fewer copies.`,
+      `Too few marks: ${fmt(usableMarks)} readable ${plural(usableMarks, 'mark', 'marks')} cannot name one of ${fmt(candidates)} ${plural(candidates, 'copy', 'copies')} at 1 in 100,000, even if leaked whole. Add swaps or give fewer copies. ${ROUGH_GUIDE}`,
     );
   }
   if (usableMarks < need.marks * WARN_BELOW) {
