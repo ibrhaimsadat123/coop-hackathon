@@ -383,4 +383,43 @@ describe('the lock window stops at the sentence end (#68)', () => {
   it('a full stop before a lower-case word is not a sentence end', () => {
     expect(matched('The budget is 42 million. i believe that it is sound.')).toEqual([]);
   });
+
+  it('more title and company abbreviations are not sentence ends', () => {
+    expect(matched('Acme Pty. Ltd. said that the price is fine.')).toEqual([]);
+    expect(matched('We met Amb. Ali, who said that it works.')).toEqual([]);
+    expect(matched('We met Amb.\nAli, who said that it works.')).toEqual([]);
+    for (const title of ['Atty', 'Pres', 'Adm', 'Cmdr']) expect(matched(`We met ${title}. Ali, who said that it works.`)).toEqual([]);
+    expect(matched('The Mgmt. Board said that it works.')).toEqual([]);
+    expect(matched('Acme LLC. Ali said that it works.')).toEqual([]);
+  });
+
+  it('an unknown short or all-capital word before a full stop is not a sentence end', () => {
+    expect(matched('We met Wing Cdr. Ali, who said that it works.')).toEqual([]);
+    expect(matched('Our partner ACME. Ali said that it works.')).toEqual([]);
+    expect(matched('We met Xyz.\nAli, who said that it works.')).toEqual([]);
+  });
+
+  it('pins the cost of that fallback: a real end after a short word next to a fact stays locked (the safe side)', () => {
+    expect(matched('The fee is 42 now.' + next)).toEqual([]);
+    expect(matched('The deadline is by June.' + next)).toEqual([]);
+    expect(matched('The price is fine.' + next)).toEqual(['believe that']);
+  });
+
+  it('a line ending in . ! ? : then a lower-case word or a digit is not a sentence end', () => {
+    expect(matched('Approved by 42 members:\nwe believe that it is fine.')).toEqual([]);
+    expect(matched('The fee is Rs 40:\nwe think that it works.')).toEqual([]);
+    expect(matched('The fee is 42.\nso we think that it works.')).toEqual([]);
+    expect(matched('We believe that:\n40 staff came.')).toEqual([]);
+  });
+
+  it('an upper-case "A. " at a line start is an initial, not a list marker', () => {
+    expect(matched('We paid 40\nA. Khan said that it works.')).toEqual([]);
+    expect(matched('We paid 40\nA) Khan said that it works.')).toEqual([]);
+  });
+
+  it('lower-case letter list markers still start a new sentence', () => {
+    expect(matched('Budget 2027\na. we believe that the plan is sound.')).toEqual(['believe that']);
+    expect(matched('Budget 2027\na) we believe that the plan is sound.')).toEqual(['believe that']);
+    expect(matched('Budget 2027\n(a) we believe that the plan is sound.')).toEqual(['believe that']);
+  });
 });
