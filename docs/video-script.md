@@ -66,7 +66,7 @@ The odds on the verdict card are read off the screen, never spoken as a number o
 
 ## Responsible-by-design screen
 
-About 20 seconds, after the trace and the Rovo explanation. Four shots, in this order:
+About 40 seconds, after the trace and the Rovo explanation. Four shots, in this order:
 
 1. **Both switches.** The site admin setting, switched on, then the author's switch on the section.
    Voice: "Leak Tracer is off until a site admin turns it on, and then each author turns it on for
@@ -82,8 +82,8 @@ About 20 seconds, after the trace and the Rovo explanation. Four shots, in this 
 Closing line for the screen: "It's a visible deterrent that viewers are told about, not hidden
 tracking."
 
-Optional caption, if there's room: the safeguards we describe but haven't built (blocked pay and
-HR pages, a whistleblower check, a written reason plus a second approver).
+Required on-screen caption (no voice time) during shot 4: the safeguards we describe but haven't
+built (blocked pay and HR pages, a whistleblower check, a written reason plus a second approver).
 
 ## Screens the video shows (for Abdullah to check)
 
