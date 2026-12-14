@@ -4,6 +4,7 @@ import { capacity, ENGLISH_BAR, englishShare, foreignShare, looksEnglish } from 
 import { findSlots } from '../src/slots.js';
 import { english, other } from './language-samples.js';
 import { reviewEnglish, reviewOther } from './review-samples.js';
+import { round2English, round2Lists, round2Other } from './review2-samples.js';
 
 const memo = readFileSync(new URL('../../sim/fixtures/demo-memo.txt', import.meta.url), 'utf8');
 const kpi = english['finance KPI text, numbers heavy']!;
@@ -127,5 +128,60 @@ describe('the English check', () => {
     const r = capacity(long, findSlots(long), 5);
     expect(r.english).toBe(false);
     expect(r.refused).toMatch(/English/);
+  });
+});
+
+describe('the English check, review round 2: casual foreign text, loanwords and English homographs', () => {
+  const full = (t: string) => {
+    let x = t;
+    while (x.split(/\s+/).length < 110) x += `\n\n${t}`;
+    return x;
+  };
+
+  it('refuses casual and natural Czech, Finnish, Estonian, Portuguese and others as "not English", at full length', () => {
+    for (const [name, t] of Object.entries(round2Other)) {
+      const long = full(t);
+      expect(looksEnglish(long), `${name}: ${englishShare(long).toFixed(3)} vs ${foreignShare(long).toFixed(3)}`).toBe(false);
+      expect(looksEnglish(long.toLowerCase()), `${name} lowercase`).toBe(false);
+      expect(looksEnglish(long.toUpperCase()), `${name} CAPS`).toBe(false);
+      expect(capacity(long, findSlots(long), 5).refused, name).toMatch(/does not look like English/);
+    }
+  });
+
+  it('refuses Finnish full of "on", Portuguese full of "as" and Czech full of "to", where only shared words score for English', () => {
+    for (const name of ['finnishOn', 'estonian', 'portugueseAs', 'czechColloq']) {
+      const long = full(round2Other[name]!);
+      expect(englishShare(long), name).toBeGreaterThan(0.15);
+      expect(looksEnglish(long), name).toBe(false);
+    }
+  });
+
+  it('passes English with loanwords, PDF ligatures, legal abbreviations and slang', () => {
+    for (const [name, t] of Object.entries(round2English)) {
+      const long = full(t);
+      expect(looksEnglish(long), `${name}: ${englishShare(long).toFixed(3)} vs ${foreignShare(long).toFixed(3)}`).toBe(true);
+      // a menu has "açaí": one foreign-letter word in 59, against 4 English words
+      expect(foreignShare(long), name).toBeLessThan(englishShare(long) / 2);
+    }
+  });
+
+  it('finds no foreign evidence in lowercase English lists: a catalogue with "pendant", a shopping list, tags', () => {
+    for (const [name, t] of Object.entries(round2Lists)) {
+      expect(foreignShare(t), name).toBe(0);
+    }
+  });
+
+  it('does not count English words, abbreviations or loan phrase parts as foreign', () => {
+    const words = 'want pour pendant encore volt vain hem din para nos est dos dir yang tai avant pas déjà über dont après à sus num tem dove lei muss nog af jag vid ska ale nem dan tom proto ole nous';
+    for (const w of words.split(' ')) expect(foreignShare(w), w).toBe(0);
+  });
+
+  it('counts lowercase words with letters English does not use, but not loanword letters or ligatures', () => {
+    for (const w of ['udělá', 'hyväksytty', 'estão', 'straße', 'søknad', 'łatwo', 'yaklaşım', 'ångström']) expect(foreignShare(w), w).toBe(1);
+    for (const w of ['café', 'naïve', 'résumé', 'façade', 'fiancée', 'piñata', 'coöperate', 'crème', 'pâté', 'rôle', 'encyclopædia', 'ﬁnance']) {
+      expect(foreignShare(w), w).toBe(0);
+    }
+    // capitalised names never count
+    expect(foreignShare('São Paulo, Zürich, Łódź, Škoda and Ålesund')).toBe(0);
   });
 });
