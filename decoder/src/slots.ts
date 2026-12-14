@@ -30,6 +30,16 @@ function touchesLocked(text: string, spans: TokenSpan[], start: number, end: num
   return [...left, ...right].some((t) => tokenLocked(t.text) || isNameAt(text, t));
 }
 
+/** A "<verb> that" rule: the long form is the short form plus " that". */
+function isThatRule(rule: SwapRule): boolean {
+  return rule.forms[0] === `${rule.forms[1]} that`;
+}
+
+/** "confirm that that clause" would read as a stutter if the first "that" were dropped. */
+function followedByThat(text: string, end: number): boolean {
+  return /^\s+that(?![A-Za-z0-9])/i.test(text.slice(end));
+}
+
 export function findSlots(text: string, rules: SwapRule[] = RULES): Slot[] {
   const spans = tokenSpans(text);
   const found: Candidate[] = [];
@@ -39,9 +49,11 @@ export function findSlots(text: string, rules: SwapRule[] = RULES): Slot[] {
       for (const m of text.matchAll(formRegex(rule.forms[original]))) {
         const start = m.index!;
         const end = start + m[0].length;
-        if (rule.family === 'intro-comma' && !atSentenceStart(text, start)) continue;
+        if (rule.id.startsWith('intro-') && !atSentenceStart(text, start)) continue;
         // A rejected match still blocks shorter matches inside it.
-        found.push({ start, end, rule, original, rejected: touchesLocked(text, spans, start, end) });
+        const rejected =
+          touchesLocked(text, spans, start, end) || (isThatRule(rule) && followedByThat(text, end));
+        found.push({ start, end, rule, original, rejected });
       }
     }
   }
