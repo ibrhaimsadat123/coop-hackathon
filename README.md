@@ -26,7 +26,7 @@ Every marked section has a banner above it, which is always shown and can't be h
 | --- | --- | --- |
 | **Viewing records:** for each view, the viewer's Atlassian account ID, the section version and the time. Nothing else about the viewer: no name, email, IP address or device. | So a leaked copy can be matched to a reader. | 90 days after the view, then deleted automatically. |
 | **Labels** the author types when issuing a copy to an outsider (for example "Board member 3"). | So a label copy can be traced. | Until "Delete everything". |
-| **Saved traces:** trace id, time, the pasted text, and the account IDs and labels it was checked against. | So the author or the Rovo agent can look at a past trace again. | Until "Delete everything". |
+| **Saved traces:** trace id, time, the pasted text, and the account IDs and labels it was checked against. | So the author or the Rovo agent can look at a past trace again. | 90 days after the trace was saved, then deleted automatically. |
 | **The section's original text and its secret key.** The key is kept in Forge's secret store. | Every copy is rebuilt from the key when needed. | Until "Delete everything". |
 
 Names are never stored. They are looked up from the account ID at the moment the author's screen
@@ -43,7 +43,8 @@ Site admins see the site switch.
 
 ### How to delete it
 
-- **Automatically:** viewing records are deleted 90 days after the view.
+- **Automatically:** viewing records are deleted 90 days after the view, and saved traces 90 days
+  after they were saved.
 - **"Delete everything"** (author, Log tab): removes the keys of every version of the section, the
   original text, the labels, the viewing records and the saved traces. After that, no copy can be
   rebuilt or traced. There is no undo.
