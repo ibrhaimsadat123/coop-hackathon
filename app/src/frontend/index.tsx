@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import ForgeReconciler, {
   Button,
+  Heading,
   Label,
   SectionMessage,
   Spinner,
@@ -15,7 +16,7 @@ import ForgeReconciler, {
 } from "@forge/react";
 import { invoke } from "@forge/bridge";
 import type { Check, View } from "../logic";
-import type { CheckResult, LabelResponse, TraceResponse, TraceView } from "../blocks";
+import type { CheckResult, LabelResponse, Overview, TraceResponse, TraceView } from "../blocks";
 
 // The browser sends nothing about who it is or which page it is on.
 // The resolver decides, from Forge's own context, what this viewer gets.
@@ -180,11 +181,58 @@ function AuthorView({ original, onSaved }: { original: string; onSaved: () => vo
 }
 
 /** Author only: make a marked copy for a label, such as "Board pack", to paste somewhere else. */
+const METER_APPEARANCE = { green: "success", amber: "warning", red: "error" } as const;
+
+/** Author only: the meter, the labels of the current version and every logged viewer. */
+function OverviewView({ overview }: { overview: Overview | null }) {
+  if (!overview) return <Spinner label="Loading copies" />;
+  if (!overview.ok) {
+    return (
+      <SectionMessage appearance="error">
+        <Text>{overview.reason}</Text>
+      </SectionMessage>
+    );
+  }
+  return (
+    <Stack space="space.100">
+      <SectionMessage appearance={METER_APPEARANCE[overview.meter.colour]}>
+        <Text>{overview.meter.text}</Text>
+        {overview.meter.reason ? <Text>{overview.meter.reason}</Text> : null}
+      </SectionMessage>
+      <Text>{`Version ${overview.version}: ${overview.issued} copies out, ${overview.expectedAudience} readers expected.`}</Text>
+      <Heading as="h4">{`Labels (${overview.labels.length})`}</Heading>
+      {overview.labels.length === 0 ? (
+        <Text>No label copies yet.</Text>
+      ) : (
+        overview.labels.map((l) => (
+          <Text key={l.label}>{`${l.label}: handed out ${l.timesIssued} ${l.timesIssued === 1 ? "time" : "times"}, first on ${l.firstIssued}`}</Text>
+        ))
+      )}
+      <Heading as="h4">{`Viewers (${overview.viewers.length})`}</Heading>
+      {overview.viewers.length === 0 ? (
+        <Text>Nobody has seen a copy yet.</Text>
+      ) : (
+        overview.viewers.map((v) => (
+          <Text key={`${v.accountId}@${v.version}`}>{`${v.accountId}: saw version ${v.version}, first on ${v.firstSeen}`}</Text>
+        ))
+      )}
+    </Stack>
+  );
+}
+
 function LabelPanel() {
   const [label, setLabel] = useState("");
   const [busy, setBusy] = useState(false);
   const [response, setResponse] = useState<LabelResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [overview, setOverview] = useState<Overview | null>(null);
+
+  const loadOverview = () => {
+    invoke("getOverview")
+      .then((result) => setOverview(result as Overview))
+      .catch(() => setOverview({ ok: false, reason: "Could not load the list of copies." }));
+  };
+  useEffect(loadOverview, []);
 
   const run = async () => {
     setBusy(true);
@@ -196,6 +244,7 @@ function LabelPanel() {
       setError("Could not make the copy. Try again.");
     } finally {
       setBusy(false);
+      loadOverview();
     }
   };
 
@@ -241,6 +290,7 @@ function LabelPanel() {
           <TextArea id="label-copy" value={response.copy} isReadOnly />
         </Stack>
       )}
+      <OverviewView overview={overview} />
     </Stack>
   );
 }

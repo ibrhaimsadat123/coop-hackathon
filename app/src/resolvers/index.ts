@@ -1,7 +1,7 @@
 import Resolver from "@forge/resolver";
 import { kvs, WhereConditions } from "@forge/kvs";
 import { CallerContext } from "../logic";
-import { Store, checkText, getView, issueLabel, protect, traceBlock } from "../blocks";
+import { Store, checkText, getOverview, getView, issueLabel, protect, traceBlock } from "../blocks";
 
 // Everything that decides who sees what comes from req.context, which Forge fills in on the server.
 // The browser payload is used only for the text the author pastes and the expected audience.
@@ -64,6 +64,11 @@ resolver.define("traceBlock", async (req) => {
 resolver.define("issueLabel", async (req) => {
   const context = req.context as ResolverContext;
   return issueLabel(store, callerFrom(context), context.localId, req.payload);
+});
+
+resolver.define("getOverview", async (req) => {
+  const context = req.context as ResolverContext;
+  return getOverview(store, callerFrom(context), context.localId);
 });
 
 export const handler = resolver.getDefinitions();

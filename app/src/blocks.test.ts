@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
-import { trace, type Slot } from "../vendor/decoder/dist/index.js";
+import { capacity, findSlots, trace, type Slot } from "../vendor/decoder/dist/index.js";
 import {
   LabelEntry,
   SavedTrace,
@@ -8,7 +8,9 @@ import {
   blockVersionId,
   checkText,
   formatVersionDate,
+  getOverview,
   getView,
+  meterColour,
   issueLabel,
   keys,
   listLabels,
@@ -546,5 +548,115 @@ describe("label copies", () => {
 describe("formatVersionDate", () => {
   it("writes a short UTC date", () => {
     expect(formatVersionDate("2026-12-14T09:05:00.000Z")).toBe("14 Dec 2026, 09:05 UTC");
+  });
+});
+
+describe("meterColour", () => {
+  it("is green when capacity is ok and copies are within the expected audience", () => {
+    expect(meterColour("ok", 10, 10)).toEqual({ colour: "green", overAudience: false });
+  });
+  it("is amber when capacity warns", () => {
+    expect(meterColour("warn", 1, 10).colour).toBe("amber");
+  });
+  it("is amber when issued copies pass the expected audience", () => {
+    expect(meterColour("ok", 11, 10)).toEqual({ colour: "amber", overAudience: true });
+  });
+  it("is red on refuse, whatever the count", () => {
+    expect(meterColour("refuse", 0, 10).colour).toBe("red");
+    expect(meterColour("refuse", 50, 10).colour).toBe("red");
+  });
+});
+
+describe("getOverview", () => {
+  async function overview(ctx: CallerContext = author) {
+    const o = await getOverview(store, ctx, LOCAL);
+    if (!o.ok) throw new Error(o.reason);
+    return o;
+  }
+
+  it("lists every label of the current version with how many times it was handed out", async () => {
+    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await issueLabel(store, author, LOCAL, { label: "Board pack" });
+    await issueLabel(store, author, LOCAL, { label: "board  PACK" });
+    await issueLabel(store, author, LOCAL, { label: "pack" });
+    const o = await overview();
+    expect(o.labels.map((l) => [l.label, l.timesIssued])).toEqual([
+      ["Board pack", 2],
+      ["pack", 1],
+    ]);
+    expect(o.labels[0].firstIssued).toMatch(/UTC$/);
+  });
+
+  it("lists every logged viewer with the version they saw, old versions included", async () => {
+    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await viewerCopy(omer);
+    await protect(store, author, LOCAL, { text: MEMO.replace("Recommendation", "Our recommendation") }, fixedKey);
+    await viewerCopy(sara);
+    await viewerCopy(omer);
+    const o = await overview();
+    expect(o.version).toBe(2);
+    expect(o.viewers.map((v) => `${v.accountId}@${v.version}`).sort()).toEqual(
+      [`${omer.accountId}@1`, `${omer.accountId}@2`, `${sara.accountId}@2`].sort(),
+    );
+    // Issued counts the current version only: Omer and Sara on version 2.
+    expect(o.issued).toBe(2);
+  });
+
+  it("shows only labels of the current version", async () => {
+    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await issueLabel(store, author, LOCAL, { label: "Board pack" });
+    await protect(store, author, LOCAL, { text: MEMO.replace("Recommendation", "Our recommendation") }, fixedKey);
+    expect((await overview()).labels).toEqual([]);
+  });
+
+  it("shows capacity's meter string for the larger of issued copies and expected readers, green when all is well", async () => {
+    await protect(store, author, LOCAL, { text: MEMO, expectedAudience: "10" }, fixedKey);
+    await viewerCopy(omer);
+    const o = await overview();
+    const slots = store.plain.get(keys.slots(LOCAL, 1)) as Slot[];
+    expect(o.meter).toEqual({ colour: "green", text: capacity(MEMO, slots, 10).text.meter, reason: null });
+    expect(o.expectedAudience).toBe(10);
+  });
+
+  it("turns amber, with a reason, when issued copies pass the expected audience", async () => {
+    await protect(store, author, LOCAL, { text: MEMO, expectedAudience: "1" }, fixedKey);
+    await viewerCopy(omer);
+    await issueLabel(store, author, LOCAL, { label: "Board pack" });
+    const o = await overview();
+    const slots = store.plain.get(keys.slots(LOCAL, 1)) as Slot[];
+    expect(o.issued).toBe(2);
+    expect(o.meter.colour).toBe("amber");
+    expect(o.meter.text).toBe(capacity(MEMO, slots, 2).text.meter);
+    expect(o.meter.reason).toContain("more than the 1 readers expected");
+  });
+
+  it("turns red with capacity's reason when the stored version would be refused", async () => {
+    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    // A version that capacity refuses, stored by hand: protect never stores one.
+    const short = "The test launch date is the fourth of March, and the budget is around two million rupees.";
+    store.secret.set(keys.text(LOCAL, 1), short);
+    store.plain.set(keys.slots(LOCAL, 1), findSlots(short));
+    const o = await overview();
+    expect(o.meter.colour).toBe("red");
+    expect(o.meter.reason).toBe(capacity(short, findSlots(short), 10).refused);
+  });
+
+  it("never returns the original, the key or the slots", async () => {
+    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await viewerCopy(omer);
+    await issueLabel(store, author, LOCAL, { label: "Board pack" });
+    const json = JSON.stringify(await getOverview(store, author, LOCAL));
+    expect(json).not.toContain(store.secret.get(keys.key(LOCAL, 1)) as string);
+    expect(json).not.toContain(MEMO.slice(0, 200));
+    expect(json).not.toContain("Alder");
+    expect(json).not.toContain('"forms"');
+  });
+
+  it("refuses anyone but the author", async () => {
+    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await viewerCopy(omer);
+    expect(await getOverview(store, omer, LOCAL)).toEqual({ ok: false, reason: expect.any(String) });
+    expect(await getOverview(store, anon, LOCAL)).toEqual({ ok: false, reason: expect.any(String) });
+    expect(await getOverview(store, { ...author, pageId: "page-2" }, LOCAL)).toEqual({ ok: false, reason: expect.any(String) });
   });
 });

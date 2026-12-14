@@ -11,6 +11,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { candidateIdForLabel, capacity, codeword, findSlots, render, trace, type Candidate, type CandidateId, type Slot, type TraceResult } from "../vendor/decoder/dist/index.js";
 import {
   BlockRecord,
+  DEFAULT_EXPECTED_AUDIENCE,
   CallerContext,
   Check,
   View,
@@ -234,6 +235,89 @@ export async function getView(store: Store, ctx: CallerContext, localId: string 
   // Log before showing, so no copy goes out without an entry a trace can find.
   await logViewer(store, localId, n, ctx.accountId);
   return { state: "viewer", copy, notice: VIEWER_NOTICE };
+}
+
+/** The meter colour: red on refuse, amber on warn or when issued copies pass the expected audience. */
+export type MeterColour = "green" | "amber" | "red";
+
+/** What the author sees about who holds a copy. No original, key or slots. */
+export type Overview =
+  | { ok: false; reason: string }
+  | {
+      ok: true;
+      version: number;
+      meter: { colour: MeterColour; text: string; reason: string | null };
+      /** Copies of the current version handed out so far: logged viewers plus labels. */
+      issued: number;
+      expectedAudience: number;
+      /** Labels of the current version, oldest first. */
+      labels: { label: string; timesIssued: number; firstIssued: string }[];
+      /** Every viewer ever served a copy, of any version, oldest first. firstSeen as formatVersionDate writes it. */
+      viewers: { accountId: string; version: number; firstSeen: string }[];
+    };
+
+/**
+ * The meter colour and the line under it. capacity's own strings are shown as they are; only the
+ * audience line is the app's. Pure, so it can be tested on its own.
+ */
+export function meterColour(
+  level: "ok" | "warn" | "refuse",
+  issued: number,
+  expectedAudience: number,
+): { colour: MeterColour; overAudience: boolean } {
+  const overAudience = issued > expectedAudience;
+  if (level === "refuse") return { colour: "red", overAudience };
+  return { colour: level === "warn" || overAudience ? "amber" : "green", overAudience };
+}
+
+/**
+ * "Copies" overview, author only: the meter for the current version, its labels with how often each
+ * was handed out, and every logged viewer. The meter's candidate count is the issued copies or the
+ * expected audience, whichever is larger, as for the meter in #37. Trace's count is not changed here.
+ */
+export async function getOverview(store: Store, ctx: CallerContext, localId: string | undefined): Promise<Overview> {
+  if (!ctx.accountId) return { ok: false, reason: "Sign in to see who holds a copy." };
+  if (!localId) return { ok: false, reason: "This section has no id yet. Reload the page." };
+  const block = await store.get<BlockRecord>(keys.record(localId));
+  if (decideRole(block, ctx) !== "author") return { ok: false, reason: "Only the author can see who holds a copy." };
+
+  const n = block!.currentVersion!;
+  const text = await store.getSecret<string>(keys.text(localId, n));
+  const slots = await store.get<Slot[]>(keys.slots(localId, n));
+  if (text === undefined || !slots) return { ok: false, reason: "This section could not be loaded." };
+
+  const labels = (await listLabels(store, localId, n)).sort((a, b) => a.issues[0].time.localeCompare(b.issues[0].time));
+  const viewers = (await listViewers(store, localId)).sort((a, b) => a.firstSeen.localeCompare(b.firstSeen));
+  const issued = labels.length + viewers.filter((v) => v.version === n).length;
+  const expectedAudience = block!.expectedAudience ?? DEFAULT_EXPECTED_AUDIENCE;
+
+  let report: ReturnType<typeof capacity>;
+  try {
+    report = capacity(text, slots, Math.max(issued, expectedAudience));
+  } catch (e) {
+    console.error("overview capacity failed", e);
+    return { ok: false, reason: "This section could not be measured." };
+  }
+  const { colour, overAudience } = meterColour(report.level, issued, expectedAudience);
+  const reason =
+    colour === "red"
+      ? (report.refused ?? report.text.warning)
+      : [
+          report.level === "warn" ? report.text.warning : null,
+          overAudience ? `${issued} copies are out, more than the ${expectedAudience} readers expected.` : null,
+        ]
+          .filter((x): x is string => !!x)
+          .join(" ") || null;
+
+  return {
+    ok: true,
+    version: n,
+    meter: { colour, text: report.text.meter, reason },
+    issued,
+    expectedAudience,
+    labels: labels.map((l) => ({ label: l.label, timesIssued: l.issues.length, firstIssued: formatVersionDate(l.issues[0].time) })),
+    viewers: viewers.map((v) => ({ accountId: v.accountId, version: v.version, firstSeen: formatVersionDate(v.firstSeen) })),
+  };
 }
 
 export const MAX_LABEL_LENGTH = 100;
