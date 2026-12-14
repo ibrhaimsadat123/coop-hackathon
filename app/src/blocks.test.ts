@@ -520,6 +520,22 @@ describe("label copies", () => {
     expect(await listLabels(store, LOCAL, 1)).toEqual([]);
   });
 
+  it("leaves an existing label alone and logs no re-issue when a request is refused", async () => {
+    await viewerCopy(omer);
+    await labelCopy("Board pack");
+    const before = await listLabels(store, LOCAL, 1);
+
+    expect(await issueLabel(store, omer, LOCAL, { label: "Board pack" })).toEqual({ ok: false, reason: expect.any(String) });
+    expect(await issueLabel(store, anon, LOCAL, { label: "board PACK" })).toEqual({ ok: false, reason: expect.any(String) });
+    expect(await issueLabel(store, { ...author, pageId: "page-2" }, LOCAL, { label: "Board pack" })).toEqual({
+      ok: false,
+      reason: expect.any(String),
+    });
+
+    expect(await listLabels(store, LOCAL, 1)).toEqual(before);
+    expect(before[0].issues).toHaveLength(1);
+  });
+
   it("keeps no block text in label entries", async () => {
     await labelCopy("Board pack");
     const entries = await store.listByPrefix<LabelEntry>(`block:${LOCAL}:labels:`);
