@@ -59,108 +59,117 @@ const ENGLISH_WORDS = new Set(
 /**
  * Common function words of the languages a block is most likely to be written in, other than
  * English: French, Spanish, Portuguese, Italian, German, Dutch, Danish/Norwegian/Swedish, Polish,
- * Czech and Finnish. Words that are also English words (a, i, in, an, or, so, do, no, he, me, my,
- * us, was, war, die, man, over, for, of, is, at, van, to, on, as, by) are left out, so ordinary
- * English never scores here beyond a few borrowed names and quotes. Counted with ENGLISH_WORDS in
- * looksEnglish: a text is English only when the English words win.
+ * Czech and Finnish. Only words that are clearly foreign are listed: nothing a person could meet in
+ * an English document (no word that is also an English word, a name, an abbreviation, a file or web
+ * address part, or a single letter), at the cost of leaving out some real foreign words ("on", "as",
+ * "to", "by", "met", "her", "men", "come", "door", "hat" and so on stay English). A foreign text is
+ * full of the words that are listed, so it still wins. Only lowercase words count (see foreignShare),
+ * so names like "Da Silva" or "De La Torre" never do. Counted with ENGLISH_WORDS in looksEnglish.
  */
 const FOREIGN_WORDS = new Set(
-  (
+  [
     // French
-    'le la les un une des du de au aux et est sont été être avoir avons avez ont ce cet cette ces que qui quoi dont où ' +
-    'dans par pour sur avec sans sous chez vers mais ou donc car ni ne pas plus très aussi comme si on nous vous ils elles ' +
-    'je tu il elle se son sa ses leur leurs mon ma mes ton ta tes notre nos votre vos y en été fait faire peut pouvoir ' +
-    'tout tous toute toutes déjà encore alors ainsi après avant pendant depuis entre contre selon chaque même ' +
+    'les des une aux dans pour avec sur chez mais donc ne pas que qui quoi dont sont été être avoir avons avez ont cette ces',
+    'nous vous ils elles je sa ses leur leurs notre nos votre vos peut pouvoir tous toute toutes déjà encore alors ainsi après',
+    'avant pendant depuis entre contre selon chaque même très aussi comme est il elle le la du de où à',
     // Spanish
-    'el los las una unos unas del al lo que es son fue fueron ser está están hay han hemos como pero porque cuando donde ' +
-    'para por con sin sobre entre hasta desde muy más menos ya también todo todos toda todas esta este estos estas ese esa ' +
-    'su sus mi tus nuestro nuestra se les nos ello ellos ellas yo tú usted ustedes y o ni sí tiene tienen puede pueden ' +
+    'los las unos unas del fue fueron ser está están hemos como pero porque cuando donde para por sobre hasta desde muy más menos',
+    'también todas esta este estos estas ese esa sus nuestro nuestra ellos ellas usted ustedes tiene tienen puede pueden',
     // Portuguese
-    'os as um uma uns umas dos das do da ao aos nas nos num numa pelo pela pelos pelas não são foi foram ' +
-    'está estão têm tem pode podem também já mais menos muito muitos muitas mas porque quando onde com sem sobre ' +
-    'até desde isso isto esse essa este esta estes estas seu sua seus suas meu minha nosso nossa eles elas ' +
-    'você vocês eu ele ela nós que se à às para ' +
+    'dos das num numa pelo pela pelos pelas não são foi foram estão têm tem pode podem também já mais muito muitos muitas porque',
+    'quando onde isso isto esse essa estes seu sua seus suas meu minha nosso nossa eles você vocês ele nós uma umas ao aos às',
     // Italian
-    'il lo gli una uno dei delle della dello degli nel nella nei nelle sul sulla con per tra fra ma anche perché quando ' +
-    'dove come più meno molto sono è ha hanno abbiamo questo questa questi queste quello quella suo sua suoi loro ' +
-    'noi voi lui lei io tu che cui non si mi ti ci vi ' +
+    'il gli dei delle della dello degli nel nella nei nelle sul sulla tra anche perché dove più meno molto sono è hanno abbiamo',
+    'questo questa questi queste quello quella suo sua suoi loro noi voi lui lei uno cui',
     // German
-    'der das den dem des ein eine einen einem einer eines und oder aber denn weil dass daß wenn als wie ' +
-    'ist sind wird werden wurde wurden hat haben hatte hatten kann können muss müssen soll sollen ' +
-    'ich du er sie es wir ihr mich mir dich dir ihn ihm uns euch ihnen mein dein sein unser eure ' +
-    'nicht kein keine auch noch nur schon sehr mehr oder zum zur vom beim im am ans ins aus bei mit nach seit von zu ' +
-    'für über unter gegen ohne durch um auf also doch ganz einfach wohl eben mal ' +
+    'der das dem des ein eine einen einem einer eines und oder aber denn weil dass daß wenn wie ist sind wird werden wurde wurden',
+    'haben hatte hatten kann können muss müssen soll sollen ich wir ihr mich mir dich dir ihn ihm uns euch ihnen mein dein sein',
+    'unser nicht kein keine auch noch nur schon sehr mehr zum zur vom beim aus nach seit von zu für über unter gegen ohne durch',
+    'auf doch ganz einfach wohl eben sie',
     // Dutch
-    'het een de van dat die dit deze is zijn was waren wordt worden werd heeft hebben had hadden kan kunnen moet moeten zal zullen ' +
-    'ik jij je hij zij ze wij we jullie u mij hem haar ons hun mijn jouw zijn ' +
-    'niet geen ook nog maar wel dus omdat want als dan toen naar voor met zonder over tegen tussen door bij uit op aan ' +
-    'er hier daar ' +
+    'het een de dat dit deze zijn wordt worden werd heeft hebben hadden kunnen moet moeten zal zullen ik jij je hij wij jullie mij',
+    'hem haar mijn jouw niet geen ook nog maar wel dus omdat want toen naar voor zonder tegen tussen bij uit aan hier daar',
     // Danish, Norwegian, Swedish
-    'og eller men ikke jeg du han hun vi de det den en et som til af fra med for på om ved har havde være blev bliver ' +
-    'kan skal vil må der her også nu nok meget mere alle ' +
-    'ett och inte som är var har hade jag vi ni ni de det den en av från med för på om vid till ' +
-    'att eller men kan ska vill måste här också nu mycket mer alla ' +
+    'og eller ikke jeg som af på ved har havde være blev bliver skal der også ett och inte är hade jag ni från för vid att ska',
+    'vill måste här mycket mer',
     // Polish
-    'się nie jest są był była było byli były być jak ale lub albo oraz że który która które którzy tym tego ten ta te ' +
-    'na w z ze od do dla po przy przez nad pod bez między o u za ' +
-    'ja ty on ona ono my wy oni one mnie ciebie jego jej nas was ich mój twój nasz wasz ' +
-    'już jeszcze bardzo tylko też także więc dlatego ponieważ jeśli gdy kiedy tutaj tam wszyscy wszystko ' +
+    'się nie jest są był była było byli były być ale lub albo oraz że który która które którzy tym tego przy przez bez między',
+    'oni mnie ciebie jego jej mój twój nasz wasz już jeszcze bardzo tylko też także więc dlatego ponieważ jeśli gdy kiedy',
+    'tutaj wszyscy wszystko',
     // Czech
-    'je jsou byl byla bylo byli být jak ale nebo a také že který která které kteří tom tomu ten ta to ' +
-    'na v ve se si s z ze od do pro po při přes nad pod bez mezi o u za k ke ' +
-    'já ty on ona ono my vy oni mne tebe jeho její nás vás jejich můj tvůj náš váš ' +
-    'už ještě velmi jen také tak protože pokud když zde tam všichni všechno ' +
+    'jsou byl byla bylo byli být nebo také který která které kteří tom tomu při přes mezi mne tebe jeho její nás vás jejich můj',
+    'tvůj náš váš už ještě velmi jen protože pokud když zde všichni všechno',
     // Finnish
-    'ja tai mutta ei ole ovat oli olivat olla että joka jotka mikä kun jos kuin myös vain jo vielä hyvin ' +
-    'se he me te minä sinä hän tämä nämä tuo nuo sen heidän meidän teidän ' +
-    'on ' +
-    'ettei jotta koska niin siitä siinä tässä tästä kanssa ilman ennen jälkeen aikana kaikki'
-  ).split(/\s+/),
+    'ja tai mutta ei ole ovat oli olivat olla että joka jotka mikä kun jos kuin myös vain vielä hyvin minä sinä hän tämä nämä tuo',
+    'nuo heidän meidän teidän ettei jotta koska niin siitä siinä tässä tästä kanssa ilman ennen jälkeen aikana kaikki',
+  ]
+    .join(' ')
+    .split(/\s+/),
 );
 for (const w of ENGLISH_WORDS) FOREIGN_WORDS.delete(w);
-// English words that are also foreign function words: never count them as foreign
-for (const w of 'a i in an or so do no he me my us was war die man over for of is at van it all one end can son'.split(' ')) FOREIGN_WORDS.delete(w);
 
-/** French and Italian elisions: "l'approche", "d'œuvre", "qu'il", "dell'" count as a foreign word. */
-const ELISIONS = new Set(['l', 'd', 'qu', 'jusqu', 'lorsqu', 'puisqu', 'c', 'n', 'j', 'dell', 'all', 'nell', 'un', 'sull', 'quest', 'anch']);
+/** French and Italian elisions: "l'approche", "d'œuvre", "qu'il", "dell'acqua" count as one foreign word. */
+const ELISIONS = new Set(['l', 'd', 'qu', 'jusqu', 'lorsqu', 'puisqu', 'dell', 'nell', 'sull', 'quest', 'anch']);
 
-/** The lowercased words the language checks look at. See englishShare for what is left out. */
+/**
+ * The words the language checks look at, in their own case. Left out: numbers and symbols (not
+ * words), letters stuck to a figure ("4.2M", "Q3", "1.4x": units), parts of a web or email address
+ * ("example.com", "name@firm.co.uk") and, unless keepCapitals, every all-caps word of two letters or
+ * more (a heading, an acronym).
+ */
 function wordsOf(text: string, keepCapitals = false): string[] {
   const words: string[] = [];
   for (const m of text.matchAll(/\p{L}+(?:['\u2019]\p{L}+)?/gu)) {
     const w = m[0];
-    // letters stuck to a figure ("4.2M", "Q3", "1.4x") are units, not words
-    if (/\p{N}/u.test(text[m.index! - 1] ?? '') || /\p{N}/u.test(text[m.index! + w.length] ?? '')) continue;
+    const before = text[m.index! - 1] ?? '';
+    const after = text[m.index! + w.length] ?? '';
+    if (/\p{N}/u.test(before) || /\p{N}/u.test(after)) continue;
+    // a dot or slash joined to a letter on either side, or an @: part of an address, not a word
+    if (/[@/]/.test(before) || /[@/]/.test(after)) continue;
+    if ((before === '.' && /\p{L}/u.test(text[m.index! - 2] ?? '')) || (after === '.' && /\p{L}/u.test(text[m.index! + w.length + 1] ?? ''))) {
+      // "U.S." and "e.g." are initials, but "example.com" is an address; initials are single letters
+      if (w.length > 1) continue;
+    }
     if (!keepCapitals && w.length > 1 && w === w.toUpperCase() && w !== w.toLowerCase()) continue;
-    words.push(w.toLowerCase());
+    words.push(w);
   }
   return words;
 }
 
 /**
- * The share of a text's words that are on the English list. Only lowercased alphabetic words are
- * counted: numbers, symbols and bullet markers are not words, and an all-caps word of two letters
- * or more (a heading, an acronym) is left out of both sides, because a heading says little about
- * the language of the text under it. 0 when there is no such word.
+ * The share of a text's words that are on the English list. Only alphabetic words are counted:
+ * numbers, symbols, bullet markers and address parts are not words, and an all-caps word of two
+ * letters or more (a heading, an acronym) is left out of both sides, because a heading says little
+ * about the language of the text under it. 0 when there is no such word.
  */
 export function englishShare(text: string): number {
-  const words = wordsOf(text);
+  return englishShareOf(wordsOf(text));
+}
+
+function englishShareOf(words: string[]): number {
   if (words.length === 0) return 0;
-  return words.filter((w) => ENGLISH_WORDS.has(w)).length / words.length;
+  return words.filter((w) => ENGLISH_WORDS.has(w.toLowerCase())).length / words.length;
 }
 
 /**
- * The share of a text's words that are common function words of another language (see
- * FOREIGN_WORDS), counted over the same words as englishShare. 0 when there is no such word.
+ * The share of a text's words that are lowercase common function words of another language (see
+ * FOREIGN_WORDS), counted over the same words as englishShare. Capitalised words never count (names
+ * such as "De La Torre"), nor does the part after an apostrophe ("it's", "Dana's", "I've"); only
+ * a French or Italian elision before it ("l'approche", "d'œuvre") counts. 0 when there is no word.
  */
 export function foreignShare(text: string): number {
-  const words = wordsOf(text);
+  return foreignShareOf(wordsOf(text), false);
+}
+
+/** With ignoreCase, capitals count too: used for a text that is all capitals. */
+function foreignShareOf(words: string[], ignoreCase: boolean): number {
   if (words.length === 0) return 0;
   const foreign = words.filter((w) => {
-    if (FOREIGN_WORDS.has(w)) return true;
-    const parts = w.split(/['\u2019]/u);
-    if (parts.length < 2) return false;
-    return (ELISIONS.has(parts[0]!) && /^[\p{L}]{2,}$/u.test(parts[1]!)) || FOREIGN_WORDS.has(parts[1]!);
+    if (!ignoreCase && w[0] !== w[0]!.toLowerCase()) return false;
+    const lower = w.toLowerCase();
+    if (FOREIGN_WORDS.has(lower)) return true;
+    const [head, rest] = lower.split(/['\u2019]/u);
+    return rest !== undefined && ELISIONS.has(head!) && rest.length >= 2;
   });
   return foreign.length / words.length;
 }

@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { capacity, ENGLISH_BAR, englishShare, foreignShare, looksEnglish } from '../src/capacity.js';
 import { findSlots } from '../src/slots.js';
 import { english, other } from './language-samples.js';
+import { reviewEnglish, reviewOther } from './review-samples.js';
 
 const memo = readFileSync(new URL('../../sim/fixtures/demo-memo.txt', import.meta.url), 'utf8');
 const kpi = english['finance KPI text, numbers heavy']!;
+const tablesOnly = new Set(['staffTable', 'purchaseList', 'titlesTable', 'kpi', 'initials']);
 const boardPack = `${memo}\n\n${kpi}\n\n${kpi}\n\n${kpi}`;
 
 describe('the English check', () => {
@@ -32,14 +34,47 @@ describe('the English check', () => {
   });
 
   it('keeps a clear gap: English beats the foreign share by a wide margin, foreign text loses by a wide margin', () => {
+    // the rule in looksEnglish is: English share >= bar and English share > foreign share
     const margin = (t: string) => englishShare(t) - foreignShare(t);
-    const englishTexts = [...Object.values(english), memo, boardPack];
-    for (const t of englishTexts) expect(englishShare(t)).toBeGreaterThanOrEqual(ENGLISH_BAR + 0.015);
-    // English never looks foreign: its foreign share stays under a quarter of its English share
-    for (const t of englishTexts) expect(foreignShare(t)).toBeLessThan(englishShare(t) / 4);
-    for (const [name, t] of Object.entries(other)) {
+    for (const [name, t] of [...Object.entries(english), ['demo', memo], ['board pack', boardPack], ...Object.entries(reviewEnglish)] as [string, string][]) {
+      if (tablesOnly.has(name)) continue;
+      expect(englishShare(t), name).toBeGreaterThanOrEqual(ENGLISH_BAR + 0.015);
+      expect(margin(t), `${name}: ${margin(t).toFixed(3)}`).toBeGreaterThanOrEqual(0.015);
+      // ordinary English never looks foreign: its foreign share stays under a quarter of its English share (the reviewer's
+      // texts are built to be hard, with lowercase name particles, so only the margin above applies to them)
+      if (!(name in reviewEnglish)) expect(foreignShare(t), name).toBeLessThan(englishShare(t) / 4);
+    }
+    for (const [name, t] of [...Object.entries(other), ...Object.entries(reviewOther)]) {
       expect(margin(t), `${name}: ${margin(t).toFixed(3)}`).toBeLessThan(0.015);
     }
+  });
+
+  it('passes the reviewer\'s English: possessives, contractions, U.S./U.K., names with particles, "met", "her", "door", "men"', () => {
+    for (const [name, t] of Object.entries(reviewEnglish)) {
+      if (tablesOnly.has(name)) {
+        // a table or terse figures have no English words to show; it must at least give no foreign evidence
+        expect(foreignShare(t), name).toBe(0);
+        continue;
+      }
+      expect(looksEnglish(t), `${name}: ${englishShare(t).toFixed(3)} vs ${foreignShare(t).toFixed(3)}`).toBe(true);
+    }
+  });
+
+  it('refuses all 15 reviewer texts in other languages, at full length', () => {
+    for (const [name, t] of Object.entries(reviewOther)) {
+      for (const text of [t, `${t}\n\n${t}`]) {
+        expect(looksEnglish(text), name).toBe(false);
+      }
+      const long = `${t}\n\n${t}`;
+      expect(capacity(long, findSlots(long), 5).refused, name).toMatch(/does not look like English|too short/);
+    }
+  });
+
+  it('does not count possessives, contractions, single letters, address parts or capitalised names as foreign', () => {
+    expect(foreignShare("It's Dana's plan; that's what I've said, let's go, we'll see.")).toBe(0);
+    expect(foreignShare('The U.S. and U.K. teams, 30 s apart, see api.example.com and a.b@firm.co.uk. Smith v Jones.')).toBe(0);
+    expect(foreignShare('Ana Da Silva, José De La Torre and Piet Van Der Meer met her men at the door.')).toBe(0);
+    expect(foreignShare("l'approche et d'œuvre")).toBeGreaterThan(0.5);
   });
 
   it('refuses French, Portuguese, Polish, Czech, Finnish and colloquial Dutch and German as "not English"', () => {
