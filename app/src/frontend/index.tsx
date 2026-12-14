@@ -244,9 +244,6 @@ function TraceResultView({ result }: { result: TraceView }) {
         <Text>{result.disclaimer}</Text>
       </SectionMessage>
       <Text>{`Checked against version ${result.version} of this section.`}</Text>
-      {result.rows.map((row) => (
-        <Text key={row.name}>{`${row.name}: ${row.matched}, ${row.odds}`}</Text>
-      ))}
     </Stack>
   );
 }
