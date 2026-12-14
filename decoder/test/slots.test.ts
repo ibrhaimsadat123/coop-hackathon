@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findSlots } from '../src/slots.js';
+import { findSlots, quotedRanges } from '../src/slots.js';
 
 const t = 'In order to close, we said that the plan works. Apples, pears, and figs.';
 
@@ -95,9 +95,9 @@ describe('findSlots', () => {
   it('splits content slots into content-a and content-b by alternating in document order', () => {
     // Other families sit between the content slots: they must not shift the alternation.
     const text =
-      'The team reviewed the file. However, staff examined the log in order to check it. ' +
+      'The team reviewed the file. However, staff examined the records in order to check it. ' +
       'Counsel assessed the terms, and we believe that the main risk is small. ' +
-      'Finally, the additional work is further evidence.';
+      'Finally, the additional information is further evidence.';
     const s = findSlots(text);
     const seen = s.map((x) => `${x.family}:${text.slice(x.start, x.end)}`);
     expect(seen).toEqual([
@@ -143,6 +143,159 @@ describe('findSlots', () => {
     expect(findSlots('We confirm that that clause is final.')).toEqual([]);
     expect(findSlots('We confirm that   That clause is final.')).toEqual([]);
     expect(findSlots('We confirm that the clause is final.')).toHaveLength(1);
-    expect(findSlots('We confirm that thatched roofs are cheap.')).toHaveLength(1);
+    expect(findSlots('We confirm that the thatched roofs are cheap.')).toHaveLength(1);
+  });
+});
+
+describe('findSlots never proposes a swap inside quotation marks', () => {
+  const words = (t: string): string[] => findSlots(t).map((s) => t.slice(s.start, s.end));
+
+  it('word family: a that-slot inside straight double quotes is refused, the same slot outside is kept', () => {
+    expect(words('He said "we believe that the plan is sound" yesterday.')).toEqual([]);
+    expect(words('He said we believe that the plan is sound yesterday.')).toEqual(['believe that']);
+  });
+
+  it('comma family: ", and" and an opening "However," inside quotes are refused', () => {
+    expect(words('She wrote "the work is done, and the team is happy" today.')).toEqual([]);
+    expect(words('She wrote "However, it is done" today.')).toEqual([]);
+    expect(words('The work is done, and the team is happy.')).toEqual([', and']);
+  });
+
+  it('content family: a content word inside quotes is refused', () => {
+    expect(words('The memo called it "the main risk" for us.')).toEqual([]);
+    expect(words('The memo called it the main risk for us.')).toEqual(['main']);
+  });
+
+  it('curly double quotes are quotes', () => {
+    expect(words('He said \u201Cwe believe that the plan is sound\u201D yesterday.')).toEqual([]);
+    expect(words('The memo called it \u201Cthe main risk\u201D for us.')).toEqual([]);
+  });
+
+  it('curly single quotes are quotes', () => {
+    expect(words('The memo called it the \u2018main risk\u2019 for us.')).toEqual([]);
+  });
+
+  it('straight single quotes around words are quotes', () => {
+    expect(words("The memo called it the 'main risk' for us.")).toEqual([]);
+    expect(words("He said ('we believe that it works') twice.")).toEqual([]);
+  });
+
+  it('a slot just outside a closing quote still works', () => {
+    expect(words('He said "stop" and we believe that the plan is sound.')).toEqual(['believe that']);
+    expect(words('He said "stop." We believe that the plan is sound.')).toEqual(['believe that']);
+    expect(words('He said "we agree", and then he left.')).toEqual([', and']);
+  });
+
+  it('an unclosed quote runs to the next blank line, then slots work again', () => {
+    const t = 'He said "we believe that it is sound.\nWe note that it is fine.\n\nWe expect that it works.';
+    expect(words(t)).toEqual(['expect that']);
+  });
+
+  it('an unclosed quote runs to the end of the text', () => {
+    expect(words('He said "we believe that it is sound and the main risk is low.')).toEqual([]);
+  });
+
+  it('a quote does not span a blank line: a later quote mark does not close an earlier one', () => {
+    const t = 'He said "we believe that it is sound.\n\nWe expect that it works.\n\nThen we note that it ends.';
+    expect(words(t)).toEqual(['expect that', 'note that']);
+  });
+
+  it('apostrophes do not start a quote', () => {
+    expect(words("We don't know, but we think that the plan is sound.")).toEqual(['think that']);
+    expect(words("The patients' records show that the main risk is low.")).toEqual(['main']);
+    expect(words("We don't know. The patients' records are in. We believe that it works.")).toEqual(['believe that']);
+  });
+});
+
+describe('quotedRanges', () => {
+  const q = (t: string): string[] => quotedRanges(t).map(([a, b]) => t.slice(a, b));
+
+  it('finds each kind of quote, marks included', () => {
+    expect(q('a "b c" d')).toEqual(['"b c"']);
+    expect(q('a \u201Cb c\u201D d')).toEqual(['\u201Cb c\u201D']);
+    expect(q('a \u2018b c\u2019 d')).toEqual(['\u2018b c\u2019']);
+    expect(q("a 'b c' d")).toEqual(["'b c'"]);
+    expect(q('say "one" and "two"')).toEqual(['"one"', '"two"']);
+  });
+
+  it('does not start a quote at an apostrophe', () => {
+    expect(q("We don't know the patients' records.")).toEqual([]);
+    expect(q("We worked 'til late, 'cause 'em and 'tis the '90s.")).toEqual([]);
+  });
+
+  it('does not start a quote at an inch mark', () => {
+    expect(q('The size was 5" and we believe that it works.')).toEqual([]);
+  });
+
+  it('counts two straight single quotes as a double quote', () => {
+    expect(q("He wrote ''we believe that it works'' and left.")).toEqual(["''we believe that it works''"]);
+  });
+
+  it('keeps apostrophes inside a curly single quote', () => {
+    expect(q('He said \u2018we don\u2019t know\u2019 twice.')).toEqual(['\u2018we don\u2019t know\u2019']);
+    expect(q('He said \u2018it\u2019s fine here\u2019 twice.')).toEqual(['\u2018it\u2019s fine here\u2019']);
+  });
+
+  it('keeps a plural possessive inside a single quote', () => {
+    expect(q("He said 'the patients' records show it' and left.")).toEqual(["'the patients' records show it'"]);
+    expect(q('He said \u2018the nurses\u2019 view is it\u2019 and left.')).toEqual(['\u2018the nurses\u2019 view is it\u2019']);
+  });
+
+  it('ends an unclosed quote at the blank line, also with CRLF', () => {
+    expect(q('a "b c\n\nd e')).toEqual(['"b c']);
+    expect(q('a "b c\r\n\r\nd e')).toEqual(['"b c\r']);
+    expect(q('a "b c\r\n \r\nd e')).toEqual(['"b c\r']);
+  });
+
+  it('is fast on 100 KB with no blank line', () => {
+    const t = 'He said "yes" and the patients\' records, \'til late. '.repeat(2000);
+    const t0 = Date.now();
+    quotedRanges(t + '"unclosed');
+    expect(Date.now() - t0).toBeLessThan(2000);
+  });
+});
+
+describe('findSlots with trickier quotes', () => {
+  const words = (t: string): string[] => findSlots(t).map((s) => t.slice(s.start, s.end));
+
+  it('a plural possessive inside single quotes does not end the quote early', () => {
+    expect(words("He said 'the patients' records show that the main risk is low' and left.")).toEqual([]);
+    expect(words('He said \u2018the nurses\u2019 view is that we believe that it works\u2019 and left.')).toEqual([]);
+  });
+
+  it('a word that starts with an apostrophe does not hide later slots', () => {
+    expect(words("We worked 'til late, and we believe that it works.")).toEqual([', and', 'believe that']);
+  });
+
+  it('an inch mark does not hide later slots', () => {
+    expect(words('The size was 5" and the team will say that the plan is sound. The main risk is low.')).toEqual(['main']);
+  });
+
+  it("doubled straight single quotes hide what is inside", () => {
+    expect(words("He wrote ''we believe that it works'' and we expect that it ends.")).toEqual(['expect that']);
+  });
+
+  it('a slot that partly overlaps a quote is refused', () => {
+    expect(words('Quote "we believe" that the plan is sound.')).toEqual([]);
+    expect(words('We believe "that" the plan is sound.')).toEqual([]);
+  });
+
+  it('a blank line made of CRLF ends an unclosed quote', () => {
+    expect(words('He said "we believe that it is sound.\r\n\r\nWe expect that it works.')).toEqual(['expect that']);
+  });
+
+  it('only a mark after an s is ambiguous: a plain closing mark closes at once', () => {
+    const t = 'The memo called it the \u2018main risk\u2019 for us, and we believe that it works. The members\u2019 vote is due.';
+    // The unquoted text gives 3 slots (main, ", and", believe that); "main" is inside the quote now.
+    expect(words(t)).toEqual([', and', 'believe that']);
+    expect(words("The plan is 'sound' for us, and the board is 5'. We note that it works.")).toContain(', and');
+  });
+
+  it('an elided word after a curly single quote does not open a quote', () => {
+    expect(words('We worked \u2018til late, and we believe that it works.')).toEqual([', and', 'believe that']);
+  });
+
+  it('pins: a quote closing after a non-s letter closes at once, so a later plural possessive does not extend it', () => {
+    expect(words("The 'main risk' for us is low. The nurses' view is that we believe that it works.")).toEqual(['believe that']);
   });
 });
