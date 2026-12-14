@@ -132,8 +132,8 @@ function popcount32(v: number): number {
  *
  * Each copy's usable slots are packed into 32-bit words, so two copies are compared with XOR and a
  * bit count, and a pair is dropped as soon as its count passes `within`. The result is exactly that
- * of comparing slot by slot (codeword values are 0 or 1). Throws RangeError if a codeword's length is
- * not the number of slots, or if `within` is not a non-negative integer.
+ * of comparing slot by slot. Throws RangeError if a codeword's length is not the number of slots, or a
+ * value is not 0 or 1, or if `within` is not a non-negative integer.
  */
 export function nearCopies(
   slots: Slot[],
@@ -146,6 +146,9 @@ export function nearCopies(
   for (const [id, cw] of codewords) {
     if (cw.length !== slots.length) {
       throw new RangeError(`codeword for ${id}: ${cw.length} values, slots: ${slots.length}`);
+    }
+    for (let i = 0; i < cw.length; i++) {
+      if (cw[i] !== 0 && cw[i] !== 1) throw new RangeError(`codeword for ${id}: value ${cw[i]} at slot ${i}, expected 0 or 1`);
     }
   }
   const usable = [...usableFamilies(slots).values()].flat();

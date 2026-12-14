@@ -234,6 +234,12 @@ describe('nearCopies', () => {
     expect(() => nearCopies(sl, m as never, 0)).toThrow(/label:a.*2 values.*slots: 6/);
     expect(() => nearCopies(sl, new Map([['label:a', cw(1, 1, 0, 0, 0, 0, 0)]]) as never)).toThrow(RangeError);
   });
+  it('throws a RangeError for a codeword value other than 0 or 1', () => {
+    const four = make('that', 4, 0);
+    const m = (w: number[]) => new Map([['label:a', cw(...w)], ['label:b', cw(1, 0, 0, 0)]] as const);
+    expect(nearCopies(four, m([1, 0, 0, 0]) as never, 0)).toEqual([{ a: 'label:a', b: 'label:b', differ: 0 }]);
+    expect(() => nearCopies(four, m([2, 0, 0, 0]) as never, 0)).toThrow(RangeError);
+  });
   it('throws a RangeError for a bad within', () => {
     const m = new Map([['label:a', cw(1, 1, 0, 0, 0, 0)]] as const);
     for (const bad of [-1, 1.5, Number.NaN, Infinity, -Infinity]) {
@@ -266,8 +272,12 @@ describe('nearCopies', () => {
     };
     // Sizes around the 32-bit word boundary, with usable and unusable families mixed in.
     for (const total of [4, 5, 31, 32, 33, 64, 65, 100]) {
-      const sls = [...make('that', total - 2 > 4 ? total - 2 : total, 0), ...(total - 2 > 4 ? make('x', 2, total - 2) : [])];
+      const usableSlots = make('that', total - 2 > 4 ? total - 2 : total, 0);
+      const unusable = total - 2 > 4 ? make('x', 2, total - 2) : [];
       for (let round = 0; round < 6; round++) {
+        // Put the unusable slots after, before, or in the middle of the usable ones.
+        const cut = [usableSlots.length, 0, Math.floor(usableSlots.length / 2)][round % 3]!;
+        const sls = [...usableSlots.slice(0, cut), ...unusable, ...usableSlots.slice(cut)];
         const words = new Map<string, Uint8Array>();
         const base = Uint8Array.from({ length: sls.length }, () => rnd(2));
         const count = 2 + rnd(25);
