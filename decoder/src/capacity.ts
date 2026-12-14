@@ -124,7 +124,7 @@ for (const w of 'a i in an or so do no he me my us was war die man over for of i
 /** French and Italian elisions: "l'approche", "d'œuvre", "qu'il", "dell'" count as a foreign word. */
 const ELISIONS = new Set(['l', 'd', 'qu', 'jusqu', 'lorsqu', 'puisqu', 'c', 'n', 'j', 'dell', 'all', 'nell', 'un', 'sull', 'quest', 'anch']);
 
-/** The lowercased words the language checks look at. See englishShare for what is left out. */
+/** The words the language checks look at, in their own case. See englishShare for what is left out; with keepCapitals the all-caps words stay in. */
 function wordsOf(text: string, keepCapitals = false): string[] {
   const words: string[] = [];
   for (const m of text.matchAll(/\p{L}+(?:['\u2019]\p{L}+)?/gu)) {
@@ -132,7 +132,7 @@ function wordsOf(text: string, keepCapitals = false): string[] {
     // letters stuck to a figure ("4.2M", "Q3", "1.4x") are units, not words
     if (/\p{N}/u.test(text[m.index! - 1] ?? '') || /\p{N}/u.test(text[m.index! + w.length] ?? '')) continue;
     if (!keepCapitals && w.length > 1 && w === w.toUpperCase() && w !== w.toLowerCase()) continue;
-    words.push(w.toLowerCase());
+    words.push(w);
   }
   return words;
 }
@@ -144,9 +144,12 @@ function wordsOf(text: string, keepCapitals = false): string[] {
  * the language of the text under it. 0 when there is no such word.
  */
 export function englishShare(text: string): number {
-  const words = wordsOf(text);
+  return englishShareOf(wordsOf(text));
+}
+
+function englishShareOf(words: string[]): number {
   if (words.length === 0) return 0;
-  return words.filter((w) => ENGLISH_WORDS.has(w)).length / words.length;
+  return words.filter((w) => ENGLISH_WORDS.has(w.toLowerCase())).length / words.length;
 }
 
 /**
@@ -154,9 +157,13 @@ export function englishShare(text: string): number {
  * FOREIGN_WORDS), counted over the same words as englishShare. 0 when there is no such word.
  */
 export function foreignShare(text: string): number {
-  const words = wordsOf(text);
+  return foreignShareOf(wordsOf(text));
+}
+
+function foreignShareOf(words: string[]): number {
   if (words.length === 0) return 0;
-  const foreign = words.filter((w) => {
+  const foreign = words.filter((word) => {
+    const w = word.toLowerCase();
     if (FOREIGN_WORDS.has(w)) return true;
     const parts = w.split(/['\u2019]/u);
     if (parts.length < 2) return false;
@@ -168,18 +175,47 @@ export function foreignShare(text: string): number {
 /** The share of English function words at or above which a text can count as English. See the calibration table in the tests. */
 export const ENGLISH_BAR = 0.03;
 
+/** Fewer counted words than this is too little to tell a language from; the verdict is "unknown". */
+const MIN_JUDGED_WORDS = 30;
+/** When more than this share of the words start with a capital (a table of names, headings), they carry no language evidence. */
+const CAPITALISED_TEXT = 0.5;
+
 /**
- * A simple, fixed test for English: the share of English function words (englishShare) is at least
- * ENGLISH_BAR, and it beats the share of function words of other languages (foreignShare). It guards
- * against marking a text whose swaps were designed for English and could not be trusted in another
- * language; it is not a language detector, and it is only used on texts long enough for the shares to
- * mean something (capacity checks the length first). Short words that several languages share
+ * "english" when the share of English function words (englishShare) is at least ENGLISH_BAR and
+ * beats the share of function words of other languages (foreignShare). "other" when another
+ * language wins, or when there are plenty of words and none of them is English. "unknown" when the
+ * words cannot show a language: too few of them (fewer than MIN_JUDGED_WORDS), or mostly capitalised
+ * ones (a flattened table, a list of names or headings) with no function word of another language.
+ * Text with no words, or mostly words in a non-Latin script, is always "other".
+ * A text with no lowercase words at all (all capitals) is judged again with the capitals words counted
+ * without case, so all-caps English reads as English and all-caps French as French.
+ */
+function languageVerdict(text: string): 'english' | 'other' | 'unknown' {
+  let words = wordsOf(text);
+  if (words.length < MIN_JUDGED_WORDS) words = wordsOf(text, true);
+  const e = englishShareOf(words);
+  const f = foreignShareOf(words);
+  if (e >= ENGLISH_BAR && e > f) return 'english';
+  if (f > e) return 'other';
+  // no words at all, or mostly words with no Latin letter (Arabic, Russian, Chinese): never English
+  if (words.length === 0 || words.filter((w) => !/\p{Script=Latin}/u.test(w)).length / words.length > 0.5) return 'other';
+  if (words.length < MIN_JUDGED_WORDS) return 'unknown';
+  const capitalised = words.filter((w) => w !== w.toLowerCase() && w[0] === w[0]!.toUpperCase()).length / words.length;
+  return capitalised > CAPITALISED_TEXT ? 'unknown' : 'other';
+}
+
+/**
+ * A simple, fixed test: false only when the text positively reads as another language (see
+ * languageVerdict). It guards against marking a text whose swaps were designed for English and could
+ * not be trusted in another language; it is not a language detector, and it is only used on texts
+ * long enough for the shares to mean something (capacity checks the length first). A text whose
+ * language cannot be told (all capitals with no evidence, a table, a list of names) is not refused
+ * here; the slot checks that follow give the real reason. Short words that several languages share
  * ("on", "as", "to", "by") score for English, but a French, Polish or Finnish text is full of its own
  * function words and wins the comparison.
  */
 export function looksEnglish(text: string): boolean {
-  const e = englishShare(text);
-  return e >= ENGLISH_BAR && e > foreignShare(text);
+  return languageVerdict(text) !== 'other';
 }
 
 const plural = (n: number, one: string, many: string): string => (n === 1 ? one : many);

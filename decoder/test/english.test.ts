@@ -94,3 +94,53 @@ describe('the English check', () => {
     expect(r.refused).toMatch(/English/);
   });
 });
+
+describe('texts with no way to tell the language: all capitals and tables', () => {
+  const allCapsDisclaimer = `LIMITATION OF LIABILITY. TO THE MAXIMUM EXTENT PERMITTED BY LAW, NEITHER PARTY SHALL BE LIABLE FOR ANY INDIRECT, INCIDENTAL OR CONSEQUENTIAL DAMAGES. THE TOTAL LIABILITY OF EACH PARTY SHALL NOT EXCEED THE FEES PAID IN THE TWELVE MONTHS BEFORE THE CLAIM. THIS CLAUSE SURVIVES TERMINATION. NOTHING IN THIS CLAUSE LIMITS LIABILITY FOR FRAUD OR DEATH.`;
+  const allCapsMemo = `PRIVATE AND CONFIDENTIAL. BOARD MEMORANDUM. THE COMPANY REQUESTS AUTHORITY TO SUBMIT A REVISED OFFER. WE BELIEVE THAT THE VALUATION REFLECTS THE COST OF NEW EQUIPMENT. THE SELLER HAS ASKED FOR A RESPONSE BY FRIDAY. THE MAIN RISKS ARE CUSTOMER CONCENTRATION AND AGING EQUIPMENT.`;
+  const allCapsFrench = other.french!.toUpperCase();
+  const rows = [
+    'Alex Smith Analyst 01/03/2024 B2', 'Jordan Lee Associate 15/06/2023 C1', 'Sam Patel Manager 09/01/2021 D1',
+    'Riya Shah Director 12/11/2019 E2', 'Chris Wong Analyst 04/04/2024 B2', 'Taylor Kim Associate 22/08/2022 C1',
+    'Morgan Fox Manager 30/09/2020 D2', 'Dana Ruiz Analyst 11/02/2022 B1', 'Kim Novak Director 03/03/2018 E1',
+  ];
+  const table = ['Name Role Start date Salary band', ...rows, ...rows, ...rows].join('. ') + '.';
+  const pipes = '| Metric | Q1 | Q2 | Q3 | Q4 |\n' + Array.from({ length: 12 }, (_, i) => `| Region ${i} North South East | ${10 + i} | ${11 + i} | ${12 + i} | ${13 + i} |`).join('\n');
+
+  it('judges all-caps English as English by counting the capitals words without case', () => {
+    for (const t of [allCapsDisclaimer, allCapsMemo, english['all-caps headings with short lines']!]) {
+      expect(looksEnglish(t)).toBe(true);
+    }
+  });
+
+  it('still refuses all-caps French, German and Spanish as not English', () => {
+    for (const t of [allCapsFrench, other.german!.toUpperCase(), other.spanish!.toUpperCase()]) {
+      expect(looksEnglish(t)).toBe(false);
+    }
+    const long = `${allCapsFrench} ${allCapsFrench}`;
+    expect(capacity(long, findSlots(long), 5).refused).toMatch(/does not look like English/);
+  });
+
+  it('does not call a table, or a text too thin to judge, "not English"', () => {
+    expect(englishShare(table)).toBe(0);
+    for (const t of [table, pipes, 'Name Role Start date Salary band\nAlex Smith Analyst B2\nJordan Lee Associate C1']) {
+      expect(looksEnglish(t)).toBe(true);
+    }
+  });
+
+  it('gives the slot-based reason for all-caps English and for a table', () => {
+    const cases = [`${allCapsDisclaimer} ${allCapsDisclaimer}`, Array(4).fill(allCapsMemo).join(' '), table, pipes.replace(/ \|(?=\n|$)/g, ". |")];
+    for (const t of cases) {
+      const r = capacity(t, findSlots(t), 5);
+      expect(r.refused, t.slice(0, 30)).not.toBeNull();
+      expect(r.refused, t.slice(0, 30)).not.toMatch(/English|too short/);
+      expect(r.refused).toMatch(/readable marks|fewer than 4 slots|Too few marks/);
+    }
+  });
+
+  it('still refuses text in another script, which has plenty of words and no English', () => {
+    expect(looksEnglish(other.russian!)).toBe(false);
+    expect(looksEnglish(other.arabic!)).toBe(false);
+  });
+});
+
