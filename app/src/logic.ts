@@ -1,12 +1,25 @@
 // Pure rules for the per-viewer block. No Forge imports, so it can be unit-tested.
 
-export const MAX_TEXT_LENGTH = 5000;
+// The two-page demo memo is about 5,800 characters. 20,000 is about six pages, well under KVS's 240 KB per value.
+export const MAX_TEXT_LENGTH = 20_000;
 
-/** The stored record for one block (KVS key `block:<localId>`). The text is kept apart, as a secret. */
+export const DEFAULT_EXPECTED_AUDIENCE = 10;
+export const MAX_EXPECTED_AUDIENCE = 100_000;
+
+/** The notice shown under a viewer's copy. render() leaves it out, so the app adds it. */
+export const VIEWER_NOTICE = "This copy is marked for you.";
+
+/**
+ * The stored record for one block (KVS key `block:<localId>`). Each version's text, slots and key
+ * are kept under their own keys (see blocks.ts). Records saved by #11 have no currentVersion.
+ */
 export interface BlockRecord {
   pageId: string;
   authorAccountId: string;
-  blockVersionId: string;
+  /** The version viewers get now. Versions count up from 1 and are never overwritten. */
+  currentVersion?: number;
+  /** How many people the author expects to read the block. Used for the amber warning later. */
+  expectedAudience?: number;
   createdAt: string;
 }
 
@@ -22,29 +35,21 @@ export type View =
   | { state: "wrong-page" }
   | { state: "unavailable" }
   | { state: "author"; original: string }
-  | { state: "viewer"; copy: string };
+  | { state: "viewer"; copy: string; notice: string };
 
 export type Check = { ok: true } | { ok: false; reason: string };
 
-/**
- * Placeholder copy until #13 swaps in the decoder's render().
- * Uses the last 4 characters: real Atlassian ids share the "712020:" prefix.
- */
-export function renderPlaceholder(text: string, accountId: string): string {
-  return `${text} [${accountId.slice(-4)}]`;
-}
+/** Who the caller is for this block. The server fills in the text afterwards. */
+export type Role = "anonymous" | "empty" | "wrong-page" | "unavailable" | "author" | "viewer";
 
-export function decideView(
-  block: BlockRecord | undefined,
-  original: string | undefined,
-  ctx: CallerContext,
-): View {
-  if (!ctx.accountId) return { state: "anonymous" };
-  if (!block) return { state: "empty" };
-  if (!ctx.pageId || block.pageId !== ctx.pageId) return { state: "wrong-page" };
-  if (original === undefined) return { state: "unavailable" };
-  if (ctx.accountId === block.authorAccountId) return { state: "author", original };
-  return { state: "viewer", copy: renderPlaceholder(original, ctx.accountId) };
+export function decideRole(block: BlockRecord | undefined, ctx: CallerContext): Role {
+  if (!ctx.accountId) return "anonymous";
+  if (!block) return "empty";
+  if (!ctx.pageId || block.pageId !== ctx.pageId) return "wrong-page";
+  const isAuthor = ctx.accountId === block.authorAccountId;
+  // A block saved by #11 has no version: its author may protect it again, nobody else sees it.
+  if (block.currentVersion === undefined) return isAuthor ? "empty" : "unavailable";
+  return isAuthor ? "author" : "viewer";
 }
 
 export function decideSave(block: BlockRecord | undefined, ctx: CallerContext): Check {
@@ -61,10 +66,23 @@ export function decideSave(block: BlockRecord | undefined, ctx: CallerContext): 
 
 export function validateText(text: unknown): Check {
   if (typeof text !== "string" || text.trim() === "") {
-    return { ok: false, reason: "Type the text to protect." };
+    return { ok: false, reason: "Paste the text to protect." };
   }
   if (text.length > MAX_TEXT_LENGTH) {
     return { ok: false, reason: `Keep it to ${MAX_TEXT_LENGTH.toLocaleString("en-US")} characters or fewer.` };
   }
   return { ok: true };
+}
+
+/** Reads the expected audience from the browser. Missing means the default; anything else must be a whole number in range. */
+export function parseExpectedAudience(value: unknown): { ok: true; value: number } | { ok: false; reason: string } {
+  if (value === undefined || value === null || value === "") return { ok: true, value: DEFAULT_EXPECTED_AUDIENCE };
+  const n = typeof value === "string" ? Number(value.trim()) : value;
+  if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > MAX_EXPECTED_AUDIENCE) {
+    return {
+      ok: false,
+      reason: `Expected readers must be a whole number from 1 to ${MAX_EXPECTED_AUDIENCE.toLocaleString("en-US")}.`,
+    };
+  }
+  return { ok: true, value: n };
 }
