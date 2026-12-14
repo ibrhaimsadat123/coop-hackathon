@@ -99,7 +99,7 @@ both as a shortlist, never one wrong name.
 Before building the screens, we set a test that would end the project if it failed. Full details,
 settings and commands are in [docs/kill-report.md](docs/kill-report.md) (added by PR #35).
 
-- **Demo document:** two pages, 67 sentences and 56 usable marks.
+- **Demo document:** two pages, 67 sentences and 54 usable marks.
 - **Copy channels:** we sent every swap in both forms through Slack, Gmail, Google Docs and a phone
   photo with text recognition. 0 of 248 sentences changed.
 - **Naming:** 0 changes in 248 sentences can't rule out a true rate up to about 1.2% (95% upper bound),
