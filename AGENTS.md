@@ -17,6 +17,13 @@ Two humans work on this repo, Ibrahim and Abdullah, each with their own AI agent
 - In the pull request, write what changed and how to check it, in plain words.
 - Never commit secrets. Keys and passwords go in .env, which is git-ignored.
 
+## Coordination
+- GitHub is how Ibrahim and Abdullah coordinate. Nobody relays messages by hand.
+- Before starting work, run `gh issue view 3 --comments` and read the latest comments.
+- Post decisions, findings that change the plan, and PRs that need review as a comment on issue #3,
+  tagging the other person (@abdullahhabibb or @ibrhaimsadat123). Say what changed, why, and what
+  they need to do, if anything.
+
 ## Agent skills
 
 ### Issue tracker
@@ -26,3 +33,15 @@ Issues live in GitHub Issues for this repo (`gh` CLI). See `docs/agents/issue-tr
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+## Current decisions
+
+Agreed by Ibrahim and posted on #3. Newest first. Change these only by a new decision on #3.
+
+- **Kill test passed at the measured flip rate** (14 Dec 2026). The 4-channel pair test (Slack, Gmail, Google Docs, phone photo) changed 0 of 248 sentences. At the 1.2% upper bound: 99.85% named per run, about 99.96% for 19 of 20, 0 innocents in 100,000. The pass rests on that bound. Deliberate rewording is not covered: at 5% the chance of 19 of 20 is about 57%. See `docs/kill-report.md` (PR #35).
+- **Pitch line:** "makes leaking risky, and catches the verbatim leak". Never "catches every leak".
+- **No swaps inside quotation marks**, in any family. A quote is someone's exact words.
+- **Saved traces keep only ids and the pasted text** (trace id, time, pasted text, candidate ids). Names are looked up when a trace is shown again (ADR 0002).
+- **Swap list:** all 31 rules survived all four channels; none dropped (#5).
+- **Kill item 2** counts only runs with the leaker among the candidates. The rate with the leaker left out (about 1 in 100,000) is reported next to it, not as a kill item.
+- **After the kill test, not before:** #32, #33, #34.

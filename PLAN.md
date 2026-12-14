@@ -8,20 +8,21 @@ Terms in *italics* are defined in [GLOSSARY.md](GLOSSARY.md).
 **Kill decision: night of 15 Dec 2026.** If ANY item below happens, Leak Tracer is dead and we switch
 to the fallback (Jira Workflow Test Deck) the same night, with no extra debate.
 
-1. **Leak routes (Abdullah).** The unmarked original can be read through page data, page history,
-   Word or PDF export, or a copied block on another page, and the route cannot be closed within one
-   extra day. Only exposure of the *unmarked original* counts. An export showing the viewer's own
-   marked *copy* is just another traceable copy. An empty export is fine.
-2. **Speed (Ibrahim).** Naming one leaker needs more *marks* than 20 sentences of the demo memo
-   carry, after copying through Slack, Gmail, Google Docs and a phone photo with text recognition.
-   (13 clean matches with 5 *candidates* gives about 1 in 1,600, just under the 1 in 1,000 line.)
-3. **Innocents, random flips.** 100,000 simulated trials: any innocent named means a kill.
-4. **Innocents, biased channels.** A second 100,000-trial simulation where whole *families* are
-   pushed 80 to 100% one way, at the rate measured on 13 Dec: any innocent named means a kill.
-5. **Real copy tests.** Used to *measure* the flip rate, which feeds the simulations. Any innocent
-   named in a real test is also a kill.
-6. **Rewrite.** After a ChatGPT rewrite the app must say "inconclusive". Not naming anyone is fine.
-   Naming the wrong person is a kill.
+Kill list replaced 13 Dec 2026 (Leak Tracer targets a whole page, not a paragraph):
+
+1. **Naming on the real demo document (Ibrahim).** Simulate leaks of the real two-page demo document
+   through a *biased channel* (a family pushed one way, like dropped commas), at the flip rate measured
+   in the real copy tests. Each run pastes the full document's copy. Kill if the leaker is named in
+   fewer than 19 of 20 runs.
+2. **Innocents (Ibrahim).** 100,000 simulated traces of the same document and channel, with the
+   leaker among the *candidates*: any innocent named means a kill. Only these runs count, because
+   traces always run against every copy ever issued, so the leaker is always a candidate. The
+   report also gives the rate with the leaker left out (about 1 in 100,000, as the naming line
+   predicts), but that rate is not a kill item (decided 13 Dec 2026).
+3. **Forge (Abdullah).** Kill if the Forge side is not working by 15 Dec.
+
+No longer kill items, still tested and reported: leak routes (#12), real copy tests (they measure the
+flip rate that feeds item 1), and the ChatGPT rewrite check (it must say "inconclusive").
 
 We claim only copy-paste leaks: never screenshots, retyping or full rewrites.
 
@@ -31,7 +32,7 @@ We claim only copy-paste leaks: never screenshots, retyping or full rewrites.
 
 | When | What |
 | --- | --- |
-| 13 Dec, first thing | Ibrahim: count *slots* per sentence in the demo memo. Run candidate *swap pairs* through the 4 channels. The pairs that survive become the swap list. Below about 0.7 marks per sentence: widen the list or take the kill early. |
+| 13 Dec, first thing | Ibrahim: count *slots* per sentence in the demo memo. Run candidate *swap pairs* through the 4 channels. The pairs that survive become the swap list. Below about 0.7 marks per sentence: widen the list or take the kill early. (13 Dec: the memo reached 0.84 only with author-approved word swaps; the demo is now a two-page document.) |
 | 13 Dec, about 1 h | Check the fallback is alive (ITO change tickets minus the monthly "Change Freeze" ones: any path variety?). |
 | 13 to 15 Dec | The risky parts: decoder and simulations (Ibrahim), leak-route tests in a real Forge app (Abdullah). |
 | 15 Dec night | **Kill decision.** |
@@ -47,6 +48,9 @@ A Forge app for Confluence (category: Business Teams, bonus prize: Best Rovo Age
 *block* is shown to each reader as a *copy* worded slightly differently, with the same meaning. Paste a
 leaked passage in, and the app names the copy it came from with the odds. If it cannot tell, it shows
 a shortlist or says "inconclusive". Results are always labelled "evidence, not proof".
+
+**Target size: a page, not a paragraph** (decided 13 Dec 2026). A leak of a short excerpt cannot carry
+enough marks to name one person at 1 in 100,000. The demo document is about two pages.
 
 Lead story: sending a private document to outsiders (board members, lawyers, a deal counterparty).
 We name EchoMark ourselves as prior art. "EchoMark does this for email. We do it inside Confluence,
@@ -69,6 +73,16 @@ rendered per reader at view time, with odds attached and an AI helper that expla
 - A pair is approved only if both of its forms come through Slack, Gmail, Google Docs and phone text
   recognition unchanged.
 - The author approves the swap set once per *block version*.
+- Content-word swaps (decided 13 Dec 2026): meaning-preserving synonyms found in the block's own text
+  (requests/seeks, reviewed/examined, plans/intends, assess/evaluate, main/primary). The decoder
+  proposes them per block and the author approves them with the rest. No British/American spelling
+  pairs, and no pair where editors push one form toward the other (utilize/use, purchase/buy).
+- Swaps are pooled into four *families*: `word` (in order to, prior to, optional that), two content
+  families `content-a` and `content-b` (synonyms, split by alternating slots in document order), and
+  `comma` (serial and introductory commas). Four families limit what one biased channel can take
+  away. The content split was decided 13 Dec 2026: one biased channel on a single content family
+  set aside all its marks, and the two-page kill test passed 19 of 20 runs only about 55% of the
+  time. With the split it passes about 96% of the time, with no innocents named. List order is not used.
 - English only. The meter refuses other languages and says why.
 
 ### Rules
@@ -79,9 +93,11 @@ rendered per reader at view time, with odds attached and an AI helper that expla
   version, and the old one stays traceable.
 - **Refusals:** no copy for anonymous viewers. No copy when the page id does not match the stored
   page. The page id is **taken from Forge's own context, never from anything the browser sends**.
-- **Trace scope:** one chosen block version at a time, never a search across the whole site.
+- **Trace scope:** one chosen block version at a time, never a search across the whole site. A trace
+  always runs against every copy ever issued for that block version (every label and every logged
+  viewer), so the leaker is always a candidate.
 - **Scoring:** see [ADR 0001](docs/adr/0001-scoring-rule.md). Name a person only when the odds of a
-  wrong match, multiplied by the number of candidates, are below 1 in 1,000 AND the runner-up's odds
+  wrong match, multiplied by the number of candidates, are below 1 in 100,000 AND the runner-up's odds
   are at least 100 times worse.
 - **Storage:** see [ADR 0002](docs/adr/0002-viewer-storage.md).
 - **Secrets:** one *key* per block version, kept only in Forge's secret store. The decoder runs only
@@ -93,10 +109,13 @@ rendered per reader at view time, with odds attached and an AI helper that expla
 
 - **Viewer:** the banner "copies of this section are individually marked", then their own copy.
 - **Author:** the original, plus four tabs:
-  1. **Swaps & capacity:** slots shown in the text, an on/off switch per family, and a meter: "N marks,
-     tells apart M copies at 1 in 1,000, a leak needs about X sentences". The meter assumes a
-     candidate count the author can change (default 50 viewers plus the issued labels). It turns
-     amber when the real count goes past that.
+  1. **Swaps & capacity:** slots shown in the text, a tick box per slot (the author unticks any swap
+     they don't want), and a meter: "N marks, tells apart M copies at 1 in 100,000, a leak needs about
+     X sentences". M and X assume the 5% flip rate, not a perfect leak. The candidate count is every
+     copy issued so far, or the author's expected audience if that is larger (default 50). It turns
+     amber when the issued count goes past the expected audience, or when `capacity` returns its
+     `warn` level (marks under 1.5 times what is needed). `capacity`'s `refuse` level shows red with
+     its reason.
   2. **Issue copy:** type a label, get a plain-text box with a Copy button, and the notice line
      shown separately.
   3. **Trace:** a paste box, then a verdict card and an evidence table, both labelled "evidence, not
@@ -156,24 +175,51 @@ Teamwork Graph "viewed page" data.
 
 ## Shared contracts
 
-The decoder is a pure TypeScript package with no Forge imports. The Forge app calls only these four functions, and only from server code.
+The decoder is a pure TypeScript package with no Forge imports. The Forge app calls only these functions, and only from server code (updated 13 Dec 2026). All are exported from `decoder/src/index.ts`, which also holds the full `CapacityReport` and `TraceResult` field lists; that file is the reference for field names.
 
 ```ts
 type CandidateId = `acct:${string}` | `label:${string}`;
+type Candidate = { id: CandidateId; name: string };       // name: what the author sees
 
-capacity(text, swaps, candidateCount): CapacityReport
-codeword(key, candidateId, blockVersionId): Codeword    // balanced per family
-render(text, swaps, codeword): string                   // the marked copy, notice line not included
-trace(text, swaps, pasted, key, blockVersionId, candidateIds): TraceResult
+findSlots(text): Slot[]                                      // proposed slots, each with its family
+candidateIdForLabel(label): CandidateId                      // the one way to build a label: id
+capacity(text, slots, candidateCount): CapacityReport
+codeword(key, candidateId, blockVersionId, slots): Codeword  // balanced per family
+render(text, slots, codeword): string                        // the marked copy, notice line not included
+trace(text, slots, pasted, key, blockVersionId, candidates: Candidate[]): TraceResult
 ```
 
+**Slots are stored, never recomputed.** `findSlots` proposes slots once. The author unticks any slot
+they don't want, and the approved list (each slot with its family) is stored with the block version.
+Every later call to `capacity`, `codeword`, `render` and `trace` gets that same stored list. Running
+`findSlots` again with a changed rule list would move slots between families, and old copies could
+no longer be traced. An unticked slot is simply left out of the list.
+
 `trace` rebuilds every candidate's code with the same `codeword()` that `render` uses, so the two can never drift apart.
+
+**Names in trace strings (decided 13 Dec 2026).** The author sees names, never raw ids. The Forge
+server builds `candidates` at trace time:
+- for a label, `name` is the label as the author typed it;
+- for a viewer, `name` is the account's display name, looked up then and never stored (ADR 0002:
+  only account ids are stored);
+- if a lookup fails, use "a viewer whose account can't be looked up".
+
+`trace` matches on `id` and writes `name` in its strings. An empty name shows as "(no name)". Two
+candidates with the same name are numbered in the strings ("Alex (1)", "Alex (2)").
+
+**Errors.** The functions throw `RangeError` for: duplicate candidate ids, a slot list that does
+not fit the text, and a candidate count that is negative or not a finite number. The app treats a
+throw as a bug and shows "This section could not be traced".
+
+`capacity` returns ready-made strings too. It counts only marks that the decoder can read back from a
+copy, uses every issued copy as the candidate count, and says how much text is needed to name one
+leaker at 1 in 100,000.
 
 **TraceResult** is the only source of numbers. It holds:
 
 - `verdict`: `named` | `shortlist` | `inconclusive`
 - slot counts: in the block, found in the paste, and set aside as missing
-- for each candidate: candidate id, matched, found, and the odds of a wrong match
+- for each candidate: candidate id, display name, matched, found, and the odds of a wrong match
 - the gap to the runner-up
 - how much more text is needed
 - **ready-made strings** ("matched 14 of 16 marks", "about 1 in 50,000")
