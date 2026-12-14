@@ -163,12 +163,6 @@ body {
   padding: 0 24px 64px;
 }
 
-/* Wide screens (the 1080p recording): more room so the verdict sentence holds to two lines. */
-@media (min-width: 1280px) {
-  .page {
-    max-width: 1120px;
-  }
-}
 
 /* ---------- dev bar (standalone only) ---------- */
 
@@ -456,9 +450,10 @@ body {
 
 .stage-grid {
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
+  /* About 36/64 inside the 960 page, so the verdict column holds the sentence to two lines. */
+  grid-template-columns: minmax(0, 36fr) minmax(0, 64fr);
   grid-template-rows: auto 1fr;
-  gap: 0 40px;
+  gap: 0 32px;
 }
 
 .left {
@@ -1167,6 +1162,15 @@ dialog.confirm .actions {
 
   .verdict-block > * {
     order: 4;
+  }
+
+  /* Match the wide layout: 16px between the verdict and what follows, not the 24px grid gap. */
+  .verdict-block > .fade-late {
+    margin-top: -8px;
+  }
+
+  .verdict-block > .fade-late > :first-child {
+    margin-top: 0;
   }
 
   .devbar .push {
