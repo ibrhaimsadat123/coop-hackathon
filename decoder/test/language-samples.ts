@@ -59,6 +59,8 @@ Friday at noon.`,
   'plain short email': `Hi Sam, thanks for sending the draft over. I have read it twice and I think the second section needs more work, because the numbers in the table do not match the ones in the text. Could you check them before Thursday? If you can, send me the updated file and I will pass it to Priya. Thanks again for your help with this.`,
 
   'technical note': `The service reads each request from the queue, validates the payload against the schema, and writes the result to the store. If validation fails, the request is moved to a dead letter queue and an alert is raised. Retries use exponential backoff with a cap of five minutes. All writes are idempotent, so a request that is delivered twice has no effect on the data. Metrics are exported every ten seconds.`,
+
+  'English memo with foreign names and a quote': `Project Harbor: partner update. We met Société Générale and Deutsche Bank on Tuesday to review the financing. Their lead, Jean-Luc Moreau, said that the board in Paris wants "une réponse claire avant la fin de l'année" and that the bank will not move without it. Our advisers, Müller & Associés, think the terms are fair, but they have asked us to confirm the covenant package before the lenders sign. We will send the revised draft to Zürich on Friday, and Ibrahim will call the team in São Paulo to explain the schedule. If the answer from Madrid is yes, we can close in January.`,
 };
 
 export const other: Record<string, string> = {
@@ -80,4 +82,18 @@ export const other: Record<string, string> = {
 
   'mostly Spanish with an English header': `CONFIDENTIAL MEMO: Board update
 El comité examinó la propuesta y concluyó que el enfoque es sólido, pero pidió más detalles sobre el proveedor y el almacén antes de aprobar el presupuesto. El personal dijo que el trabajo continuará durante el trimestre. Los miembros acordaron reunirse el mes próximo para comprobar los avances. El responsable piensa que el método es bueno y que el equipo puede entregarlo a tiempo, siempre que los proveedores confirmen las fechas de entrega acordadas con la empresa.`,
+
+  'french, colloquial with on': `On a examiné le coût de la main-d'œuvre et on pense que le budget tient. On prévoit de recruter en janvier, et on a déjà reçu trois offres. La main-d'œuvre qualifiée reste rare, mais on peut former les équipes. On a aussi revu le plan de formation, et on le présentera au conseil. Si on signe vendredi, on pourra commencer le chantier en février. On attend encore la réponse de la banque, et on relancera lundi. On garde une marge, et on suivra les dépenses chaque mois.`,
+
+  'portuguese memo': `As equipas reuniram-se na segunda-feira e analisaram o orçamento da obra. Os custos de mão de obra subiram, mas o prazo de entrega mantém-se. A direção pediu mais detalhes sobre os fornecedores e sobre as condições do contrato. Se a proposta for aprovada pelo conselho, as obras começam em fevereiro. Todos os membros concordaram que os riscos são pequenos e que a margem é suficiente. Até ao final do mês, as equipas vão apresentar um relatório com os resultados.`,
+
+  'polish memo': `Zespół spotkał się w poniedziałek i omówił budżet projektu. To dobra wiadomość, że koszty nie wzrosły, ale terminy są nadal napięte. Zarząd poprosił o więcej szczegółów na temat dostawców i warunków umowy. Jeśli rada zatwierdzi propozycję, prace rozpoczną się w lutym. Wszyscy zgodzili się, że ryzyko jest niewielkie i że marża jest wystarczająca. Na koniec miesiąca przedstawimy raport, w którym opiszemy postępy.`,
+
+  'czech memo': `Tým se sešel v pondělí a probral rozpočet projektu. Je to dobrá zpráva, že náklady nevzrostly, ale termíny jsou stále napjaté. Vedení požádalo o více podrobností o dodavatelích a o podmínkách smlouvy. Pokud rada návrh schválí, práce začnou v únoru. Všichni souhlasili, že riziko je malé a že marže je dostatečná. Na konci měsíce předložíme zprávu, ve které popíšeme pokrok.`,
+
+  'finnish memo': `Tiimi kokoontui maanantaina ja kävi läpi hankkeen budjetin. On hyvä uutinen, että kustannukset eivät nousseet, mutta aikataulu on edelleen tiukka. Johto pyysi lisätietoja toimittajista ja sopimuksen ehdoista. Jos hallitus hyväksyy ehdotuksen, työt alkavat helmikuussa. Kaikki olivat yhtä mieltä siitä, että riski on pieni ja että kate on riittävä. Kuun lopussa esitämme raportin, jossa kerromme edistymisestä.`,
+
+  'dutch, colloquial': `We hebben het budget vandaag even doorgenomen en het ziet er best goed uit. Het is wel zo dat we nog even moeten wachten op de offerte van de leverancier. Ik denk dat we volgende week wel kunnen beslissen, maar dat hangt ervan af wat de bank zegt. Als het goed is, kunnen we dan in februari beginnen. Iedereen vond het een prima plan, dus we gaan er ook gewoon mee verder. Ik stuur jullie nog even een mailtje met de cijfers.`,
+
+  'german, colloquial': `Also, wir haben das Budget heute noch einmal durchgesprochen und es sieht ganz gut aus. Ich denke, dass wir nächste Woche entscheiden können, aber das hängt davon ab, was die Bank sagt. Wenn es klappt, werden wir im Februar anfangen. Alle fanden den Plan gut, also machen wir einfach weiter. Ich schicke euch noch eine kurze Mail mit den Zahlen, damit ihr auch wisst, wie es aussieht. Es wird wohl nicht lange dauern.`,
 };
