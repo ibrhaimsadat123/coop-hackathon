@@ -32,21 +32,32 @@ function formRegex(form: string): RegExp {
 const ABBREVIATIONS = new Set([
   'rs', 'dr', 'mr', 'mrs', 'ms', 'prof', 'sr', 'jr', 'st', 'mt', 'no', 'nos', 'vs', 'etc', 'inc', 'ltd', 'co', 'corp',
   'approx', 'ca', 'cf', 'est', 'dept', 'fig', 'ref', 'vol', 'pp', 'ext', 'tel', 'gov', 'sen', 'rep', 'hon', 'eg', 'ie',
+  'gen', 'col', 'capt', 'maj', 'brig', 'lt', 'sgt', 'cpl', 'rev', 'fr', 'engr', 'mohd', 'muhd', 'govt', 'pvt', 'messrs',
+  'supt', 'insp', 'asst', 'mgr', 'dir', 'adv', 'sh', 'esq', 'bros', 'dist', 'ch', 'art', 'sec', 'para', 'sq', 'ave', 'rd',
   'jan', 'feb', 'mar', 'apr', 'jun', 'jul', 'aug', 'sep', 'sept', 'oct', 'nov', 'dec',
 ]);
 
 /**
- * True if a sentence ends between the word `prev` and the text at `nextStart`: a line break, or . ! ?
- * (and closing quotes) then a space and a capital letter, the way atSentenceStart reads it. A full stop
+ * True if a sentence ends between the word `prev` and the text at `nextStart`: a blank line, a line break after
+ * . ! ? : or before a list marker, or . ! ? (and closing quotes) then a space and a capital letter. A full stop
  * after an abbreviation or a single letter, or before a lower-case word or a digit, is not an end: a
  * false end would unlock a slot next to a real figure or name, so when unsure it is not an end.
  */
 function sentenceEndBetween(text: string, prev: TokenSpan, nextStart: number): boolean {
-  const gap = text.slice(prev.start, nextStart);
-  if (/\n/.test(text.slice(prev.end, nextStart))) return true;
-  if (!/[.!?]["')\]\u2019\u201D]*\s+$/.test(gap)) return false;
   const word = prev.text.replace(/[.,]+$/, '').toLowerCase();
-  if (ABBREVIATIONS.has(word) || /^[a-z]$/.test(word)) return false;
+  const abbreviation = ABBREVIATIONS.has(word) || /^[a-z]$/.test(word);
+  const between = text.slice(prev.end, nextStart);
+  const nl = between.indexOf('\n');
+  if (nl >= 0) {
+    // A blank line always ends the sentence. A single line break does so only after . ! ? : or before a list
+    // marker: a hard-wrapped line must not unlock a slot next to the figure or name it wraps around.
+    if (/\n[^\S\n]*\n/.test(between)) return true;
+    if (/^(?:[-*\u2022]\s|\d+[.)]\s|[A-Za-z][.)]\s)/.test(text.slice(prev.end + nl + 1, nextStart + 3).trimStart())) return true;
+    const line = text.slice(prev.start, prev.end + nl).trimEnd();
+    return /[.!?:]["')\]\u2019\u201D]*$/.test(line) && !(abbreviation && /\.$/.test(line));
+  }
+  if (!/[.!?]["')\]\u2019\u201D]*\s+$/.test(text.slice(prev.start, nextStart))) return false;
+  if (abbreviation) return false;
   const c = text[nextStart] ?? '';
   return c !== c.toLowerCase();
 }

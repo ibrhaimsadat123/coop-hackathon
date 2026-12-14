@@ -353,9 +353,31 @@ describe('the lock window stops at the sentence end (#68)', () => {
     expect(matched('The price is 3.5 million so we think that it is fine.')).toEqual([]);
   });
 
-  it('a line break ends the sentence, a heading does not join the next line', () => {
-    expect(matched('Budget 2027\nI believe that the plan is sound.')).toEqual(['believe that']);
+  it('a title or company abbreviation before a name is not a sentence end', () => {
+    expect(matched('We met Col. Ali, who said that it works.')).toEqual([]);
+    expect(matched('Acme Pvt. Ltd. said that the price is fine.')).toEqual([]);
+    expect(matched('We met Gen. Musharraf, who said that it works.')).toEqual([]);
+    expect(matched('A letter from Engr. Ali said that it works.')).toEqual([]);
+    expect(matched('The report by Mohd. Ali said that it works.')).toEqual([]);
+    expect(matched('The Govt. Punjab office said that it works.')).toEqual([]);
+  });
+
+  it('a blank line ends the sentence, so a heading does not lock the next paragraph', () => {
+    expect(matched('Budget 2027\n\nI believe that the plan is sound.')).toEqual(['believe that']);
     expect(matched('The budget is 42 million.\n\nI believe that the plan is sound.')).toEqual(['believe that']);
+  });
+
+  it('a single line break ends the sentence only after . ! ? : or before a list marker', () => {
+    expect(matched('The budget is 42 million.\nI believe that the plan is sound.')).toEqual(['believe that']);
+    expect(matched('The total:\nI believe that the plan is sound.')).toEqual(['believe that']);
+    expect(matched('Budget 2027\n- we believe that the plan is sound.')).toEqual(['believe that']);
+    expect(matched('Budget 2027\n1. I believe that the plan is sound.')).toEqual(['believe that']);
+  });
+
+  it('a wrapped line is not a sentence end', () => {
+    expect(matched('The total was 42\nso we think that it works.')).toEqual([]);
+    expect(matched('We believe that the\nRs 40 fee is fine.')).toEqual([]);
+    expect(matched('The deal was signed with Sana\nso we think that it works.')).toEqual([]);
   });
 
   it('a full stop before a lower-case word is not a sentence end', () => {
