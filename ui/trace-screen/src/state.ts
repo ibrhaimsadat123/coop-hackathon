@@ -117,8 +117,11 @@ export interface Word {
   text: string;
   /** Part of the named copy's name inside the verdict sentence. */
   isName: boolean;
-  /** Part of the "1 in N" odds phrase, which is kept on one line. */
-  keep: boolean;
+  /**
+   * Words that must stay on one line share a group number: each candidate name in the sentence
+   * (the named copy or the shortlist) and the "1 in N" odds phrase. Null for any other word.
+   */
+  keep: number | null;
 }
 
 /**
@@ -132,10 +135,19 @@ export function verdictWords(result: TraceResult): Word[] {
   const name = result.verdict === 'named' ? result.candidates[0]?.name : undefined;
   const from = name ? sentence.indexOf(name) : -1;
   const to = from + (name?.length ?? 0);
-  // The odds phrase as the decoder wrote it ("1 in 1,000,000,000."), found in the rendered text.
+  // Ranges kept whole: every candidate name the decoder wrote into the sentence (the named copy,
+  // or each shortlist member), then the odds phrase ("1 in 1,000,000,000.").
+  const ranges: Array<[number, number]> = [];
+  const names = [...new Set(result.candidates.map((c) => c.name))].sort((a, b) => b.length - a.length);
+  for (const n of names) {
+    if (!n) continue;
+    for (let at = sentence.indexOf(n); at >= 0; at = sentence.indexOf(n, at + n.length)) {
+      const end = at + n.length;
+      if (!ranges.some(([a, b]) => at < b && end > a)) ranges.push([at, end]);
+    }
+  }
   const odds = /1 in [\d,.]*\d\.?/.exec(sentence);
-  const oddsFrom = odds ? odds.index : -1;
-  const oddsTo = odds ? odds.index + odds[0].length : -1;
+  if (odds) ranges.push([odds.index, odds.index + odds[0].length]);
   const words: Word[] = [];
   let pos = 0;
   for (const text of sentence.split(' ')) {
@@ -143,10 +155,11 @@ export function verdictWords(result: TraceResult): Word[] {
     pos += text.length + 1;
     if (text === '') continue;
     const end = start + text.length;
+    const group = ranges.findIndex(([a, b]) => start < b && end > a);
     words.push({
       text,
       isName: from >= 0 && start < to && end > from,
-      keep: oddsFrom >= 0 && start < oddsTo && end > oddsFrom,
+      keep: group >= 0 ? group : null,
     });
   }
   return words;

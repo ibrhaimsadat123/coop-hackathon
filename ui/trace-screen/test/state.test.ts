@@ -109,7 +109,19 @@ describe('decoder strings are shown verbatim', () => {
     const words = verdictWords(r);
     expect(words.map((w) => w.text).join(' ')).toBe(sentence);
     expect(words.filter((w) => w.isName).map((w) => w.text)).toEqual(['Board', 'member', '3.']);
-    expect(words.filter((w) => w.keep).map((w) => w.text)).toEqual(['1', 'in', '1,000,000,000.']);
+    expect(words.filter((w) => w.keep !== null && !w.isName).map((w) => w.text)).toEqual(['1', 'in', '1,000,000,000.']);
+    expect(new Set(words.filter((w) => w.isName).map((w) => w.keep)).size).toBe(1);
+  });
+
+  it('keeps each shortlist name whole, as its own group, without changing the text', () => {
+    const sentence = 'Not enough evidence to name one copy. Possible copies: Board member 2, Outside counsel.';
+    const r = result({ verdict: 'shortlist', candidates: [cand('Board member 2'), cand('Outside counsel'), cand('Auditor')], text: { verdict: sentence } });
+    const words = verdictWords(r);
+    expect(words.map((w) => w.text).join(' ')).toBe(sentence);
+    expect(words.some((w) => w.isName)).toBe(false);
+    const groups = new Map<number, string[]>();
+    for (const w of words) if (w.keep !== null) groups.set(w.keep, [...(groups.get(w.keep) ?? []), w.text]);
+    expect([...groups.values()]).toEqual([['Board', 'member', '2,'], ['Outside', 'counsel.']]);
   });
 
   it('flags nothing when no copy is named', () => {

@@ -450,7 +450,7 @@ body {
 
 .stage-grid {
   display: grid;
-  /* About 36/64 inside the 960 page, so the verdict column holds the sentence to two lines. */
+  /* About 36/64 inside the 960 page. At 1920 the named and shortlist verdicts take 3 balanced lines. */
   grid-template-columns: minmax(0, 36fr) minmax(0, 64fr);
   grid-template-rows: auto 1fr;
   gap: 0 32px;

@@ -302,10 +302,11 @@ function VerdictSentence({ words, t, animate }: { words: Word[]; t: number; anim
     const out: ReactNode[] = [];
     for (let i = 0; i < ws.length; i++) {
       if (i > 0) out.push(' ');
-      if (ws[i]!.keep) {
+      const g = ws[i]!.keep;
+      if (g !== null) {
         const group: ReactNode[] = [];
         let j = i;
-        for (; j < ws.length && ws[j]!.keep; j++) {
+        for (; j < ws.length && ws[j]!.keep === g; j++) {
           if (j > i) group.push(' ');
           group.push(word(ws[j]!, j));
         }
