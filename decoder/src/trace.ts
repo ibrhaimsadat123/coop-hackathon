@@ -5,6 +5,7 @@
  */
 import { align } from './align.js';
 import { codeword, usableFamilies, type Candidate, type CandidateId, type Codeword } from './codeword.js';
+import { normalize } from './normalize.js';
 import { sentencesStillNeeded } from './reach.js';
 import { checkSlots, readableFamilies } from './readable.js';
 import { score, type CandidateScore, type Score } from './score.js';
@@ -16,9 +17,19 @@ export interface TraceCandidate extends CandidateScore {
   name: string;
 }
 
-export interface TraceResult extends Score {
-  /** Sorted by falseMatch ascending; for a shortlist, only its members. Each row carries its display name. */
+/** The sentence the verdict gives when the paste is the author's own original text. */
+export const ORIGINAL_VERDICT = 'This is the original, unmarked text';
+
+export interface TraceResult extends Omit<Score, 'verdict'> {
+  /** Score's three verdicts, plus 'original': the paste is the author's own text, so no copy is implicated. */
+  verdict: Score['verdict'] | 'original';
+  /**
+   * Sorted by falseMatch ascending; for a shortlist, only its members. Each row carries its display name.
+   * A candidate with no marks read from the paste (0 of 0) is never listed: it is counted in `unjudged`.
+   */
   candidates: TraceCandidate[];
+  /** How many candidates could not be judged because no marks were read from the paste. Always 0 for 'original'. */
+  unjudged: number;
   /** total: slots in usable families (the ones that can carry a mark); found and setAside as in Score. */
   slots: { total: number; found: number; setAside: number };
   /** Whole sentences of leaked text still needed to name one candidate; 0 if named or if more text cannot help. */
@@ -29,6 +40,8 @@ export interface TraceResult extends Score {
     gap: string;
     moreText: string;
     disclaimer: 'Evidence, not proof.';
+    /** "N viewers can't be judged from this paste." ("1 viewer ..." for one); null when unjudged is 0. */
+    unjudged: string | null;
   };
 }
 
@@ -118,6 +131,16 @@ function displayNames(candidates: Candidate[]): Map<CandidateId, string> {
   return out;
 }
 
+/** Optional settings for trace. */
+export interface TraceOptions {
+  /**
+   * The candidate count the capacity meter was given (issued copies, or the expected audience if
+   * larger). The "more sentences" figure then uses max(candidates.length, candidateCount), so trace
+   * and the meter show the same number. Throws RangeError if negative or not finite.
+   */
+  candidateCount?: number;
+}
+
 export function trace(
   text: string,
   slots: Slot[],
@@ -125,7 +148,12 @@ export function trace(
   key: Uint8Array,
   blockVersionId: string,
   candidates: Candidate[],
+  options?: TraceOptions,
 ): TraceResult {
+  const given = options?.candidateCount;
+  if (given !== undefined && (!Number.isFinite(given) || given < 0)) {
+    throw new RangeError(`trace: candidateCount must be a number of 0 or more, got ${given}`);
+  }
   checkSlots(text, slots);
   const ids = candidates.map((c) => c.id);
   const dup = ids.find((id, i) => ids.indexOf(id) !== i);
@@ -135,9 +163,38 @@ export function trace(
   const codewords = new Map<CandidateId, Codeword>(
     ids.map((id) => [id, codeword(key, id, blockVersionId, slots)]),
   );
-  const result = score(slots, align(text, slots, pasted), codewords);
+  const observed = align(text, slots, pasted);
+  const result = score(slots, observed, codewords);
+  const usableIdx = [...usableFamilies(slots).values()].flat();
+  const usable = usableIdx.length;
 
-  const usable = [...usableFamilies(slots).values()].reduce((n, idx) => n + idx.length, 0);
+  // The author's own text: a whole copy of it, or a contiguous part that shows at least one readable
+  // mark in its original form and none in another form. A part of a viewer copy that happens to
+  // hold only original-form marks cannot be told from the original, so it is called the original too.
+  const flat = normalize(pasted);
+  const readOriginal = usableIdx.filter((i) => observed[i] === slots[i]!.original).length;
+  const readOther = observed.some((o, i) => o !== null && o !== slots[i]!.original);
+  if (flat !== '' && normalize(text).includes(flat) && readOriginal >= 1 && !readOther) {
+    return {
+      ...result,
+      verdict: 'original',
+      named: null,
+      gapToRunnerUp: null,
+      candidates: [],
+      unjudged: 0,
+      slots: { total: usable, found: result.found, setAside: result.setAside },
+      moreSentencesNeeded: 0,
+      text: {
+        verdict: ORIGINAL_VERDICT,
+        evidence: 'Every mark read from the pasted text is in its original form, so no copy is implicated.',
+        gap: 'No copy was compared.',
+        moreText: 'No more text is needed.',
+        disclaimer: 'Evidence, not proof.',
+        unjudged: null,
+      },
+    };
+  }
+
   const kept = result.found - result.setAside;
   // How much more of the leak is needed comes from reach.ts, the same function and the same
   // figures as the capacity meter: an empty paste needs exactly the meter's number of sentences.
@@ -147,13 +204,18 @@ export function trace(
       : sentencesStillNeeded(
           readableFamilies(text, slots),
           Math.max(1, countSentences(text)),
-          candidates.length,
+          Math.max(candidates.length, given === undefined ? 0 : Math.floor(given)),
           kept,
           countSentences(pasted),
         );
 
-  const best = result.candidates[0];
-  const runner = result.candidates[1];
+  // A candidate with no marks read (0 of 0) is not a suspect: it is only counted.
+  const shown = result.candidates.filter((c) => c.found > 0);
+  const unjudged = result.candidates.length - shown.length;
+  const unjudgedText =
+    unjudged === 0 ? null : `${unjudged} ${unjudged === 1 ? 'viewer' : 'viewers'} can't be judged from this paste.`;
+  const best = shown[0];
+  const runner = shown[1];
   const readNothing = kept === 0;
 
   let verdict: string;
@@ -162,7 +224,7 @@ export function trace(
     verdict = `Named: ${who(result.named)}. The odds of a wrong match are ${best.text.odds}.`;
     evidence = `${who(best.candidateId)}: ${best.text.matched}, odds of a wrong match ${best.text.odds}.`;
   } else if (result.verdict === 'shortlist') {
-    verdict = `Not enough evidence to name one copy. Possible copies: ${result.candidates.map((c) => who(c.candidateId)).join(', ')}.`;
+    verdict = `Not enough evidence to name one copy. Possible copies: ${shown.map((c) => who(c.candidateId)).join(', ')}.`;
     evidence = `Best match: ${best!.text.matched}, odds of a wrong match ${best!.text.odds}. Not enough to name one copy.`;
   } else {
     verdict =
@@ -183,7 +245,9 @@ export function trace(
     ? result.verdict === 'inconclusive'
       ? 'No copy stands out from the others.'
       : `Next closest: ${who(runner.candidateId)}, ${runner.text.matched}, odds of a wrong match ${runner.text.odds}.`
-    : candidates.length < 2
+    : unjudged > 0
+      ? 'No copy could be compared.'
+      : candidates.length < 2
       ? 'There is no other candidate to compare with.'
       : 'No other copy comes close.';
 
@@ -198,9 +262,10 @@ export function trace(
 
   return {
     ...result,
-    candidates: result.candidates.map((c) => ({ ...c, name: who(c.candidateId) })),
+    candidates: shown.map((c) => ({ ...c, name: who(c.candidateId) })),
+    unjudged,
     slots: { total: usable, found: result.found, setAside: result.setAside },
     moreSentencesNeeded: more ?? 0,
-    text: { verdict, evidence, gap, moreText, disclaimer: 'Evidence, not proof.' },
+    text: { verdict, evidence, gap, moreText, disclaimer: 'Evidence, not proof.', unjudged: unjudgedText },
   };
 }

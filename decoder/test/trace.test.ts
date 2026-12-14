@@ -172,7 +172,8 @@ describe('trace', () => {
     expect(r.verdict).toBe('inconclusive');
     expect(r.named).toBeNull();
     expect(r.slots.found).toBe(0);
-    expect(r.candidates).toHaveLength(cands.length);
+    expect(r.candidates).toHaveLength(0);
+    expect(r.unjudged).toBe(cands.length);
     expect(r.moreSentencesNeeded).toBeGreaterThan(0);
   });
 
@@ -277,7 +278,7 @@ describe('candidates and names', () => {
   const copy = (c: Candidate): string => copyOf(c.id);
 
   /** Every ready-made string in a result, in one list. */
-  const strings = (r: ReturnType<typeof run>): string[] => Object.values(r.text);
+  const strings = (r: ReturnType<typeof run>): string[] => Object.values(r.text).filter((x): x is string => x !== null);
 
   it('names the candidate by id and writes the name, never the id, in every string', () => {
     const r = run(copy(mixed[2]!), mixed);
@@ -310,12 +311,12 @@ describe('candidates and names', () => {
         for (const c of mixed) expect(str).not.toContain(c.id);
       }
       // Where a sentence speaks of a candidate, it uses the name.
-      if (r.verdict !== 'inconclusive') {
+      if (r.verdict === 'named' || r.verdict === 'shortlist') {
         const shown = mixed.find((m) => m.id === r.candidates[0]!.candidateId)!.name;
         expect(r.text.verdict).toContain(shown);
       }
     }
-    expect([...seen].sort()).toEqual(['inconclusive', 'named', 'shortlist']);
+    expect([...seen].sort()).toEqual(['inconclusive', 'named', 'original', 'shortlist']);
   });
 
   it('writes every candidate of a shortlist by name', () => {
@@ -547,6 +548,8 @@ describe('trace and the meter give one answer', () => {
             expect(r.moreSentencesNeeded).toBe(0);
             continue;
           }
+          // a part holding only original-form marks cannot be told from the original (see trace-display tests)
+          if (r.verdict === 'original') continue;
           checked++;
           expect(countSentences(pasted) + r.moreSentencesNeeded, `${n} candidates, ${len} sentences from ${from}`).toBeGreaterThanOrEqual(x);
         }

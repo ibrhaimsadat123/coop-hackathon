@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import * as api from '../src/index.js';
-import type { Candidate, CandidateId, CapacityReport, Codeword, Slot, TraceResult } from '../src/index.js';
+import type { Candidate, CandidateId, CapacityReport, Codeword, Slot, TraceOptions, TraceResult } from '../src/index.js';
 
 /** PLAN.md, "Shared contracts". If this file stops compiling, the contract and the code have drifted. */
 describe('public entry point', () => {
@@ -23,11 +23,12 @@ describe('public entry point', () => {
         key: Uint8Array,
         blockVersionId: string,
         candidates: Candidate[],
+        options?: TraceOptions,
       ) => TraceResult
     >();
     expectTypeOf(api.candidateIdForLabel).toEqualTypeOf<(label: string) => CandidateId>();
     expect(api.candidateIdForLabel.length).toBe(1);
-    expect([api.findSlots.length, api.capacity.length, api.codeword.length, api.render.length, api.trace.length]).toEqual([1, 3, 4, 3, 6]);
+    expect([api.findSlots.length, api.capacity.length, api.codeword.length, api.render.length, api.trace.length]).toEqual([1, 3, 4, 3, 7]);
   });
 
   it('builds label ids without regard to case or spacing', () => {
