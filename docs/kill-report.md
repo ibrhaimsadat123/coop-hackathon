@@ -37,6 +37,8 @@ Why 5% hurts: when a leak pushes the content family, both content halves are set
 | Leaker among the candidates, 1.2%, 100,000 runs | **0** | Under 3 in 100,000 (rule of three, 95%) |
 | Leaker among the candidates, 5%, 100,000 runs | 0 | Under 3 in 100,000 |
 
+**Identical or nearly identical copies.** Two copies can come out identical or nearly identical. Trace then returns both as a shortlist, never one wrong name. The chance that any 2 of 10 viewers' copies are within 2 marks of each other: about 1 in 16 billion on the demo document, and about 1 in 7,200 on the shortest text the meter accepts (exactly identical: about 1 in 580,000). A copy is never identical to the original: codeword() draws again in that case (#37).
+
 Not a kill item, reported alongside as agreed. With the leaker left out of the candidates, an innocent was named 3 times in 100,000 at 1.2% and once at 5%. This is the expected size given the 1-in-100,000 naming line: about 1 in 100,000 per trace, with chance variation.
 
 ## 3. Forge
