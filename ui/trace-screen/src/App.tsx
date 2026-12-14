@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isForge, loadDemo, traceLeak } from './api.js';
-import { Controls } from './Controls.js';
+import { Controls, DEMO_SECTION_NAME } from './Controls.js';
 import { HowWeKnow } from './HowWeKnow.js';
 import { Stage, type Status } from './Stage.js';
 import { resultText } from './state.js';
@@ -236,6 +236,7 @@ export function App() {
         }}
       >
         <label htmlFor="pasted">Leaked text</label>
+        <div className="paste-box">
         <textarea
           id="pasted"
           value={pasted}
@@ -250,6 +251,7 @@ export function App() {
             }
           }}
         />
+        </div>
         <div className="paste-row">
           <button type="submit" className="btn btn-primary" disabled={locked || pasted.trim() === ''}>
             Trace
@@ -273,7 +275,7 @@ export function App() {
 
       {status === 'done' && response && <HowWeKnow response={response} open={howOpen} onToggle={setHowOpen} />}
 
-      <Controls viewLog={viewLog} demo={!isForge} onDeleteEverything={deleteEverything} />
+      <Controls viewLog={viewLog} demo={!isForge} sectionName={DEMO_SECTION_NAME} onDeleteEverything={deleteEverything} />
     </div>
   );
 }

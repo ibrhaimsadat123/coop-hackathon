@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { stateLabel, stepsFor, survivorsOf, toneOf, verdictNotes, verdictWords, type Word } from './state.js';
 import { STEP_COUNT, T, WAIT_FOR_RESULT_AT, ringProgress, stepState, stepTick } from './timeline.js';
 import type { TraceResponse } from './types.js';
@@ -33,7 +33,8 @@ export function Stage(props: StageProps) {
   const waiting = status === 'scanning' && response === null && t >= WAIT_FOR_RESULT_AT;
   const tone = result && revealed ? toneOf(result) : undefined;
 
-  const running = status === 'scanning' ? '[ SCANNING ]' : status === 'done' ? '[ VERDICT ]' : status === 'error' ? '[ STOPPED ]' : '[ READY ]';
+  // The running label turns to the verdict at the reveal, in the state colour (never beside purple).
+  const running = revealed ? '[ VERDICT ]' : status === 'scanning' ? '[ SCANNING ]' : status === 'error' ? '[ STOPPED ]' : '[ READY ]';
 
   // Which copies stay lit after the subtraction.
   const survivors = result && response && t >= T.dimAt ? survivorsOf(response) : null;
@@ -78,7 +79,7 @@ export function Stage(props: StageProps) {
                     <span className="step-dot" aria-hidden="true" />
                     <span className="step-label mono">
                       <span className="step-n">{s.n}</span>
-                      <span>{s.label}</span>
+                      <span>{st === 'active' ? `${s.active}\u2026` : s.label}</span>
                     </span>
                     <span className="step-outcome mono">
                       <Tick />
@@ -91,7 +92,11 @@ export function Stage(props: StageProps) {
             {current !== null && (
               <p className="step-current mono" aria-hidden="true">
                 <span className="step-n">{steps[current]!.n}</span>
-                <span>{steps[current]!.label}</span>
+                <span>
+                  {status === 'scanning' && stepState(current, t) === 'active'
+                    ? `${steps[current]!.active}\u2026`
+                    : steps[current]!.label}
+                </span>
                 {(status === 'done' || stepState(current, t) === 'done') && (
                   <span className="step-outcome">{steps[current]!.outcome}</span>
                 )}
@@ -153,6 +158,9 @@ export function Stage(props: StageProps) {
               </div>
               <div className="ring-caption">
                 <span className="mono">Marks read</span>
+                {result && (status === 'scanning' || status === 'done') && (
+                  <span className="mono state-label">{stateLabel(result)}</span>
+                )}
                 {result && result.slots.setAside > 0 && status === 'done' && (
                   <span className="mono">{result.slots.setAside} set aside</span>
                 )}
@@ -162,6 +170,9 @@ export function Stage(props: StageProps) {
               </div>
             </div>
 
+          </div>
+
+          <div className="verdict-block">
             {status === 'idle' && <p className="verdict-idle">Paste a leaked passage, then press Trace.</p>}
             {status === 'error' && (
               <p className="stage-error" role="alert">
@@ -170,7 +181,6 @@ export function Stage(props: StageProps) {
             )}
             {result && (status === 'scanning' || status === 'done') && (
               <>
-                <span className="state-label mono">[ {stateLabel(result)} ]</span>
                 <VerdictSentence
                   words={verdictWords(result)}
                   t={t}
@@ -282,15 +292,35 @@ function VerdictSentence({ words, t, animate }: { words: Word[]; t: number; anim
 
   const lit = !animate || t >= T.nameAt;
   const cls = `verdict${lit ? ' is-named-lit' : ''}`;
-  const renderWords = (ws: Word[]) =>
-    ws.map((w, i) => (
-      <span key={i}>
-        {i > 0 && ' '}
-        <span data-w className={w.isName ? 'w-name' : undefined}>
-          {w.text}
-        </span>
-      </span>
-    ));
+  const word = (w: Word, key: number) => (
+    <span key={key} data-w className={w.isName ? 'w-name' : undefined}>
+      {w.text}
+    </span>
+  );
+  // Consecutive words of the odds phrase share one nowrap span, so "1 in N" never splits.
+  const renderWords = (ws: Word[]) => {
+    const out: ReactNode[] = [];
+    for (let i = 0; i < ws.length; i++) {
+      if (i > 0) out.push(' ');
+      if (ws[i]!.keep) {
+        const group: ReactNode[] = [];
+        let j = i;
+        for (; j < ws.length && ws[j]!.keep; j++) {
+          if (j > i) group.push(' ');
+          group.push(word(ws[j]!, j));
+        }
+        out.push(
+          <span key={`k${i}`} className="w-keep">
+            {group}
+          </span>,
+        );
+        i = j - 1;
+      } else {
+        out.push(word(ws[i]!, i));
+      }
+    }
+    return out;
+  };
 
   if (animate && lines) {
     return (

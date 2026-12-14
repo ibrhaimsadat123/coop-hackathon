@@ -1,6 +1,9 @@
 import { useRef, useState } from 'react';
 import type { ViewLogRow } from './types.js';
 
+/** The demo section's name, which Delete everything asks the author to type. */
+export const DEMO_SECTION_NAME = 'Board memo: Alder Components';
+
 /**
  * The privacy controls: the two switches, the view log, Delete everything and the retention line.
  * Calm and constant: nothing here animates. In the demo the switches and the log are demo state.
@@ -8,15 +11,20 @@ import type { ViewLogRow } from './types.js';
 export function Controls({
   viewLog,
   demo,
+  sectionName,
   onDeleteEverything,
 }: {
   viewLog: ViewLogRow[];
   demo: boolean;
+  /** What the author must type to enable Delete. */
+  sectionName: string;
   onDeleteEverything: () => void;
 }) {
   const [siteOn, setSiteOn] = useState(true);
   const [sectionOn, setSectionOn] = useState(true);
+  const [typed, setTyped] = useState('');
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const confirmed = typed.trim().toLowerCase() === sectionName.trim().toLowerCase();
 
   return (
     <section className="controls" aria-labelledby="controls-title">
@@ -41,7 +49,9 @@ export function Controls({
             <tbody>
               {viewLog.map((row) => (
                 <tr key={row.accountId + row.time}>
-                  <td>{row.accountId}</td>
+                  <td>
+                    <AccountId id={row.accountId} />
+                  </td>
                   <td>{row.version}</td>
                   <td>{row.time}</td>
                 </tr>
@@ -56,7 +66,14 @@ export function Controls({
 
       <p className="retention">Viewing records and saved traces are deleted after 90 days.</p>
 
-      <button type="button" className="btn btn-danger" onClick={() => dialogRef.current?.showModal()}>
+      <button
+        type="button"
+        className="btn btn-danger"
+        onClick={() => {
+          setTyped('');
+          dialogRef.current?.showModal();
+        }}
+      >
         Delete everything
       </button>
 
@@ -68,14 +85,26 @@ export function Controls({
               ? 'In this demo, this clears the demo view log and the current trace. It cannot be undone.'
               : 'This deletes the view log and saved traces for this section. It cannot be undone.'}
           </p>
+          <label htmlFor="confirm-name">
+            Type the section name, {sectionName}, to confirm
+          </label>
+          <input
+            id="confirm-name"
+            value={typed}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(e) => setTyped(e.target.value)}
+            autoFocus
+          />
           <div className="actions">
-            <button type="submit" className="btn btn-quiet" value="cancel" autoFocus>
+            <button type="submit" className="btn btn-quiet" value="cancel">
               Cancel
             </button>
             <button
               type="submit"
               className="btn btn-danger-bold"
               value="delete"
+              disabled={!confirmed}
               onClick={() => onDeleteEverything()}
             >
               Delete everything
@@ -84,6 +113,19 @@ export function Controls({
         </form>
       </dialog>
     </section>
+  );
+}
+
+/** An account ID may break after its site prefix ("712020:"), never mid-ID. */
+function AccountId({ id }: { id: string }) {
+  const at = id.indexOf(':');
+  if (at < 0) return <>{id}</>;
+  return (
+    <>
+      {id.slice(0, at + 1)}
+      <wbr />
+      <span className="nowrap">{id.slice(at + 1)}</span>
+    </>
   );
 }
 

@@ -21,7 +21,7 @@ export function stateLabel(result: TraceResult): string {
     case 'inconclusive':
       return 'INCONCLUSIVE';
     case 'original':
-      return 'ORIGINAL';
+      return 'ORIGINAL TEXT';
   }
 }
 
@@ -29,6 +29,8 @@ export interface Step {
   n: string;
   /** What the decoder does at this step, in mono uppercase. */
   label: string;
+  /** The same step narrated while it runs. */
+  active: string;
   /** The real outcome, shown once the step ticks. */
   outcome: string;
 }
@@ -46,26 +48,31 @@ export function stepsFor(response: TraceResponse | null, copyCount: number): Ste
     {
       n: '01',
       label: 'NORMALISE THE PASTE',
+      active: 'NORMALISING THE PASTE',
       outcome: response ? `${response.pastedCharacters} CHARACTERS` : '',
     },
     {
       n: '02',
       label: 'READ THE MARKS',
+      active: 'READING THE MARKS',
       outcome: r ? marksOutcome(r) : '',
     },
     {
       n: '03',
       label: 'CHECK AGAINST THE ORIGINAL',
+      active: 'CHECKING AGAINST THE ORIGINAL',
       outcome: r ? originalOutcome(r) : '',
     },
     {
       n: '04',
       label: copies > 0 ? `COMPARE ${copies} COPIES` : 'COMPARE THE COPIES',
+      active: copies > 0 ? `COMPARING ${copies} COPIES` : 'COMPARING THE COPIES',
       outcome: r ? compareOutcome(r, copies) : '',
     },
     {
       n: '05',
       label: 'CHECK THE NAMING LINE',
+      active: 'CHECKING THE NAMING LINE',
       outcome: r ? namingOutcome(r) : '',
     },
   ];
@@ -110,6 +117,8 @@ export interface Word {
   text: string;
   /** Part of the named copy's name inside the verdict sentence. */
   isName: boolean;
+  /** Part of the "1 in N" odds phrase, which is kept on one line. */
+  keep: boolean;
 }
 
 /**
@@ -123,13 +132,22 @@ export function verdictWords(result: TraceResult): Word[] {
   const name = result.verdict === 'named' ? result.candidates[0]?.name : undefined;
   const from = name ? sentence.indexOf(name) : -1;
   const to = from + (name?.length ?? 0);
+  // The odds phrase as the decoder wrote it ("1 in 1,000,000,000."), found in the rendered text.
+  const odds = /1 in [\d,.]*\d\.?/.exec(sentence);
+  const oddsFrom = odds ? odds.index : -1;
+  const oddsTo = odds ? odds.index + odds[0].length : -1;
   const words: Word[] = [];
   let pos = 0;
   for (const text of sentence.split(' ')) {
     const start = pos;
     pos += text.length + 1;
     if (text === '') continue;
-    words.push({ text, isName: from >= 0 && start < to && start + text.length > from });
+    const end = start + text.length;
+    words.push({
+      text,
+      isName: from >= 0 && start < to && end > from,
+      keep: oddsFrom >= 0 && start < oddsTo && end > oddsFrom,
+    });
   }
   return words;
 }

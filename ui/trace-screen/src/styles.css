@@ -45,8 +45,14 @@
   --lt-shadow-raised: var(--ds-shadow-raised, 0px 1px 1px #1e1f2140, 0px 0px 1px #1e1f214f);
   --lt-shadow-overlay: var(--ds-shadow-overlay, 0px 8px 12px #1e1f2126, 0px 0px 1px #1e1f214f);
 
-  --lt-font-sans: var(--ds-font-family-body, "Atlassian Sans", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Ubuntu, "Helvetica Neue", sans-serif);
-  --lt-font-mono: var(--ds-font-family-code, "Atlassian Mono", ui-monospace, "SFMono-Regular", "Cascadia Mono", "Segoe UI Mono", Consolas, Menlo, monospace);
+  /*
+   * Fonts: the host's token stacks first. Atlassian Sans and Mono are not bundled (no package with a
+   * licence that clearly allows it), and nothing loads from a CDN. The fallbacks are chosen to sit
+   * closest to them: the platform UI sans (San Francisco, Segoe UI Variable, Roboto), each with a
+   * true italic, and the platform code mono (SF Mono, Cascadia Mono, Roboto Mono).
+   */
+  --lt-font-sans: var(--ds-font-family-body, "Atlassian Sans", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Roboto, Ubuntu, "Helvetica Neue", sans-serif);
+  --lt-font-mono: var(--ds-font-family-code, "Atlassian Mono", ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace);
 
   --lt-dur-tick: var(--ds-duration-short, 150ms);
   --lt-dur-step: var(--ds-duration-long, 250ms);
@@ -157,6 +163,13 @@ body {
   padding: 0 24px 64px;
 }
 
+/* Wide screens (the 1080p recording): more room so the verdict sentence holds to two lines. */
+@media (min-width: 1280px) {
+  .page {
+    max-width: 1120px;
+  }
+}
+
 /* ---------- dev bar (standalone only) ---------- */
 
 .devbar {
@@ -265,31 +278,41 @@ body {
   color: var(--lt-text-subtle);
 }
 
+.paste-box {
+  padding: 8px 4px 8px 12px;
+  background: var(--lt-input);
+  border: 1px solid var(--lt-hairline-bold);
+  border-radius: 6px;
+}
+
+.paste-box:focus-within {
+  outline: 2px solid var(--lt-focus);
+  outline-offset: -1px;
+  border-color: transparent;
+}
+
+/* The box holds whole lines only (4 x 20px), so no line is ever cut mid-glyph. */
 .paste textarea {
   display: block;
   width: 100%;
-  height: 104px;
+  height: 80px;
+  min-height: 40px;
   resize: vertical;
-  padding: 8px 12px;
+  padding: 0 8px 0 0;
+  margin: 0;
   font: inherit;
   font-size: 0.875rem;
   line-height: 1.25rem;
   color: var(--lt-text);
-  background: var(--lt-input);
-  border: 1px solid var(--lt-hairline-bold);
-  border-radius: 6px;
+  background: transparent;
+  border: 0;
+  outline: none;
   caret-color: var(--lt-text);
   scrollbar-color: var(--lt-hairline-bold) var(--lt-input);
 }
 
 .paste textarea::placeholder {
   color: var(--lt-text-faint);
-}
-
-.paste textarea:focus-visible {
-  outline: 2px solid var(--lt-focus);
-  outline-offset: -1px;
-  border-color: transparent;
 }
 
 .paste-row {
@@ -427,14 +450,31 @@ body {
   color: var(--lt-scan);
 }
 
-.stage[data-status="done"] .stage-head .running {
+.stage.is-revealed .stage-head .running {
   color: var(--tone);
 }
 
 .stage-grid {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  gap: 32px 48px;
+  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: 0 40px;
+}
+
+.left {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+
+.readout {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.verdict-block {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
 }
 
 /* steps */
@@ -465,7 +505,7 @@ body {
   transform: scaleY(0);
 }
 
-.stage[data-status="done"] .steps-fill {
+.stage.is-revealed .steps-fill {
   background: var(--lt-hairline-bold);
 }
 
@@ -649,6 +689,10 @@ body {
   stroke: var(--lt-scan-fill);
 }
 
+.stage.is-revealed .ring-scan {
+  opacity: 0;
+}
+
 .ring-tone {
   stroke: var(--tone-fill);
   opacity: 0;
@@ -690,9 +734,7 @@ body {
   color: var(--lt-text);
 }
 
-.state-label {
-  display: block;
-  margin-bottom: 12px;
+.ring-caption .state-label {
   color: var(--tone);
   opacity: 0;
   transition: opacity 200ms var(--lt-ease-inout);
@@ -709,16 +751,23 @@ body {
   font-weight: 500;
   letter-spacing: -0.012em;
   color: var(--lt-text);
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 
+.verdict .w-keep {
+  white-space: nowrap;
+}
+
+/* Focus by type: the name is dim and italic, then full contrast and roman. */
 .verdict .w-name {
   font-weight: 653;
+  font-style: italic;
   opacity: 0.35;
   transition: opacity 300ms var(--lt-ease-settle);
 }
 
 .verdict.is-named-lit .w-name {
+  font-style: normal;
   opacity: 1;
 }
 
@@ -988,7 +1037,6 @@ body {
 
 .log td:first-child {
   white-space: normal;
-  word-break: break-all;
 }
 
 .log-wrap {
@@ -1047,6 +1095,35 @@ dialog.confirm p {
   color: var(--lt-text-subtle);
 }
 
+dialog.confirm label {
+  display: block;
+  margin: 0 0 8px;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 653;
+  color: var(--lt-text-subtle);
+}
+
+dialog.confirm input {
+  display: block;
+  width: 100%;
+  margin: 0 0 24px;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--lt-text);
+  background: var(--lt-input);
+  border: 1px solid var(--lt-hairline-bold);
+  border-radius: 4px;
+}
+
+dialog.confirm input:focus-visible {
+  outline: 2px solid var(--lt-focus);
+  outline-offset: -1px;
+  border-color: transparent;
+}
+
 dialog.confirm .actions {
   justify-content: flex-end;
   margin: 0;
@@ -1065,10 +1142,13 @@ dialog.confirm .actions {
 
   .stage-grid {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
     gap: 24px;
   }
 
-  .left {
+  .left,
+  .readout,
+  .verdict-block {
     display: contents;
   }
 
@@ -1080,8 +1160,13 @@ dialog.confirm .actions {
     order: 1;
   }
 
-  .readout {
+  .ring-row {
     order: 2;
+    margin-bottom: 0;
+  }
+
+  .verdict-block > * {
+    order: 4;
   }
 
   .devbar .push {
@@ -1164,4 +1249,8 @@ html[data-motion="reduce"] .stage.is-settled .stage-body {
 @keyframes lt-fade {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+
+.nowrap {
+  white-space: nowrap;
 }

@@ -45,7 +45,7 @@ describe('state labels', () => {
     expect(stateLabel(result({ verdict: 'named' }))).toBe('NAMED');
     expect(stateLabel(result({ verdict: 'shortlist' }))).toBe('SHORTLIST');
     expect(stateLabel(result({ verdict: 'inconclusive' }))).toBe('INCONCLUSIVE');
-    expect(stateLabel(result({ verdict: 'original' }))).toBe('ORIGINAL');
+    expect(stateLabel(result({ verdict: 'original' }))).toBe('ORIGINAL TEXT');
     for (const v of ['named', 'shortlist', 'inconclusive', 'original'] as const) {
       expect(stateLabel(result({ verdict: v }))).not.toMatch(/CONFIRM|MATCH|GUILTY|CAUGHT/);
     }
@@ -60,6 +60,7 @@ describe('steps', () => {
     expect(steps[0]!.outcome).toBe('5762 CHARACTERS');
     expect(steps[1]!.outcome).toBe('54 / 55 READ, 2 SET ASIDE');
     expect(steps[3]!.label).toBe('COMPARE 4 COPIES');
+    expect(steps[3]!.active).toBe('COMPARING 4 COPIES');
     expect(steps[3]!.outcome).toBe('4 SCORED');
     expect(steps[4]!.outcome).toBe('MET');
   });
@@ -108,6 +109,7 @@ describe('decoder strings are shown verbatim', () => {
     const words = verdictWords(r);
     expect(words.map((w) => w.text).join(' ')).toBe(sentence);
     expect(words.filter((w) => w.isName).map((w) => w.text)).toEqual(['Board', 'member', '3.']);
+    expect(words.filter((w) => w.keep).map((w) => w.text)).toEqual(['1', 'in', '1,000,000,000.']);
   });
 
   it('flags nothing when no copy is named', () => {
