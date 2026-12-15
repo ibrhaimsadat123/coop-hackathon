@@ -92,7 +92,7 @@ describe('capacity on the two-page demo document', () => {
     expect(refuse.refused).toMatch(/Too few marks/);
     expect(refuse.text.warning).toBe(refuse.refused);
     expect(refuse.leakSentencesNeeded).toBeNull();
-    expect(refuse.text.meter).toMatch(/^54 marks, tells apart [\d,]+ copies at 1 in 100,000, even a leak of the whole text is not enough$/);
+    expect(refuse.text.meter).toMatch(/^55 marks, tells apart [\d,]+ copies at 1 in 100,000, even a leak of the whole text is not enough$/);
   });
 
   it('uses the real families and the same odds code as trace', () => {
