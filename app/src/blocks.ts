@@ -514,7 +514,8 @@ export async function traceVersions(
       const result = trace(text, slots, pasted, key, blockVersionId(localId, n), candidates);
       if (!best || stronger(result, best.result)) best = { version: n, result };
     } catch (e) {
-      if (only) throw e;
+      // A re-run skips a failing version quietly, as the first run did, so a saved trace stays readable.
+      if (only) continue;
       console.error(`trace failed for version ${n}`, e);
     }
   }

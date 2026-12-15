@@ -64,7 +64,8 @@ async function savedTraces(store: Store, section?: string) {
   for (const { key, value } of await store.listByPrefix<SavedTrace>(prefix)) {
     if (typeof value?.traceId !== "string" || typeof value.time !== "string") continue;
     const { traceId, time } = value;
-    if (!traceId || traceId.includes(":") || !Number.isFinite(Date.parse(time)) || !Array.isArray(value.candidates)) continue;
+    if (!traceId || traceId.includes(":") || !Number.isFinite(Date.parse(time)) || !Array.isArray(value.candidates) ||
+      !value.candidates.every((c) => typeof c?.version === "number" && Array.isArray(c.ids) && c.ids.every((id) => typeof id === "string"))) continue;
     const localId = key.slice("block:".length, -`:traces:${time}:${traceId}`.length);
     if (!localId || (section && section !== localId) || key !== keys.trace(localId, time, traceId)) continue;
     traces.push({ localId, saved: value });
