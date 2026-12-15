@@ -222,7 +222,7 @@ leaker at 1 in 100,000.
 
 **TraceResult** is the only source of numbers. It holds:
 
-- `verdict`: `named` | `shortlist` | `inconclusive` | `original` (the paste is the author's own unmarked text: verdict text "This is the original, unmarked text", no candidates listed; given when the whole original is pasted, or when the original, scored as an extra pseudo-candidate, would be Named under the usual rule)
+- `verdict`: `named` | `shortlist` | `inconclusive` | `original` (the paste is the author's own unmarked text: verdict text "This is the original, unmarked text.", no candidates listed; given when the whole original is pasted, or when the original, scored as an extra pseudo-candidate, would be Named under the usual rule)
 - `text.matchesOriginal`: one line (`MATCHES_ORIGINAL`) when every mark read matches the original but too few were read to call it the original; null otherwise
 - `unjudged` and `text.unjudged`: candidates with no marks read from the paste are not listed; the string is "N viewers can't be judged from this paste." (null when none)
 - slot counts: in the block, found in the paste, and set aside as missing
