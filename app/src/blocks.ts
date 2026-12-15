@@ -25,8 +25,12 @@ import {
 export interface Store {
   get<T>(key: string): Promise<T | undefined>;
   set<T>(key: string, value: T): Promise<void>;
+  /** Delete a plain value. */
+  delete(key: string): Promise<void>;
   getSecret<T>(key: string): Promise<T | undefined>;
   setSecret<T>(key: string, value: T): Promise<void>;
+  /** Delete a secret value. */
+  deleteSecret(key: string): Promise<void>;
   /** Every entry whose key starts with prefix. */
   listByPrefix<T>(prefix: string): Promise<{ key: string; value: T }[]>;
 }

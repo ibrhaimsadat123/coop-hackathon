@@ -9,9 +9,15 @@ modules:
       description: A section where each signed-in viewer sees their own copy.
       unlicensedAccess:
         - anonymous
+  scheduledTrigger:
+    - key: retention-purge
+      function: retention
+      interval: day
   function:
     - key: resolver
       handler: index.handler
+    - key: retention
+      handler: index.retention
 resources:
   - key: main
     path: src/frontend/index.tsx

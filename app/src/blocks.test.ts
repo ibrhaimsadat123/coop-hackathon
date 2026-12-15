@@ -47,6 +47,12 @@ class MemoryStore implements Store {
   async setSecret<T>(key: string, value: T) {
     this.secret.set(key, this.copy(value));
   }
+  async delete(key: string) {
+    this.plain.delete(key);
+  }
+  async deleteSecret(key: string) {
+    this.secret.delete(key);
+  }
   async listByPrefix<T>(prefix: string) {
     return [...this.plain.entries()]
       .filter(([k]) => k.startsWith(prefix))
