@@ -116,7 +116,7 @@ rendered per reader at view time, with odds attached and an AI helper that expla
      amber when the issued count goes past the expected audience, or when `capacity` returns its
      `warn` level (marks under 1.5 times what is needed). `capacity`'s `refuse` level shows red with
      its reason.
-  2. **Issue copy:** type a label, get a plain-text box with a Copy button, and the notice line
+  2. **Label copies:** type a label, get a plain-text box with a Copy button, and the notice line
      shown separately.
   3. **Trace:** a paste box, then a verdict card and an evidence table, both labelled "evidence, not
      proof". Each trace gets a trace id.
