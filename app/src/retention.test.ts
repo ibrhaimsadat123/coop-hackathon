@@ -57,17 +57,69 @@ function expectStored(trace: ReturnType<typeof save>, present: boolean) {
 }
 
 describe("purgeExpired", () => {
+  it("expires only viewers older than 90 days, including legacy records", async () => {
+    const localId = "a:viewers:nested";
+    for (const days of [91, 90, 89]) {
+      const accountId = `acct:${days}`;
+      await store.set(keys.viewer(localId, 1, accountId), { accountId, version: 1, time: daysAgo(days) });
+    }
+    const legacy = keys.viewer(localId, 1, "legacy");
+    await store.set(legacy, { accountId: "legacy", version: 1, firstSeen: daysAgo(91) });
+    const trace = save(localId, daysAgo(1), "recent");
+    const other = { accountId: "acct:91", version: 1, time: daysAgo(91) };
+    const untouched = [keys.label(localId, 1, "a"), keys.versionMeta(localId, 1), keys.viewer(localId, 2, "acct:91")];
+    for (const key of untouched) await store.set(key, other);
+
+    expect(await purgeExpired(store, now)).toEqual({ tracesDeleted: 0, viewersDeleted: 2 });
+    expect(store.plain.has(legacy)).toBe(false);
+    expect(store.plain.has(keys.viewer(localId, 1, "acct:91"))).toBe(false);
+    for (const days of [90, 89]) expect(store.plain.has(keys.viewer(localId, 1, `acct:${days}`))).toBe(true);
+    for (const key of untouched) expect(await store.get(key)).toEqual(other);
+    expectStored(trace, true);
+  });
+
+  it("keeps invalid viewer times and continues after a failed viewer deletion", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const accountId of ["invalid", "failed", "expired"]) {
+      const time = accountId === "invalid" ? "invalid" : daysAgo(91);
+      await store.set(keys.viewer("a", 1, accountId), { accountId, version: 1, time });
+    }
+    vi.spyOn(store, "delete").mockRejectedValueOnce(new Error("failed"));
+    expect(await purgeExpired(store, now)).toEqual({ tracesDeleted: 0, viewersDeleted: 1 });
+    expect(error).toHaveBeenCalledTimes(2);
+    expect([...store.plain.keys()]).toEqual([keys.viewer("a", 1, "invalid"), keys.viewer("a", 1, "failed")]);
+  });
+
+  it("keeps a viewer as a trace candidate through their recent view", async () => {
+    const author = { accountId: "author", pageId: "page" };
+    const viewer = { accountId: "acct:viewer", pageId: "page" };
+    const text = readFileSync(new URL("./__fixtures__/demo-memo.txt", import.meta.url), "utf8");
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(daysAgo(100)));
+    await protect(store, author, "a", { text });
+    const view = await getView(store, viewer, "a");
+    if (view.state !== "viewer") throw new Error("Expected a viewer copy");
+    vi.setSystemTime(new Date(daysAgo(1)));
+    await getView(store, viewer, "a");
+    vi.setSystemTime(now);
+    expect(await purgeExpired(store, now)).toEqual({ tracesDeleted: 0, viewersDeleted: 0 });
+    expect(await store.get(keys.viewer("a", 1, viewer.accountId))).toMatchObject({ time: daysAgo(1) });
+    expect(await traceBlock(store, author, "a", { text: view.copy })).toMatchObject({
+      ok: true, result: { kind: "named", verdict: expect.stringContaining(viewer.accountId) },
+    });
+  });
+
   it("removes both parts after 91 days and keeps both after 89 days", async () => {
     const old = save("a", daysAgo(91), "old");
     const recent = save("a", daysAgo(89), "recent");
-    expect(await purgeExpired(store, now)).toEqual({ tracesDeleted: 1 });
+    expect(await purgeExpired(store, now)).toEqual({ tracesDeleted: 1, viewersDeleted: 0 });
     expectStored(old, false);
     expectStored(recent, true);
   });
 
   it("keeps a trace exactly 90 days old", async () => {
     const trace = save("a", daysAgo(90), "boundary");
-    expect(await purgeExpired(store, now)).toEqual({ tracesDeleted: 0 });
+    expect(await purgeExpired(store, now)).toEqual({ tracesDeleted: 0, viewersDeleted: 0 });
     expectStored(trace, true);
   });
 
@@ -86,10 +138,12 @@ describe("purgeExpired", () => {
     const real = { record: entry.key, secret: keys.tracePasted(localId, entry.value.traceId) };
     expectStored(real, true);
     const other = save("b", daysAgo(92), entry.value.traceId);
+    vi.setSystemTime(now);
+    await getView(store, viewer, localId);
     const label = keys.label(localId, 1, "label");
     await store.set(label, { issues: [] });
 
-    expect(await purgeExpired(store, now)).toEqual({ tracesDeleted: 2 });
+    expect(await purgeExpired(store, now)).toEqual({ tracesDeleted: 2, viewersDeleted: 0 });
     expectStored(real, false);
     expectStored(other, false);
     for (const key of [label, keys.record(localId), keys.viewer(localId, 1, viewer.accountId),
@@ -115,18 +169,18 @@ describe("purgeExpired", () => {
     const second = save("a", daysAgo(91), "second");
     vi.spyOn(store, "deleteSecret").mockRejectedValueOnce(new Error("failed"));
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await purgeExpired(store, now)).toEqual({ tracesDeleted: 1 });
+    expect(await purgeExpired(store, now)).toEqual({ tracesDeleted: 1, viewersDeleted: 0 });
     expect(error).toHaveBeenCalledTimes(1);
     expectStored(first, true);
     expectStored(second, false);
-    expect(await purgeExpired(store, now)).toEqual({ tracesDeleted: 1 });
+    expect(await purgeExpired(store, now)).toEqual({ tracesDeleted: 1, viewersDeleted: 0 });
     expectStored(first, false);
   });
 
   it("keeps an unparseable timestamp and reports it once", async () => {
     const trace = save("a", "invalid", "old");
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await purgeExpired(store, now)).toEqual({ tracesDeleted: 0 });
+    expect(await purgeExpired(store, now)).toEqual({ tracesDeleted: 0, viewersDeleted: 0 });
     expectStored(trace, true);
     expect(error).toHaveBeenCalledTimes(1);
   });
@@ -134,7 +188,7 @@ describe("purgeExpired", () => {
   it("ignores records whose key and stored trace disagree", async () => {
     const trace = save("a", daysAgo(91), "old");
     store.plain.set(trace.record, { traceId: "old", time: daysAgo(92) });
-    expect(await purgeExpired(store, now)).toEqual({ tracesDeleted: 0 });
+    expect(await purgeExpired(store, now)).toEqual({ tracesDeleted: 0, viewersDeleted: 0 });
     expectStored(trace, true);
   });
 });

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { getView, keys, issueLabel, protect, traceBlock, type SavedTrace, type Store } from "./blocks";
+import { getOverview, getView, keys, issueLabel, protect, traceBlock, type SavedTrace, type Store } from "./blocks";
+import { AUTHOR_LEFT } from "./logic";
 import { collectAccounts, eraseAccount, reportAndErase } from "./personal-data";
 
 const now = new Date("2026-12-15T12:00:00Z");
@@ -45,7 +46,7 @@ afterEach(() => {
 
 const time = daysAgo(1);
 function viewer(id: string, version = 1) {
-  store.plain.set(keys.viewer("a:x", version, id), { accountId: id, version, firstSeen: time });
+  store.plain.set(keys.viewer("a:x", version, id), { accountId: id, version, time });
 }
 
 it("reports all sources once per account, using the latest valid instant or epoch", async () => {
@@ -73,7 +74,7 @@ it("reports all sources once per account, using the latest valid instant or epoc
 
 it("ignores mismatched keys and malformed values", () => {
   expect(collectAccounts([
-    { key: keys.viewer("a", 1, "x"), value: { accountId: "y", version: 1, firstSeen: time } },
+    { key: keys.viewer("a", 1, "x"), value: { accountId: "y", version: 1, time } },
     { key: keys.slots("a", 1), value: { issues: [{ byAccountId: "x", time }] } },
     { key: keys.trace("a", time, "t"), value: { traceId: "t", time, candidates: [null] } },
     { key: keys.record("a"), value: null },
@@ -103,7 +104,15 @@ it("removes viewer references and blanks issue attribution while preserving othe
   expect(store.plain.get(label)).toEqual({ issues: [{ time, byAccountId: "" }, { time, byAccountId: "xy" }] });
 });
 
-it("deletes all real versions and secrets, leaving a:x and ab intact", async () => {
+it("reports and erases legacy firstSeen viewers", async () => {
+  const key = keys.viewer("a", 1, "legacy");
+  store.plain.set(key, { accountId: "legacy", version: 1, firstSeen: time });
+  expect(collectAccounts(await store.listByPrefix("block:"))).toEqual([{ accountId: "legacy", updatedAt: time }]);
+  await eraseAccount(store, "legacy");
+  expect(store.plain.has(key)).toBe(false);
+});
+
+it("preserves every version and secret when the author closes", async () => {
   const text = readFileSync(new URL("./__fixtures__/demo-memo.txt", import.meta.url), "utf8");
   async function seed(id: string) {
     const author = { accountId: id, pageId: "page" };
@@ -117,19 +126,56 @@ it("deletes all real versions and secrets, leaving a:x and ab intact", async () 
   }
   await seed("ab");
   await seed("a:x");
+  await seed("a");
+  const ownView = keys.viewer("a", 1, "a");
+  store.plain.set(ownView, { accountId: "a", version: 1, time });
+  const [trace] = await store.listByPrefix<SavedTrace>(keys.tracesPrefix("a"));
   const plain = structuredClone(store.plain);
   const secret = structuredClone(store.secret);
-  await seed("a");
-  const [trace] = await store.listByPrefix<SavedTrace>(keys.tracesPrefix("a"));
-  const remove = vi.spyOn(store, "delete");
-  const removeSecret = vi.spyOn(store, "deleteSecret");
-  await eraseAccount(store, "a");
-  expect(remove).toHaveBeenLastCalledWith(keys.record("a"));
-  const pasted = keys.tracePasted("a", trace.value.traceId);
-  expect(removeSecret.mock.invocationCallOrder[removeSecret.mock.calls.findIndex(([k]) => k === pasted)])
-    .toBeLessThan(remove.mock.invocationCallOrder[remove.mock.calls.findIndex(([k]) => k === trace.key)]);
+  trace.value.candidates.push({ version: 2, ids: ["acct:a"] });
+  plain.delete(ownView);
+  Object.assign(plain.get(keys.record("a"))!, { authorAccountId: "", authorLeft: true });
+  const [label] = await store.listByPrefix("block:a:labels:");
+  const expected = plain.get(label.key) as { issues: { byAccountId: string }[] };
+  expected.issues[0].byAccountId = "";
+
+  await reportAndErase(store, async () => [{ accountId: "a", status: "closed" }]);
   expect(store.plain).toEqual(plain);
   expect(store.secret).toEqual(secret);
+  await reportAndErase(store, async accounts => {
+    expect(accounts.map(a => a.accountId).sort()).toEqual(["a:x", "ab", "reader"]);
+    return [];
+  });
+  expect(store.plain).toEqual(plain);
+  expect(store.secret).toEqual(secret);
+});
+
+it("still serves copies but refuses author actions after closure", async () => {
+  const text = readFileSync(new URL("./__fixtures__/demo-memo.txt", import.meta.url), "utf8");
+  const author = { accountId: "author", pageId: "page" };
+  const reader = { accountId: "reader", pageId: "page" };
+  await protect(store, author, "a", { text });
+  await eraseAccount(store, author.accountId);
+  expect(await getView(store, reader, "a")).toMatchObject({ state: "viewer", copy: expect.any(String) });
+  const denied = { ok: false, reason: AUTHOR_LEFT };
+  for (const ctx of [author, reader]) {
+    expect(await getOverview(store, ctx, "a")).toEqual(denied);
+    expect(await issueLabel(store, ctx, "a", { label: "Board" })).toEqual(denied);
+    expect(await traceBlock(store, ctx, "a", { text })).toEqual(denied);
+  }
+  expect(await protect(store, reader, "a", { text })).toEqual(denied);
+});
+
+it("keeps the author reportable until viewer deletion succeeds", async () => {
+  const key = keys.record("a:x");
+  store.plain.set(key, { authorAccountId: "a", createdAt: time });
+  viewer("a");
+  vi.spyOn(store, "delete").mockRejectedValueOnce(new Error("retry"));
+  await expect(eraseAccount(store, "a")).rejects.toThrow("retry");
+  expect(store.plain.get(key)).toMatchObject({ authorAccountId: "a" });
+  await eraseAccount(store, "a");
+  expect(store.plain.get(key)).toMatchObject({ authorAccountId: "", authorLeft: true });
+  expect(collectAccounts(await store.listByPrefix("block:"))).toEqual([]);
 });
 
 it("continues after an erase failure without logging ids", async () => {

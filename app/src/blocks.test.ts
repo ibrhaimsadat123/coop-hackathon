@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { capacity, findSlots, trace, type Slot } from "../vendor/decoder/dist/index.js";
 import {
   LabelEntry,
@@ -281,7 +281,54 @@ describe("viewer log", () => {
     await new Promise((r) => setTimeout(r, 5));
     await viewerCopy(omer);
     const [after] = await listViewers(store, LOCAL);
-    expect(after.firstSeen).toBe(before.firstSeen);
+    expect(after.time).toBe(before.time);
+  });
+
+  describe("latest view", () => {
+    const start = "2026-12-01T12:00:00.000Z";
+    const later = "2026-12-02T13:00:00.000Z";
+    const key = keys.viewer(LOCAL, 1, omer.accountId!);
+    const identity = { accountId: omer.accountId, version: 1 };
+
+    beforeEach(async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(start));
+      await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    it("stores only accountId, version and time", async () => {
+      await viewerCopy(omer);
+      expect(await store.get(key)).toStrictEqual({ ...identity, time: start });
+    });
+
+    it("skips writes within 24 hours even across midnight", async () => {
+      await viewerCopy(omer);
+      const write = vi.spyOn(store, "set");
+      vi.setSystemTime(new Date("2026-12-02T11:00:00Z"));
+      await viewerCopy(omer);
+      expect(write).not.toHaveBeenCalled();
+    });
+
+    it("refreshes time after 25 hours", async () => {
+      await viewerCopy(omer);
+      vi.setSystemTime(new Date(later));
+      await viewerCopy(omer);
+      expect(await store.get(key)).toStrictEqual({ ...identity, time: later });
+    });
+
+    it("shows legacy firstSeen and replaces it on the next eligible view", async () => {
+      await store.set(key, { ...identity, firstSeen: start });
+      vi.setSystemTime(new Date(later));
+      expect(await getOverview(store, author, LOCAL)).toMatchObject({
+        ok: true, viewers: [{ ...identity, lastSeen: formatVersionDate(start) }],
+      });
+      await viewerCopy(omer);
+      expect(await store.get(key)).toStrictEqual({ ...identity, time: later });
+    });
   });
 });
 

@@ -10,6 +10,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { candidateIdForLabel, capacity, codeword, findSlots, render, trace, type Candidate, type CandidateId, type Slot, type TraceResult } from "../vendor/decoder/dist/index.js";
 import {
+  AUTHOR_LEFT,
   BlockRecord,
   DEFAULT_EXPECTED_AUDIENCE,
   CallerContext,
@@ -75,7 +76,12 @@ export interface LabelEntry {
 export interface ViewerEntry {
   accountId: string;
   version: number;
-  firstSeen: string;
+  /** The latest view, ISO. Moves forward at most once a day. */
+  time: string;
+}
+
+export function viewerTime(e: ViewerEntry | { firstSeen?: string; time?: string }): string {
+  return e.time ?? ("firstSeen" in e ? e.firstSeen : undefined) ?? "";
 }
 
 /** What the author sees about one swap spot before protecting. */
@@ -193,11 +199,13 @@ export async function protect(
   return { ok: true };
 }
 
-/** Adds the viewer to the log for this version, unless they are already in it. */
+/** Refresh the viewer's entry at most once per 24 hours. */
 async function logViewer(store: Store, localId: string, n: number, accountId: string): Promise<void> {
   const key = keys.viewer(localId, n, accountId);
-  if ((await store.get<ViewerEntry>(key)) !== undefined) return;
-  await store.set<ViewerEntry>(key, { accountId, version: n, firstSeen: new Date().toISOString() });
+  const existing = await store.get<ViewerEntry>(key);
+  const now = new Date();
+  if (existing && now.getTime() - Date.parse(viewerTime(existing)) < 24 * 60 * 60 * 1000) return;
+  await store.set<ViewerEntry>(key, { accountId, version: n, time: now.toISOString() });
 }
 
 /** Every viewer ever served a copy of this block, one entry per account and version. */
@@ -256,8 +264,8 @@ export type Overview =
       expectedAudience: number;
       /** Labels of the current version, oldest first. */
       labels: { label: string; timesIssued: number; firstIssued: string }[];
-      /** Every viewer ever served a copy, of any version, oldest first. firstSeen as formatVersionDate writes it. */
-      viewers: { accountId: string; version: number; firstSeen: string }[];
+      /** Logged viewers of any version, oldest first by the latest view, formatted with formatVersionDate. */
+      viewers: { accountId: string; version: number; lastSeen: string }[];
     };
 
 /**
@@ -283,6 +291,7 @@ export async function getOverview(store: Store, ctx: CallerContext, localId: str
   if (!ctx.accountId) return { ok: false, reason: "Sign in to see who holds a copy." };
   if (!localId) return { ok: false, reason: "This section has no id yet. Reload the page." };
   const block = await store.get<BlockRecord>(keys.record(localId));
+  if (block?.authorLeft) return { ok: false, reason: AUTHOR_LEFT };
   if (decideRole(block, ctx) !== "author") return { ok: false, reason: "Only the author can see who holds a copy." };
 
   const n = block!.currentVersion!;
@@ -291,7 +300,7 @@ export async function getOverview(store: Store, ctx: CallerContext, localId: str
   if (text === undefined || !slots) return { ok: false, reason: "This section could not be loaded." };
 
   const labels = (await listLabels(store, localId, n)).sort((a, b) => a.issues[0].time.localeCompare(b.issues[0].time));
-  const viewers = (await listViewers(store, localId)).sort((a, b) => a.firstSeen.localeCompare(b.firstSeen));
+  const viewers = (await listViewers(store, localId)).sort((a, b) => viewerTime(a).localeCompare(viewerTime(b)));
   const issued = labels.length + viewers.filter((v) => v.version === n).length;
   const expectedAudience = block!.expectedAudience ?? DEFAULT_EXPECTED_AUDIENCE;
 
@@ -320,7 +329,7 @@ export async function getOverview(store: Store, ctx: CallerContext, localId: str
     issued,
     expectedAudience,
     labels: labels.map((l) => ({ label: l.label, timesIssued: l.issues.length, firstIssued: formatVersionDate(l.issues[0].time) })),
-    viewers: viewers.map((v) => ({ accountId: v.accountId, version: v.version, firstSeen: formatVersionDate(v.firstSeen) })),
+    viewers: viewers.map((v) => ({ accountId: v.accountId, version: v.version, lastSeen: formatVersionDate(viewerTime(v)) })),
   };
 }
 
@@ -350,6 +359,7 @@ export async function issueLabel(
   if (!ctx.accountId) return { ok: false, reason: "Sign in to make a label copy." };
   if (!localId) return { ok: false, reason: "This section has no id yet. Reload the page." };
   const block = await store.get<BlockRecord>(keys.record(localId));
+  if (block?.authorLeft) return { ok: false, reason: AUTHOR_LEFT };
   if (decideRole(block, ctx) !== "author") return { ok: false, reason: "Only the author can make label copies." };
 
   const typed = (payload as { label?: unknown } | undefined)?.label;
@@ -446,6 +456,7 @@ export async function traceBlock(
   if (!ctx.accountId) return { ok: false, reason: "Sign in to trace." };
   if (!localId) return { ok: false, reason: "This section has no id yet. Reload the page." };
   const block = await store.get<BlockRecord>(keys.record(localId));
+  if (block?.authorLeft) return { ok: false, reason: AUTHOR_LEFT };
   if (decideRole(block, ctx) !== "author") return { ok: false, reason: "Only the author can trace this section." };
 
   const pasted = (payload as { text?: unknown } | undefined)?.text;
