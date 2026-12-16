@@ -10,6 +10,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { candidateIdForLabel, capacity, codeword, findSlots, render, trace, type Candidate, type CandidateId, type Slot, type TraceResult } from "../vendor/decoder/dist/index.js";
 import {
+  AUTHOR_LEFT,
   BlockRecord,
   DEFAULT_EXPECTED_AUDIENCE,
   CallerContext,
@@ -290,6 +291,7 @@ export async function getOverview(store: Store, ctx: CallerContext, localId: str
   if (!ctx.accountId) return { ok: false, reason: "Sign in to see who holds a copy." };
   if (!localId) return { ok: false, reason: "This section has no id yet. Reload the page." };
   const block = await store.get<BlockRecord>(keys.record(localId));
+  if (block?.authorLeft) return { ok: false, reason: AUTHOR_LEFT };
   if (decideRole(block, ctx) !== "author") return { ok: false, reason: "Only the author can see who holds a copy." };
 
   const n = block!.currentVersion!;
@@ -357,6 +359,7 @@ export async function issueLabel(
   if (!ctx.accountId) return { ok: false, reason: "Sign in to make a label copy." };
   if (!localId) return { ok: false, reason: "This section has no id yet. Reload the page." };
   const block = await store.get<BlockRecord>(keys.record(localId));
+  if (block?.authorLeft) return { ok: false, reason: AUTHOR_LEFT };
   if (decideRole(block, ctx) !== "author") return { ok: false, reason: "Only the author can make label copies." };
 
   const typed = (payload as { label?: unknown } | undefined)?.label;
@@ -453,6 +456,7 @@ export async function traceBlock(
   if (!ctx.accountId) return { ok: false, reason: "Sign in to trace." };
   if (!localId) return { ok: false, reason: "This section has no id yet. Reload the page." };
   const block = await store.get<BlockRecord>(keys.record(localId));
+  if (block?.authorLeft) return { ok: false, reason: AUTHOR_LEFT };
   if (decideRole(block, ctx) !== "author") return { ok: false, reason: "Only the author can trace this section." };
 
   const pasted = (payload as { text?: unknown } | undefined)?.text;
