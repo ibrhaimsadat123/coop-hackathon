@@ -15,6 +15,7 @@ import {
   CallerContext,
   Check,
   View,
+  LABEL_NOTICE,
   VIEWER_BANNER,
   decideRole,
   decideSave,
@@ -324,7 +325,7 @@ export const MAX_LABEL_LENGTH = 100;
 
 export type LabelResponse =
   | { ok: false; reason: string }
-  | { ok: true; label: string; copy: string; version: number; reissued: boolean; timesIssued: number };
+  | { ok: true; label: string; copy: string; notice: string; version: number; reissued: boolean; timesIssued: number };
 
 /** Every label issued for one version. */
 export async function listLabels(store: Store, localId: string, n: number): Promise<LabelEntry[]> {
@@ -376,7 +377,7 @@ export async function issueLabel(
     ? { ...existing, issues: [...existing.issues, issue] }
     : { labelId, label, version: n, issues: [issue] };
   await store.set<LabelEntry>(entryKey, entry);
-  return { ok: true, label: entry.label, copy, version: n, reissued: existing !== undefined, timesIssued: entry.issues.length };
+  return { ok: true, label: entry.label, copy, notice: LABEL_NOTICE, version: n, reissued: existing !== undefined, timesIssued: entry.issues.length };
 }
 
 /** "14 Dec 2026, 09:30 UTC". Written on the server, so every author sees the same text. */

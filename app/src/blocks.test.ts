@@ -18,7 +18,8 @@ import {
   protect,
   traceBlock,
 } from "./blocks";
-import { BlockRecord, CallerContext, VIEWER_BANNER } from "./logic";
+import { BlockRecord, CallerContext, LABEL_NOTICE, VIEWER_BANNER } from "./logic";
+import { copyToClipboard } from "./frontend/clipboard";
 
 const MEMO = readFileSync(new URL("./__fixtures__/demo-memo.txt", import.meta.url), "utf8");
 const SHORT = "The test launch date is the fourth of March, and the budget is around two million rupees.";
@@ -506,7 +507,7 @@ describe("label copies", () => {
 
   it("never returns the original, the key or the slots", async () => {
     const response = await issueLabel(store, author, LOCAL, { label: "Board pack" });
-    expect(Object.keys(response).sort()).toEqual(["copy", "label", "ok", "reissued", "timesIssued", "version"]);
+    expect(Object.keys(response).sort()).toEqual(["copy", "label", "notice", "ok", "reissued", "timesIssued", "version"]);
     const json = JSON.stringify(response);
     expect(json).not.toContain(store.secret.get(keys.key(LOCAL, 1)) as string);
     expect(json).not.toContain(MEMO.slice(0, 200));
@@ -696,5 +697,39 @@ describe("viewer banner (#44)", () => {
     store.secret.delete(keys.key(LOCAL, 1));
     expect(await getView(store, omer, LOCAL)).toEqual({ state: "unavailable" });
     expect(await getView(store, anon, LOCAL)).toEqual({ state: "anonymous" });
+  });
+});
+
+describe("label copy for the Copy button (#42)", () => {
+  beforeEach(async () => {
+    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+  });
+
+  it("returns the notice apart from the marked text, which never contains it", async () => {
+    const response = await issueLabel(store, author, LOCAL, { label: "Board member 3" });
+    if (!response.ok) throw new Error(response.reason);
+    expect(response.notice).toBe(LABEL_NOTICE);
+    expect(LABEL_NOTICE).toBe("This copy is individually marked for its recipient");
+    expect(response.copy).not.toContain("individually marked");
+  });
+
+  it("copies only the marked text: what the Copy button copies traces to the label", async () => {
+    const written: string[] = [];
+    const response = await issueLabel(store, author, LOCAL, { label: "Board member 3" });
+    if (!response.ok) throw new Error(response.reason);
+    await copyToClipboard(response.copy, { writeText: async (t) => void written.push(t) });
+    expect(written).toEqual([response.copy]);
+    const traced = await traceBlock(store, author, LOCAL, { text: written[0] });
+    if (!traced.ok || !traced.result) throw new Error("expected a result");
+    expect(traced.result.kind).toBe("named");
+    expect(traced.result.verdict).toContain("Board member 3");
+  });
+
+  it('treats "Board member 3" and " board  member 3 " as the same candidate', async () => {
+    const a = await issueLabel(store, author, LOCAL, { label: "Board member 3" });
+    const b = await issueLabel(store, author, LOCAL, { label: " board  member 3 " });
+    if (!a.ok || !b.ok) throw new Error("expected ok");
+    expect(b).toMatchObject({ reissued: true, copy: a.copy, label: "Board member 3" });
+    expect(await listLabels(store, LOCAL, 1)).toHaveLength(1);
   });
 });
