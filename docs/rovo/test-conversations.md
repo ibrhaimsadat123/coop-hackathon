@@ -9,7 +9,7 @@ Shapes used below:
 - `list-my-blocks` returns `{ ok: true, blocks: [{ localId, pageId, versions: [{ blockVersionId, version, saved }] }] }`.
 - `list-recent-traces` returns `{ ok: true, traces: [{ traceId, time, kind, verdict }] }`.
 - `get-trace` returns `{ ok: true, traceId, time, result }`. `result` is `{ version, versionSaved, kind, verdict, evidence, gap, moreText, disclaimer, rows: [{ name, matched, odds }] }`, or `null` with a `message`.
-- `list-viewers` returns `{ ok: true, version, viewers: [{ accountId, firstSeen }], labels: [{ label, timesIssued }] }`. It has no verdict.
+- `list-viewers` returns `{ ok: true, version, viewers: [{ accountId, lastSeen }], labels: [{ label, timesIssued }] }`. It has no verdict.
 - Any failure returns `{ ok: false, error }`.
 
 Decoder strings that can appear:
