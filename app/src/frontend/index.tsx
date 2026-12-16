@@ -213,7 +213,7 @@ function OverviewView({ overview }: { overview: Overview | null }) {
         <Text>Nobody has seen a copy yet.</Text>
       ) : (
         overview.viewers.map((v) => (
-          <Text key={`${v.accountId}@${v.version}`}>{`${v.accountId}: saw version ${v.version}, first on ${v.firstSeen}`}</Text>
+          <Text key={`${v.accountId}@${v.version}`}>{`${v.accountId}: saw version ${v.version}, last on ${v.lastSeen}`}</Text>
         ))
       )}
     </Stack>
