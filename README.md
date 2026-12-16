@@ -103,6 +103,9 @@ shortlist of up to 5 copies, or says inconclusive, never one wrong name.
   it for each section.
 - English only.
 - A result is evidence, not proof. It says which copy the text matches, not who sent it on.
+- **Known gap: a section whose author has left can't be traced.** Only the author sees the Trace
+  tab, so once the author's account is closed nobody can trace that section. Letting a page owner
+  or site admin take it over is future work.
 
 ## The kill test
 
@@ -198,7 +201,10 @@ Site admins see the site switch.
   rebuilt or traced. There is no undo.
 - **Closed accounts:** the app reports the account IDs it stores through Forge's personal data
   reporting. When Atlassian says an account is closed, the app deletes that account's viewing
-  records and removes its ID from saved traces.
+  records and removes its ID from saved traces. If the closed account is a section's author, the
+  section itself is kept, because the document belongs to the company: only the author's account ID
+  is erased, and the section says "The author of this section has left, so nobody can change or
+  trace it yet."
 - **Turning it off:** if the site admin or the author switches Leak Tracer off, it stops marking
   and recording straight away.
 
