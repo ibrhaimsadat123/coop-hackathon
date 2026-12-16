@@ -8,9 +8,9 @@
  */
 import { findSlots as findSlotsWithRules } from './slots.js';
 export { capacity } from './capacity.js';
-export { candidateIdForLabel, codeword } from './codeword.js';
+export { candidateIdForLabel, codeword, nearCopies } from './codeword.js';
 export { render } from './render.js';
-export { trace } from './trace.js';
+export { trace, ORIGINAL_VERDICT, MATCHES_ORIGINAL } from './trace.js';
 /**
  * Proposes the swap slots in a text, each with its family. Called once per block version; the
  * approved list is then stored and never recomputed. Unlike slots.ts, it takes no rule list: the

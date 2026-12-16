@@ -377,13 +377,15 @@ function TraceResultView({ result }: { result: TraceView }) {
         appearance={result.kind === "named" ? "success" : result.kind === "shortlist" ? "warning" : "information"}
       >
         <Text>{result.verdict}</Text>
-        <Text>{result.evidence}</Text>
+        {result.evidence ? <Text>{result.evidence}</Text> : null}
         {result.gap ? <Text>{result.gap}</Text> : null}
+        {result.matchesOriginal ? <Text>{result.matchesOriginal}</Text> : null}
+        {result.unjudged ? <Text>{result.unjudged}</Text> : null}
         {result.moreText ? <Text>{result.moreText}</Text> : null}
         <Text>{result.disclaimer}</Text>
       </SectionMessage>
       <Text>
-        {`${result.kind === "named" ? "Matched" : "Closest"} version: ${result.version}${
+        {`${result.kind === "named" || result.kind === "original" ? "Matched" : "Closest"} version: ${result.version}${
           result.versionSaved ? `, saved ${result.versionSaved}` : ""
         }.`}
       </Text>
