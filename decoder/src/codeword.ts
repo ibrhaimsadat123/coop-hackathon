@@ -119,22 +119,58 @@ export function codeword(
   return cw;
 }
 
+function popcount32(v: number): number {
+  v -= (v >>> 1) & 0x55555555;
+  v = (v & 0x33333333) + ((v >>> 2) & 0x33333333);
+  v = (v + (v >>> 4)) & 0x0f0f0f0f;
+  return Math.imul(v, 0x01010101) >>> 24;
+}
+
 /**
  * Pairs of candidates whose copies differ in `within` or fewer slots of the usable families. For a
  * future warning to the author; not used by the app before 21 Dec.
+ *
+ * Each copy's usable slots are packed into 32-bit words, so two copies are compared with XOR and a
+ * bit count, and a pair is dropped as soon as its count passes `within`. The result is exactly that
+ * of comparing slot by slot. Throws RangeError if a codeword's length is not the number of slots, or a
+ * value is not 0 or 1, or if `within` is not a non-negative integer.
  */
 export function nearCopies(
   slots: Slot[],
   codewords: Map<CandidateId, Codeword>,
   within = 2,
 ): { a: CandidateId; b: CandidateId; differ: number }[] {
+  if (!Number.isInteger(within) || within < 0) {
+    throw new RangeError(`nearCopies: within must be a non-negative integer, got ${within}`);
+  }
+  for (const [id, cw] of codewords) {
+    if (cw.length !== slots.length) {
+      throw new RangeError(`codeword for ${id}: ${cw.length} values, slots: ${slots.length}`);
+    }
+    for (let i = 0; i < cw.length; i++) {
+      if (cw[i] !== 0 && cw[i] !== 1) throw new RangeError(`codeword for ${id}: value ${cw[i]} at slot ${i}, expected 0 or 1`);
+    }
+  }
   const usable = [...usableFamilies(slots).values()].flat();
   const ids = [...codewords.keys()];
+  const words = Math.ceil(usable.length / 32);
+  const packed = new Uint32Array(ids.length * words);
+  ids.forEach((id, n) => {
+    const cw = codewords.get(id)!;
+    const base = n * words;
+    for (let k = 0; k < usable.length; k++) {
+      if (cw[usable[k]!] !== 0) packed[base + (k >>> 5)]! |= 1 << (k & 31);
+    }
+  });
   const out: { a: CandidateId; b: CandidateId; differ: number }[] = [];
   for (let x = 0; x < ids.length; x++) {
+    const xb = x * words;
     for (let y = x + 1; y < ids.length; y++) {
-      const [p, q] = [codewords.get(ids[x]!)!, codewords.get(ids[y]!)!];
-      const differ = usable.reduce((n, i) => n + (p[i] !== q[i] ? 1 : 0), 0);
+      const yb = y * words;
+      let differ = 0;
+      for (let w = 0; w < words && differ <= within; w++) {
+        differ += popcount32(packed[xb + w]! ^ packed[yb + w]!);
+      }
       if (differ <= within) out.push({ a: ids[x]!, b: ids[y]!, differ });
     }
   }

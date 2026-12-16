@@ -165,6 +165,44 @@ describe('redraw guard: a copy is never the original', () => {
   });
 });
 
+describe('pinned codewords from before the redraw guard (commit 0aa31b9)', () => {
+  // Taken by running codeword() from 0aa31b9 with key = 32 bytes of 7 and block version 'bv1'.
+  const four = make('that', 4, 0).map((s, i) => ({ ...s, original: (i < 2 ? 1 : 0) as 0 | 1 })); // original 1100
+  const bits = (c: Uint8Array): string => [...c].join('');
+
+  it('keeps every codeword that was not the original exactly as it was', () => {
+    const pinnedFour: Record<string, string> = {
+      'label:pin 0': '1001',
+      'label:pin 1': '0110',
+      'label:pin 2': '0110',
+      'label:pin 3': '0011',
+    };
+    for (const [id, want] of Object.entries(pinnedFour)) expect(bits(codeword(key, id as never, 'bv1', four))).toBe(want);
+    const pinnedFifteen: Record<string, string> = {
+      'label:pin 0': '110010100100110',
+      'label:pin 1': '011100101011010',
+      'label:pin 2': '100110010011010',
+    };
+    for (const [id, want] of Object.entries(pinnedFifteen)) expect(bits(codeword(key, id as never, 'bv1', slots))).toBe(want);
+  });
+
+  it('gives a different, balanced codeword where the old draw was the original (1100)', () => {
+    // The old code returned 1100 for each of these. The redraw now gives these instead.
+    const redrawn: Record<string, string> = {
+      'label:pin 12': '1010',
+      'label:pin 16': '1001',
+      'label:pin 25': '0011',
+      'label:pin 45': '0101',
+    };
+    for (const [id, want] of Object.entries(redrawn)) {
+      const got = bits(codeword(key, id as never, 'bv1', four));
+      expect(got).not.toBe('1100');
+      expect(got).toBe(want);
+      expect([...got].filter((v) => v === '1').length).toBe(2);
+    }
+  });
+});
+
 describe('nearCopies', () => {
   const sl = make('that', 6, 0);
   const cw = (...v: number[]): Uint8Array => Uint8Array.from(v);
@@ -185,5 +223,79 @@ describe('nearCopies', () => {
       ['label:b', cw(1, 1, 0, 0, 1, 1)],
     ] as const);
     expect(nearCopies(mixed, m as never, 0)).toEqual([{ a: 'label:a', b: 'label:b', differ: 0 }]);
+  });
+
+  it('throws a RangeError when a codeword has the wrong length', () => {
+    const m = new Map([
+      ['label:a', cw(1, 1)],
+      ['label:b', cw(1, 1, 0, 0, 0, 0)],
+    ] as const);
+    expect(() => nearCopies(sl, m as never, 0)).toThrow(RangeError);
+    expect(() => nearCopies(sl, m as never, 0)).toThrow(/label:a.*2 values.*slots: 6/);
+    expect(() => nearCopies(sl, new Map([['label:a', cw(1, 1, 0, 0, 0, 0, 0)]]) as never)).toThrow(RangeError);
+  });
+  it('throws a RangeError for a codeword value other than 0 or 1', () => {
+    const four = make('that', 4, 0);
+    const m = (w: number[]) => new Map([['label:a', cw(...w)], ['label:b', cw(1, 0, 0, 0)]] as const);
+    expect(nearCopies(four, m([1, 0, 0, 0]) as never, 0)).toEqual([{ a: 'label:a', b: 'label:b', differ: 0 }]);
+    expect(() => nearCopies(four, m([2, 0, 0, 0]) as never, 0)).toThrow(RangeError);
+  });
+  it('throws a RangeError for a bad within', () => {
+    const m = new Map([['label:a', cw(1, 1, 0, 0, 0, 0)]] as const);
+    for (const bad of [-1, 1.5, Number.NaN, Infinity, -Infinity]) {
+      expect(() => nearCopies(sl, m as never, bad)).toThrow(RangeError);
+    }
+    expect(nearCopies(sl, m as never, 0)).toEqual([]);
+  });
+  it('gives exactly the pairs of a plain reference version on random inputs', () => {
+    const reference = (
+      sls: Slot[],
+      words: Map<string, Uint8Array>,
+      within: number,
+    ): { a: string; b: string; differ: number }[] => {
+      const usable = [...usableFamilies(sls).values()].flat();
+      const ids = [...words.keys()];
+      const out: { a: string; b: string; differ: number }[] = [];
+      for (let x = 0; x < ids.length; x++) {
+        for (let y = x + 1; y < ids.length; y++) {
+          let differ = 0;
+          for (const i of usable) if (words.get(ids[x]!)![i] !== words.get(ids[y]!)![i]) differ++;
+          if (differ <= within) out.push({ a: ids[x]!, b: ids[y]!, differ });
+        }
+      }
+      return out;
+    };
+    let seed = 12345;
+    const rnd = (n: number): number => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed % n;
+    };
+    // Sizes around the 32-bit word boundary, with usable and unusable families mixed in.
+    for (const total of [4, 5, 31, 32, 33, 64, 65, 100]) {
+      const usableSlots = make('that', total - 2 > 4 ? total - 2 : total, 0);
+      const unusable = total - 2 > 4 ? make('x', 2, total - 2) : [];
+      for (let round = 0; round < 6; round++) {
+        // Put the unusable slots after, before, or in the middle of the usable ones.
+        const cut = [usableSlots.length, 0, Math.floor(usableSlots.length / 2)][round % 3]!;
+        const sls = [...usableSlots.slice(0, cut), ...unusable, ...usableSlots.slice(cut)];
+        const words = new Map<string, Uint8Array>();
+        const base = Uint8Array.from({ length: sls.length }, () => rnd(2));
+        const count = 2 + rnd(25);
+        for (let k = 0; k < count; k++) {
+          // Mostly near copies of the base, so small distances really occur; sometimes unrelated.
+          const w = Uint8Array.from(base);
+          const flips = rnd(5) === 0 ? sls.length : rnd(5);
+          for (let f = 0; f < flips; f++) w[rnd(sls.length)] ^= 1;
+          words.set(`label:r${k}`, w);
+        }
+        for (const within of [0, 1, 2, 3, 7, sls.length]) {
+          expect(nearCopies(sls, words as never, within)).toEqual(reference(sls, words, within));
+        }
+      }
+    }
+  });
+  it('handles no candidates and one candidate', () => {
+    expect(nearCopies(sl, new Map())).toEqual([]);
+    expect(nearCopies(sl, new Map([['label:a', cw(1, 1, 0, 0, 0, 0)]]) as never)).toEqual([]);
   });
 });
