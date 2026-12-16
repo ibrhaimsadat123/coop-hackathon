@@ -62,7 +62,7 @@ modules:
       name: List viewers
       function: list-viewers-fn
       actionVerb: GET
-      description: Check which accounts saw a section version and which labels were issued. Results are evidence, not proof. Quote verdict sentences word for word.
+      description: List which accounts were shown a copy of a section version and which labels were issued a copy. This is a list of who received a copy, not suspects. Results are evidence, not proof.
       inputs:
         blockVersionId:
           title: Section version ID
