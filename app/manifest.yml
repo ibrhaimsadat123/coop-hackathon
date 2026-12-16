@@ -13,17 +13,23 @@ modules:
     - key: retention-purge
       function: retention
       interval: day
+    - key: personal-data-report
+      function: personal-data
+      interval: week
   function:
     - key: resolver
       handler: index.handler
     - key: retention
       handler: index.retention
+    - key: personal-data
+      handler: index.personalData
 resources:
   - key: main
     path: src/frontend/index.tsx
 permissions:
   scopes:
     - storage:app
+    - report:personal-data
 app:
   runtime:
     name: nodejs22.x
