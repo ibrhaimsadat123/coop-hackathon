@@ -1,4 +1,4 @@
-import { keys, type Store, type ViewerEntry, type LabelEntry, type SavedTrace } from "./blocks";
+import { keys, viewerTime, type Store, type ViewerEntry, type LabelEntry, type SavedTrace } from "./blocks";
 import type { BlockRecord } from "./logic";
 
 type Entry = { key: string; value: unknown };
@@ -11,10 +11,13 @@ function isBlock(key: string, value: unknown): value is BlockRecord {
     typeof b.createdAt === "string" && (b.currentVersion === undefined || Number.isSafeInteger(b.currentVersion));
 }
 
-function isViewer(key: string, value: unknown): value is ViewerEntry {
+type StoredViewer = ViewerEntry | (Omit<ViewerEntry, "time"> & { firstSeen: string });
+
+function isViewer(key: string, value: unknown): value is StoredViewer {
   const v = value as Partial<ViewerEntry> | null;
-  if (!v?.accountId || typeof v.accountId !== "string" || typeof v.firstSeen !== "string" ||
-      typeof v.version !== "number") return false;
+  if (!v?.accountId || typeof v.accountId !== "string" || typeof v.version !== "number") return false;
+  const time = viewerTime(v);
+  if (typeof time !== "string" || !time) return false;
   const suffix = `:viewers:${v.version}:${v.accountId}`;
   return key.startsWith(prefix) && key.endsWith(suffix) && key.length > prefix.length + suffix.length;
 }
@@ -46,7 +49,7 @@ export function collectAccounts(entries: Entry[]): Account[] {
 
   for (const { key, value } of entries) {
     if (isBlock(key, value)) add(value.authorAccountId, value.createdAt);
-    else if (isViewer(key, value)) add(value.accountId, value.firstSeen);
+    else if (isViewer(key, value)) add(value.accountId, viewerTime(value));
     else if (isLabel(key, value)) {
       for (const issue of value.issues) add(issue.byAccountId, issue.time);
     } else if (isTrace(key, value)) {
@@ -60,53 +63,27 @@ export function collectAccounts(entries: Entry[]): Account[] {
   }));
 }
 
-async function eraseBlock(store: Store, localId: string, versions: number, entries: Entry[]) {
-  for (let n = 1; n <= versions; n++) {
-    await store.deleteSecret(keys.text(localId, n));
-    await store.deleteSecret(keys.key(localId, n));
-    await store.delete(keys.slots(localId, n));
-    await store.delete(keys.versionMeta(localId, n));
-  }
-  for (const { key, value } of entries) {
-    if (key.startsWith(keys.viewersPrefix(localId)) || key.startsWith(`${keys.record(localId)}:labels:`)) {
-      await store.delete(key);
-    } else if (key.startsWith(keys.tracesPrefix(localId)) && isTrace(key, value) &&
-               key === keys.trace(localId, value.time, value.traceId)) {
-      await store.deleteSecret(keys.tracePasted(localId, value.traceId));
-      await store.delete(key);
-    }
-  }
-  await store.delete(keys.record(localId));
-}
-
 export async function eraseAccount(store: Store, accountId: string): Promise<void> {
   const entries = await store.listByPrefix<unknown>(prefix);
-  const owned = new Map<string, number>();
-  for (const { key, value } of entries) {
-    if (isBlock(key, value) && value.authorAccountId === accountId) {
-      owned.set(key.slice(prefix.length), value.currentVersion ?? 0);
-    }
-  }
-
   const target = `acct:${accountId}`;
   for (const { key, value } of entries) {
     if (isViewer(key, value) && value.accountId === accountId) {
-      if (owned.has(key.slice(prefix.length, -`:viewers:${value.version}:${accountId}`.length))) continue;
       await store.delete(key);
     } else if (isTrace(key, value) && value.candidates.some(c => c.ids.includes(target))) {
-      if (owned.has(key.slice(prefix.length, -`:traces:${value.time}:${value.traceId}`.length))) continue;
       const candidates = value.candidates
         .map(c => ({ ...c, ids: c.ids.filter(id => id !== target) }))
         .filter(c => c.ids.length);
       await store.set(key, { ...value, candidates });
     } else if (isLabel(key, value) && value.issues.some(i => i.byAccountId === accountId)) {
-      if (owned.has(key.slice(prefix.length, key.lastIndexOf(":labels:")))) continue;
       const issues = value.issues.map(i => i.byAccountId === accountId ? { ...i, byAccountId: "" } : i);
       await store.set(key, { ...value, issues });
     }
   }
-  for (const [localId, versions] of owned) {
-    await eraseBlock(store, localId, versions, entries);
+  // Keep the author reportable until all other references have been cleared.
+  for (const { key, value } of entries) {
+    if (isBlock(key, value) && value.authorAccountId === accountId) {
+      await store.set(key, { ...value, authorAccountId: "", authorLeft: true });
+    }
   }
 }
 

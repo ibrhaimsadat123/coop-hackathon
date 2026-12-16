@@ -1,14 +1,15 @@
 import {
-  blockVersionId, formatVersionDate, keys, listLabels, listViewers as readViewers,
+  blockVersionId, formatVersionDate, keys, viewerTime, listLabels, listViewers as readViewers,
   toTraceView, traceVersions, type SavedTrace, type Store, type VersionMeta,
 } from "./blocks";
-import type { BlockRecord } from "./logic";
+import { AUTHOR_LEFT, type BlockRecord } from "./logic";
 import { RETENTION_DAYS } from "./retention";
 
 type Caller = string | undefined;
 const failure = (error: string) => ({ ok: false as const, error });
 const denied = failure("Only the author of this section can see this.");
 const missing = failure("This section could not be found.");
+const authorLeft = failure(AUTHOR_LEFT);
 const expired = failure(`This trace no longer exists. Saved traces are deleted after ${RETENTION_DAYS} days.`);
 
 async function signedIn<T>(caller: Caller, read: (accountId: string) => Promise<T>) {
@@ -47,6 +48,7 @@ async function withVersion<T>(
     if (!match) return failure("Provide a section version ID from list-my-blocks.");
     const localId = match[1];
     const block = await store.get<BlockRecord>(keys.record(localId));
+    if (block?.authorLeft) return authorLeft;
     if (!block?.authorAccountId) return missing;
     if (block.authorAccountId !== accountId) return denied;
     const version = Number(match[2]);
@@ -87,6 +89,7 @@ export function getTrace(store: Store, caller: Caller, traceId: string) {
     const { localId, saved } = found;
     const block = await store.get<BlockRecord>(keys.record(localId));
     if (!block) return missing;
+    if (block.authorLeft) return authorLeft;
     if (block.authorAccountId !== accountId) return denied;
     const best = await replay(store, localId, block.currentVersion ?? 0, saved);
     if (best === undefined) return expired;
@@ -119,7 +122,7 @@ export function listViewers(store: Store, caller: Caller, id: string) {
   return withVersion(store, caller, id, async (localId, version) => {
     const viewers = (await readViewers(store, localId))
       .filter((viewer) => viewer.version === version)
-      .map(({ accountId, firstSeen }) => ({ accountId, firstSeen: formatVersionDate(firstSeen) }));
+      .map((viewer) => ({ accountId: viewer.accountId, lastSeen: formatVersionDate(viewerTime(viewer)) }));
     const labels = (await listLabels(store, localId, version))
       .map(({ label, issues }) => ({ label, timesIssued: issues.length }));
     return { ok: true as const, version, viewers, labels };

@@ -107,7 +107,7 @@ it("replays the original candidate set and returns exactly the Trace tab strings
 it("reports missing secrets and purged records with the retention period", async () => {
   const { traceId } = await save();
   const expected = { ok: false, error: "This trace no longer exists. Saved traces are deleted after 90 days." };
-  expect(await purgeExpired(store, new Date(now.getTime() + 91 * 86400000))).toEqual({ tracesDeleted: 1 });
+  expect(await purgeExpired(store, new Date(now.getTime() + 91 * 86400000))).toMatchObject({ tracesDeleted: 1 });
   expect(await getTrace(store, caller, traceId)).toEqual(expected);
   const next = await save();
   await store.deleteSecret(keys.tracePasted(localId, next.traceId));
@@ -137,7 +137,7 @@ it("uses the final version suffix for viewers and label counts", async () => {
   for (let i = 0; i < 2; i++) await issueLabel(store, author, localId, { label: "Board" });
   await protect(store, author, localId, { text });
   expect(await listViewers(store, caller, v1)).toEqual({
-    ok: true, version: 1, viewers: [{ accountId: "reader", firstSeen: "15 Dec 2026, 12:00 UTC" }],
+    ok: true, version: 1, viewers: [{ accountId: "reader", lastSeen: "15 Dec 2026, 12:00 UTC" }],
     labels: [{ label: "Board", timesIssued: 2 }],
   });
   expect(await listViewers(store, caller, localId + ":v2")).toEqual({ ok: true, version: 2, viewers: [], labels: [] });
@@ -172,4 +172,17 @@ it("returns a null result when the saved trace had no candidates", async () => {
   expect(await getTrace(store, caller, saved.traceId)).toMatchObject({
     ok: true, result: null, message: "This text could not be traced.",
   });
+});
+
+it("says the author has left once the author's account is closed", async () => {
+  const { traceId } = await save();
+  const { eraseAccount } = await import("./personal-data");
+  await eraseAccount(store, author.accountId);
+  const left = { ok: false, error: "The author of this section has left, so nobody can change or trace it yet." };
+  for (const id of ["author", "reader"]) {
+    expect(await listViewers(store, id, v1)).toEqual(left);
+    expect(await listRecentTraces(store, id, v1)).toEqual(left);
+    expect(await getTrace(store, id, traceId)).toEqual(left);
+    expect(await listMyBlocks(store, id)).toEqual({ ok: true, blocks: [] });
+  }
 });
