@@ -15,7 +15,7 @@ import {
   CallerContext,
   Check,
   View,
-  VIEWER_NOTICE,
+  VIEWER_BANNER,
   decideRole,
   decideSave,
   parseExpectedAudience,
@@ -234,7 +234,7 @@ export async function getView(store: Store, ctx: CallerContext, localId: string 
   }
   // Log before showing, so no copy goes out without an entry a trace can find.
   await logViewer(store, localId, n, ctx.accountId);
-  return { state: "viewer", copy, notice: VIEWER_NOTICE };
+  return { state: "viewer", banner: VIEWER_BANNER, copy };
 }
 
 /** The meter colour: red on refuse, amber on warn or when issued copies pass the expected audience. */
