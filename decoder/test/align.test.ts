@@ -34,19 +34,10 @@ const cw = Uint8Array.from(slots, () => (rand() < 0.5 ? 0 : 1));
 const copy = render(memo, slots, cw);
 const expected = Array.from(cw);
 
-/**
- * The one slot of the two-page memo that align reads as null even on a clean copy: "Currently," follows
- * "..., and shared systems.", so its 30-character context holds the serial-comma slot ", and". That slot's
- * pattern matches twice in the original (at the comma and at the space), so the context is "not unique".
- * Null is a missing mark, never a wrong one. The test "reads null on a clean copy at exactly the known slot"
- * pins this, so the exclusion below cannot silently grow.
- */
-const KNOWN_NULL_ON_CLEAN = slots.flatMap((s, i) => (isIntro(s) && memo.slice(s.start, s.end) === 'Currently,' ? [i] : []));
-
-/** A slot is "unique" if no other slot shares its raw 30+30 window (and it is not the pinned known-null slot). */
+/** A slot is "unique" if no other slot shares its raw 30+30 window. */
 function uniqueSlots(): number[] {
   const keys = slots.map((s) => memo.slice(Math.max(0, s.start - 30), s.start) + '|' + memo.slice(s.end, s.end + 30));
-  return keys.flatMap((k, i) => (keys.indexOf(k) === keys.lastIndexOf(k) && !KNOWN_NULL_ON_CLEAN.includes(i) ? [i] : []));
+  return keys.flatMap((k, i) => (keys.indexOf(k) === keys.lastIndexOf(k) ? [i] : []));
 }
 
 describe('normalize', () => {
@@ -81,10 +72,12 @@ describe('align', () => {
     for (const i of unique) expect(obs[i], `slot ${i}`).toBe(expected[i]);
   });
 
-  it('reads null on a clean copy at exactly the known slot and nowhere else', () => {
-    expect(KNOWN_NULL_ON_CLEAN).toHaveLength(1);
+  it('reads every slot of the memo on a clean copy, "Currently," included (#66)', () => {
     const nulls = align(memo, slots, memo).flatMap((o, i) => (o === null ? [i] : []));
-    expect(nulls).toEqual(KNOWN_NULL_ON_CLEAN);
+    expect(nulls).toEqual([]);
+    const i = slots.findIndex((s) => isIntro(s) && memo.slice(s.start, s.end) === 'Currently,');
+    expect(i).toBeGreaterThanOrEqual(0);
+    expect(align(memo, slots, copy)[i]).toBe(expected[i]);
   });
 
   it('never reads a wrong state on a clean copy', () => {
@@ -592,5 +585,41 @@ describe('align: never misreads an edge, repeated or duplicated context', () => 
       const flipped = render(t, ts, Uint8Array.from(ts, () => 1));
       expect(align(t, ts, flipped)[i]).toBe(1);
     });
+  });
+});
+
+describe('align: a context that starts at a neighbouring ", and" slot (#66)', () => {
+  const para = 'We share supplier contracts, and shared systems. Currently, the target runs a small team.';
+
+  it('reads the comma slot after a ", and" slot, in every state of both', () => {
+    const s = findSlots(para);
+    const serial = s.findIndex(isSerial);
+    const intro = s.findIndex((x) => isIntro(x));
+    expect(serial).toBeGreaterThanOrEqual(0);
+    expect(intro).toBeGreaterThan(serial);
+    for (let mask = 0; mask < 1 << s.length; mask++) {
+      const v = Uint8Array.from(s, (_, k) => (mask >> k) & 1);
+      const obs = align(para, s, render(para, s, v));
+      expect(obs[intro], `mask ${mask}`).toBe(v[intro]);
+    }
+  });
+
+  it('still refuses a context that really is repeated, ", and" slots included', () => {
+    const t = `${para} ${para}`;
+    const s = findSlots(t);
+    expect(s.filter(isSerial)).toHaveLength(2);
+    const obs = align(t, s, t);
+    s.forEach((x, k) => {
+      if (isSerial(x) || (isIntro(x) && t.slice(x.start, x.end) === 'Currently,')) expect(obs[k], `slot ${k}`).toBeNull();
+    });
+  });
+
+  it('refuses two real ", and" places that share their whole context', () => {
+    const t = 'Red, green, and blue paint is used. Red, green, and blue paint is used.';
+    const s = findSlots(t);
+    const serial = s.map((x, k) => (isSerial(x) ? k : -1)).filter((k) => k >= 0);
+    expect(serial).toHaveLength(2);
+    const obs = align(t, s, t);
+    for (const k of serial) expect(obs[k]).toBeNull();
   });
 });
