@@ -159,7 +159,7 @@ function AuthorView({ original, onSaved }: { original: string; onSaved: () => vo
     <Tabs id="author-tabs">
       <TabList>
         <Tab>Text</Tab>
-        <Tab>Issue copy</Tab>
+        <Tab>Label copies</Tab>
         <Tab>Trace</Tab>
       </TabList>
       <TabPanel>
