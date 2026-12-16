@@ -18,7 +18,7 @@ export interface TraceCandidate extends CandidateScore {
 }
 
 /** The sentence the verdict gives when the paste is the author's own original text. */
-export const ORIGINAL_VERDICT = 'This is the original, unmarked text';
+export const ORIGINAL_VERDICT = 'This is the original, unmarked text.';
 /** Said when every mark read matches the original but there are too few to call the paste the original. */
 export const MATCHES_ORIGINAL = 'The marks read so far match the original text. More text is needed to rule out a viewer\'s copy.';
 /** The id of the original as a pseudo-candidate. Never shown; the NUL keeps it from clashing with a real label. */

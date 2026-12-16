@@ -77,7 +77,7 @@ describe('trace takes the meter\'s candidate count', () => {
 
 describe('recognise the author\'s original', () => {
   const ORIGINAL = ORIGINAL_VERDICT;
-  it('uses the exact sentence', () => expect(ORIGINAL_VERDICT).toBe('This is the original, unmarked text'));
+  it('uses the exact sentence', () => expect(ORIGINAL_VERDICT).toBe('This is the original, unmarked text.'));
   const paragraphs = memo.split(/\n\s*\n/).filter((p) => p.trim().length > 200);
 
   it('calls the full original, also reformatted, the original', () => {
