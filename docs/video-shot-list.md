@@ -10,7 +10,7 @@ only things we add in editing are captions, the title card, the "what if they re
 
 | Role | Who | Used for |
 | --- | --- | --- |
-| Author | The account that created the block | Issue copy, Trace, Log, Rovo, switch on the section |
+| Author | The account that created the block | Label copies, Trace, Log, Rovo, switch on the section |
 | Viewer A, Viewer B | Two other ordinary accounts | Seeing the banner and their own marked copy |
 | Admin | A site admin account | The site switch |
 
@@ -26,7 +26,7 @@ Status as of 14 Dec 2026, read from GitHub. "Open" means not merged.
 | #37 (PR #38) | Decoder trace wording | Merged |
 | #39 | Rovo agent, four actions | Open, due 19 Dec |
 | #40 | Rovo agent instructions | Open |
-| #42 | Issue copy tab | Open, due 18 Dec |
+| #42 | Label copies tab | Open, due 18 Dec |
 | #43 | Log tab, Delete everything | Open, due 19 Dec |
 | #44 | Viewer banner | Open, due 18 Dec |
 | #45 | Two switches | Open, due 19 Dec |
@@ -61,10 +61,10 @@ sub-shot is sized by its word count. Adjust the cuts to the real read.
 | Shot | Page, macro or tab; who is logged in | Exact action | Must be read from the app (never typed) | Depends on |
 | --- | --- | --- | --- | --- |
 | 1 | Confluence page "Board pack: Project Harbor", with the demo memo in the protected section. **Viewer A.** | Open the page. Pause on the banner above the section and the first lines of the marked text. | The banner text and the marked copy as rendered for Viewer A. | #13, #44, #45. All open. |
-| 2 | Two label copies, side by side (two windows or two tabs). **Author**, Issue copy tab. | Show the copy for "Board member 1" next to the copy for "Board member 3". Keep the notice line in view under each. | Both copies and the notice line "This copy is individually marked for its recipient". Highlights are added in editing, on the words that really differ. If the real differences are not "in order to" / "to" and "reviewed" / "examined", highlight what differs. | #42 (open). Take these from the shot 5 recording. |
+| 2 | Two label copies, side by side (two windows or two tabs). **Author**, Label copies tab. | Show the copy for "Board member 1" next to the copy for "Board member 3". Keep the notice line in view under each. | Both copies and the notice line "This copy is individually marked for its recipient". Highlights are added in editing, on the words that really differ. If the real differences are not "in order to" / "to" and "reviewed" / "examined", highlight what differs. | #42 (open). Take these from the shot 5 recording. |
 | 3 | The macro's **Trace tab**. **Author.** Cut-in caption "What if they reword it?" is added in editing. | Paste the reworded copy (see Before recording). Click Trace. Hold on the verdict card. | The verdict card exactly as the decoder gives it. Expected: "Inconclusive: the pasted text does not point to any one copy." Record what it really says; the voice covers inconclusive and shortlist. | #46, #15, #14. All open. |
 | 4 | Plain caption card, no app. | Show the prior-art line as text: "EchoMark does this for email. We do it inside Confluence, rendered per reader at view time, with odds attached and an AI helper that explains the evidence." | Nothing from the app. No numbers on this card. | None (editing only). |
-| 5 | Macro, **Issue copy tab**. **Author.** | Type "Board member 3" in the label box. Click to make the copy. Click Copy. Keep the notice line, shown apart from the text, in view. | The copy text and the notice line "This copy is individually marked for its recipient". | #42. Open. |
+| 5 | Macro, **Label copies tab**. **Author.** | Type "Board member 3" in the label box. Click to make the copy. Click Copy. Keep the notice line, shown apart from the text, in view. | The copy text and the notice line "This copy is individually marked for its recipient". | #42. Open. |
 | 6 | A plain email draft (any mail client). | Paste the copy from shot 5 into the draft, as if forwarding it. | The pasted text, as copied by the Copy button. The "0 of 248" figure is spoken only. If you want it on screen, show the real line in `docs/kill-report.md` (PR #35, not on this branch yet). Do not type it. | None for the app part. |
 | 7 | Macro, **Trace tab**. **Author.** | Paste the full leaked text from shot 6. Click Trace. Show the verdict card, then scroll to the evidence table and "Evidence, not proof." | The verdict line ("Named: Board member 3. The odds of a wrong match are ..."), the odds, the evidence table, "Evidence, not proof." All are the decoder's own strings. The trace must be saved, so shot 8 can use it. | #46, #15, #13, #37 (merged). #46 and the rest open. |
 | 8 | Rovo chat, agent "Leak investigator". **Author.** | Ask: "Explain my last trace on the board pack." Let the reply finish. Then scroll to the next steps and the draft investigation note. Cut the waiting time in editing. | The reply, which must quote the shot 7 verdict line word for word. Compare the two before you keep the take. | #39, #40. Both open, due 19 Dec. |
@@ -99,7 +99,7 @@ Notes on specific shots:
 
 | Account | Needs |
 | --- | --- |
-| Author | Creates the block. Only this account sees Issue copy, Trace, Log and can use the Rovo agent. |
+| Author | Creates the block. Only this account sees Label copies, Trace, Log and can use the Rovo agent. |
 | Viewer A | An ordinary signed-in account. Opens the page for shots 1, 9b and 10. |
 | Viewer B | A second ordinary account. Opens the page once so the log has a second row (shot 9c). Not seen in any other shot. |
 | Admin | A site admin on the demo site. Only for the site switch (shot 9a). |
@@ -126,7 +126,7 @@ does not, record the toggling in shot 9a on a spare section, not on the demo blo
 
 ### Leaked copy for the trace demo
 
-1. Author opens Issue copy and makes at least five label copies: Board member 1, Board member 2,
+1. Author opens Label copies and makes at least five label copies: Board member 1, Board member 2,
    Board member 3, Outside counsel, Adviser. With one copy, the card says "There is no other
    candidate to compare with."
 2. Copy the Board member 3 copy with the Copy button. This is the leak. Paste it into an email draft
@@ -144,7 +144,7 @@ does not, record the toggling in shot 9a on a spare section, not on the demo blo
 Record in this order, not in script order:
 
 1. Switches on (9a), then Viewer A page and banner (1, 9b, 10), then Viewer B view.
-2. Issue copy (5, 2), then the email paste (6).
+2. Label copies (5, 2), then the email paste (6).
 3. Trace the reworded copy (3), then the real leak (7).
 4. Rovo (8).
 5. Log tab (9c).
