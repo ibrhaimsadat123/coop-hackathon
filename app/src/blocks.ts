@@ -10,6 +10,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { candidateIdForLabel, capacity, codeword, findSlots, render, trace, type Candidate, type CandidateId, type Slot, type TraceResult } from "../vendor/decoder/dist/index.js";
 import {
+  AUTHOR_LEFT,
   BlockRecord,
   DEFAULT_EXPECTED_AUDIENCE,
   CallerContext,
@@ -26,8 +27,12 @@ import {
 export interface Store {
   get<T>(key: string): Promise<T | undefined>;
   set<T>(key: string, value: T): Promise<void>;
+  /** Delete a plain value. */
+  delete(key: string): Promise<void>;
   getSecret<T>(key: string): Promise<T | undefined>;
   setSecret<T>(key: string, value: T): Promise<void>;
+  /** Delete a secret value. */
+  deleteSecret(key: string): Promise<void>;
   /** Every entry whose key starts with prefix. */
   listByPrefix<T>(prefix: string): Promise<{ key: string; value: T }[]>;
 }
@@ -72,7 +77,12 @@ export interface LabelEntry {
 export interface ViewerEntry {
   accountId: string;
   version: number;
-  firstSeen: string;
+  /** The latest view, ISO. Moves forward at most once a day. */
+  time: string;
+}
+
+export function viewerTime(e: ViewerEntry | { firstSeen?: string; time?: string }): string {
+  return e.time ?? ("firstSeen" in e ? e.firstSeen : undefined) ?? "";
 }
 
 /** What the author sees about one swap spot before protecting. */
@@ -190,11 +200,13 @@ export async function protect(
   return { ok: true };
 }
 
-/** Adds the viewer to the log for this version, unless they are already in it. */
+/** Refresh the viewer's entry at most once per 24 hours. */
 async function logViewer(store: Store, localId: string, n: number, accountId: string): Promise<void> {
   const key = keys.viewer(localId, n, accountId);
-  if ((await store.get<ViewerEntry>(key)) !== undefined) return;
-  await store.set<ViewerEntry>(key, { accountId, version: n, firstSeen: new Date().toISOString() });
+  const existing = await store.get<ViewerEntry>(key);
+  const now = new Date();
+  if (existing && now.getTime() - Date.parse(viewerTime(existing)) < 24 * 60 * 60 * 1000) return;
+  await store.set<ViewerEntry>(key, { accountId, version: n, time: now.toISOString() });
 }
 
 /** Every viewer ever served a copy of this block, one entry per account and version. */
@@ -253,8 +265,8 @@ export type Overview =
       expectedAudience: number;
       /** Labels of the current version, oldest first. */
       labels: { label: string; timesIssued: number; firstIssued: string }[];
-      /** Every viewer ever served a copy, of any version, oldest first. firstSeen as formatVersionDate writes it. */
-      viewers: { accountId: string; version: number; firstSeen: string }[];
+      /** Logged viewers of any version, oldest first by the latest view, formatted with formatVersionDate. */
+      viewers: { accountId: string; version: number; lastSeen: string }[];
     };
 
 /**
@@ -280,6 +292,7 @@ export async function getOverview(store: Store, ctx: CallerContext, localId: str
   if (!ctx.accountId) return { ok: false, reason: "Sign in to see who holds a copy." };
   if (!localId) return { ok: false, reason: "This section has no id yet. Reload the page." };
   const block = await store.get<BlockRecord>(keys.record(localId));
+  if (block?.authorLeft) return { ok: false, reason: AUTHOR_LEFT };
   if (decideRole(block, ctx) !== "author") return { ok: false, reason: "Only the author can see who holds a copy." };
 
   const n = block!.currentVersion!;
@@ -288,7 +301,7 @@ export async function getOverview(store: Store, ctx: CallerContext, localId: str
   if (text === undefined || !slots) return { ok: false, reason: "This section could not be loaded." };
 
   const labels = (await listLabels(store, localId, n)).sort((a, b) => a.issues[0].time.localeCompare(b.issues[0].time));
-  const viewers = (await listViewers(store, localId)).sort((a, b) => a.firstSeen.localeCompare(b.firstSeen));
+  const viewers = (await listViewers(store, localId)).sort((a, b) => viewerTime(a).localeCompare(viewerTime(b)));
   const issued = labels.length + viewers.filter((v) => v.version === n).length;
   const expectedAudience = block!.expectedAudience ?? DEFAULT_EXPECTED_AUDIENCE;
 
@@ -317,7 +330,7 @@ export async function getOverview(store: Store, ctx: CallerContext, localId: str
     issued,
     expectedAudience,
     labels: labels.map((l) => ({ label: l.label, timesIssued: l.issues.length, firstIssued: formatVersionDate(l.issues[0].time) })),
-    viewers: viewers.map((v) => ({ accountId: v.accountId, version: v.version, firstSeen: formatVersionDate(v.firstSeen) })),
+    viewers: viewers.map((v) => ({ accountId: v.accountId, version: v.version, lastSeen: formatVersionDate(viewerTime(v)) })),
   };
 }
 
@@ -347,6 +360,7 @@ export async function issueLabel(
   if (!ctx.accountId) return { ok: false, reason: "Sign in to make a label copy." };
   if (!localId) return { ok: false, reason: "This section has no id yet. Reload the page." };
   const block = await store.get<BlockRecord>(keys.record(localId));
+  if (block?.authorLeft) return { ok: false, reason: AUTHOR_LEFT };
   if (decideRole(block, ctx) !== "author") return { ok: false, reason: "Only the author can make label copies." };
 
   const typed = (payload as { label?: unknown } | undefined)?.label;
@@ -443,6 +457,7 @@ export async function traceBlock(
   if (!ctx.accountId) return { ok: false, reason: "Sign in to trace." };
   if (!localId) return { ok: false, reason: "This section has no id yet. Reload the page." };
   const block = await store.get<BlockRecord>(keys.record(localId));
+  if (block?.authorLeft) return { ok: false, reason: AUTHOR_LEFT };
   if (decideRole(block, ctx) !== "author") return { ok: false, reason: "Only the author can trace this section." };
 
   const pasted = (payload as { text?: unknown } | undefined)?.text;
@@ -451,36 +466,7 @@ export async function traceBlock(
     return { ok: false, reason: `Keep the pasted text to ${MAX_PASTE_LENGTH.toLocaleString("en-US")} characters or fewer.` };
   }
 
-  const viewers = await listViewers(store, localId);
-  const candidatesUsed: SavedTrace["candidates"] = [];
-  let best: { version: number; result: TraceResult } | null = null;
-
-  for (let n = 1; n <= block!.currentVersion!; n++) {
-    // Id -> the name the author sees. Viewers: the account id for now (no Confluence read scope yet;
-    // later the display name, looked up then and never stored). Labels: the label as typed.
-    const names = new Map<string, string>();
-    for (const v of viewers) if (v.version === n) names.set(`acct:${v.accountId}`, v.accountId);
-    for (const l of await listLabels(store, localId, n)) names.set(l.labelId, l.label);
-    const ids = new Set(names.keys());
-    if (ids.size === 0) continue; // No copy of this version was ever issued.
-
-    const text = await store.getSecret<string>(keys.text(localId, n));
-    const slots = await store.get<Slot[]>(keys.slots(localId, n));
-    const key64 = await store.getSecret<string>(keys.key(localId, n));
-    if (text === undefined || !slots || !key64) {
-      console.error(`trace: version ${n} of ${localId} is missing a stored piece`);
-      continue;
-    }
-    const candidates = [...names].map(([id, name]) => ({ id, name }) as Candidate);
-    candidatesUsed.push({ version: n, ids: [...ids] });
-    try {
-      const key = new Uint8Array(Buffer.from(key64, "base64"));
-      const result = trace(text, slots, pasted, key, blockVersionId(localId, n), candidates);
-      if (!best || stronger(result, best.result)) best = { version: n, result };
-    } catch (e) {
-      console.error(`trace failed for version ${n}`, e);
-    }
-  }
+  const { best, candidatesUsed } = await traceVersions(store, localId, block!.currentVersion!, pasted);
 
   const traceId = randomUUID();
   const time = new Date().toISOString();
@@ -494,22 +480,77 @@ export async function traceBlock(
         : "This text could not be traced.";
     return { ok: true, traceId, result: null, message };
   }
+  return { ok: true, traceId, message: null, result: await toTraceView(store, localId, best) };
+}
+
+export async function traceVersions(
+  store: Store,
+  localId: string,
+  currentVersion: number,
+  pasted: string,
+  only?: SavedTrace["candidates"],
+): Promise<{ best: { version: number; result: TraceResult } | null; candidatesUsed: SavedTrace["candidates"] }> {
+  const viewers = only ? [] : await listViewers(store, localId);
+  const candidatesUsed: SavedTrace["candidates"] = [];
+  let best: { version: number; result: TraceResult } | null = null;
+
+  for (let n = 1; n <= currentVersion; n++) {
+    const saved = only?.find((entry) => entry.version === n);
+    if (only && !saved) continue;
+    // Id -> the name the author sees. Viewers: the account id for now (no Confluence read scope yet;
+    // later the display name, looked up then and never stored). Labels: the label as typed.
+    const names = new Map<string, string>();
+    const labels = await listLabels(store, localId, n);
+    if (saved) {
+      const byId = new Map<string, string>(labels.map((l) => [l.labelId, l.label]));
+      for (const id of saved.ids) names.set(id, id.startsWith("acct:") ? id.slice(5) : byId.get(id) ?? id);
+    } else {
+      for (const v of viewers) if (v.version === n) names.set(`acct:${v.accountId}`, v.accountId);
+      for (const l of labels) names.set(l.labelId, l.label);
+    }
+    const ids = new Set(names.keys());
+    if (ids.size === 0) continue; // No copy of this version was ever issued.
+
+    const text = await store.getSecret<string>(keys.text(localId, n));
+    const slots = await store.get<Slot[]>(keys.slots(localId, n));
+    const key64 = await store.getSecret<string>(keys.key(localId, n));
+    if (text === undefined || !slots || !key64) {
+      if (only) continue;
+      console.error(`trace: version ${n} of ${localId} is missing a stored piece`);
+      continue;
+    }
+    const candidates = [...names].map(([id, name]) => ({ id, name }) as Candidate);
+    candidatesUsed.push({ version: n, ids: [...ids] });
+    try {
+      const key = new Uint8Array(Buffer.from(key64, "base64"));
+      const result = trace(text, slots, pasted, key, blockVersionId(localId, n), candidates);
+      if (!best || stronger(result, best.result)) best = { version: n, result };
+    } catch (e) {
+      // A re-run skips a failing version quietly, as the first run did, so a saved trace stays readable.
+      if (only) continue;
+      console.error(`trace failed for version ${n}`, e);
+    }
+  }
+
+  return { best, candidatesUsed };
+}
+
+export async function toTraceView(
+  store: Store,
+  localId: string,
+  best: { version: number; result: TraceResult },
+): Promise<TraceView> {
   const r = best.result;
   const meta = await store.get<VersionMeta>(keys.versionMeta(localId, best.version));
   return {
-    ok: true,
-    traceId,
-    message: null,
-    result: {
-      version: best.version,
-      versionSaved: meta ? formatVersionDate(meta.createdAt) : null,
-      kind: r.verdict,
-      verdict: r.text.verdict,
-      evidence: r.text.evidence,
-      gap: r.text.gap,
-      moreText: r.text.moreText,
-      disclaimer: r.text.disclaimer,
-      rows: r.candidates.map((c) => ({ name: c.name, matched: c.text.matched, odds: c.text.odds })),
-    },
+    version: best.version,
+    versionSaved: meta ? formatVersionDate(meta.createdAt) : null,
+    kind: r.verdict,
+    verdict: r.text.verdict,
+    evidence: r.text.evidence,
+    gap: r.text.gap,
+    moreText: r.text.moreText,
+    disclaimer: r.text.disclaimer,
+    rows: r.candidates.map((c) => ({ name: c.name, matched: c.text.matched, odds: c.text.odds })),
   };
 }

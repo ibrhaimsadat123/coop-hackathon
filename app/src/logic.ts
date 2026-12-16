@@ -24,6 +24,8 @@ export const VIEWER_BANNER =
 export interface BlockRecord {
   pageId: string;
   authorAccountId: string;
+  /** True once Forge reported the author's account closed; authorAccountId is then "". */
+  authorLeft?: boolean;
   /** The version viewers get now. Versions count up from 1 and are never overwritten. */
   currentVersion?: number;
   /** How many people the author expects to read the block. Used for the amber warning later. */
@@ -60,9 +62,12 @@ export function decideRole(block: BlockRecord | undefined, ctx: CallerContext): 
   return isAuthor ? "author" : "viewer";
 }
 
+export const AUTHOR_LEFT = "The author of this section has left, so nobody can change or trace it yet.";
+
 export function decideSave(block: BlockRecord | undefined, ctx: CallerContext): Check {
   if (!ctx.accountId) return { ok: false, reason: "Sign in to protect a section." };
   if (!ctx.pageId) return { ok: false, reason: "This section is not on a page." };
+  if (block?.authorLeft) return { ok: false, reason: AUTHOR_LEFT };
   if (block && block.authorAccountId !== ctx.accountId) {
     return { ok: false, reason: "Only the author can change this section." };
   }

@@ -20,11 +20,13 @@ function callerFrom(context: ResolverContext): CallerContext {
   };
 }
 
-const store: Store = {
+export const store: Store = {
   get: (key) => kvs.get(key),
   set: (key, value) => kvs.set(key, value),
+  delete: (key) => kvs.delete(key),
   getSecret: (key) => kvs.getSecret(key),
   setSecret: (key, value) => kvs.setSecret(key, value),
+  deleteSecret: (key) => kvs.deleteSecret(key),
   async listByPrefix<T>(prefix: string) {
     const out: { key: string; value: T }[] = [];
     let cursor: string | undefined;
