@@ -120,3 +120,11 @@ describe("decideSave", () => {
     expect(decideSave(block, { accountId: "author-aaaa", pageId: "page-1" })).toEqual({ ok: true });
   });
 });
+
+it("prevents a signed-in viewer from taking over after the author leaves", () => {
+  const departed = { ...block, authorAccountId: "", authorLeft: true };
+  expect(decideRole(departed, { accountId: "", pageId: block.pageId })).toBe("anonymous");
+  expect(decideSave(departed, { accountId: "reader", pageId: block.pageId })).toEqual({
+    ok: false, reason: "The author of this section has left, so nobody can change or trace it yet.",
+  });
+});
