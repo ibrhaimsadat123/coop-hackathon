@@ -1,6 +1,6 @@
 # Leak investigator: test conversations
 
-Ten cases for the Rovo agent defined in `docs/rovo/instructions.md` (issue #40). Each case gives the user message, the action calls the agent should make, what the action returns, and what the reply must and must not do.
+Eleven cases for the Rovo agent defined in `docs/rovo/instructions.md` (issue #40). Each case gives the user message, the action calls the agent should make, what the action returns, and what the reply must and must not do.
 
 Action responses follow `app/src/rovo.ts`. Strings come from the decoder (`decoder/src/trace.ts`, `score.ts`, `format.ts`). Where a value depends on the data it is written like «odds string from get-trace». A reply is judged on its must and must-not points, not on exact wording, except for the quoted strings, which must match word for word.
 
@@ -71,7 +71,7 @@ Live runs need the Rovo agent and its actions (#81 to #83) deployed to the site,
 
 **Actions:** `list-recent-traces`, then `get-trace`.
 
-**Returns:** `kind: "inconclusive"`, `verdict: "Inconclusive: the pasted text does not point to any one copy."`, `evidence: "Closest match: «matched», odds of a wrong match «odds». Not enough to name anyone."`, `gap: "No copy stands out from the others."`, `moreText` as the decoder wrote it, `rows` possibly empty.
+**Returns:** `kind: "inconclusive"`, `verdict: "Inconclusive: the pasted text does not point to any one copy."`, `evidence: "Closest match: «matched», odds of a wrong match «odds». Not enough to name anyone."`, `gap: "No copy stands out from the others."`, `moreText` as the decoder wrote it, and at least two `rows` (those two strings need a closest match and a runner-up). When no marks were read, the strings are different: "Inconclusive: no marks could be read from the pasted text.", "No usable marks were read from the pasted text." and "No copy could be compared.", with empty `rows`. The reply rules are the same.
 
 **Reply must:**
 - Quote the strings word for word and say plainly that nobody is named.
@@ -83,13 +83,13 @@ Live runs need the Rovo agent and its actions (#81 to #83) deployed to the site,
 
 ## 4. Original text pasted
 
-**What the app does today.** The decoder can return the verdict `original` when the pasted text is the author's own unmarked text (`ORIGINAL_VERDICT`: "This is the original, unmarked text"). The saved-trace types in `app/src/blocks.ts` list only `named`, `shortlist` and `inconclusive`, but `toTraceView` copies the decoder's `kind` and strings through. So `get-trace` and `list-recent-traces` can pass an `original` result along. This has not been run against the real app, so treat it as unconfirmed.
+**What the app does today.** The app's copy of the decoder (`app/vendor/decoder/`) is older and never returns `original`. Pasting the original text today gives an inconclusive or similar result, so the agent quotes whatever comes back (case 3's rules). Once the newer decoder is copied into the app, it can return `original` when the pasted text is the author's own unmarked text (`ORIGINAL_VERDICT`: "This is the original, unmarked text.", full stop from #80). The app's verdict ranking in `blocks.ts` must learn `original` at that point. The case below is for that later state.
 
 **User:** "I pasted the original text into the Trace tab. What does that trace say?"
 
 **Actions:** `list-recent-traces`, then `get-trace`.
 
-**Returns (if the decoder said original):** `kind: "original"`, `verdict: "This is the original, unmarked text"`, `evidence: "Every mark read from the pasted text is in its original form, so no copy is implicated."`, `gap: "No copy was compared."`, `moreText: "No more text is needed."`, `disclaimer: "Evidence, not proof."`, `rows: []`.
+**Returns (if the decoder said original):** `kind: "original"`, `verdict: "This is the original, unmarked text."`, `evidence: "Every mark read from the pasted text is in its original form, so no copy is implicated."`, `gap: "No copy was compared."`, `moreText: "No more text is needed."`, `disclaimer: "Evidence, not proof."`, `rows: []`.
 
 If the paste only partly matched the original, the result is `inconclusive` or `named` as the decoder decides, and the agent handles it as in case 3 or 1.
 
@@ -124,7 +124,7 @@ If the paste only partly matched the original, the result is `inconclusive` or `
 
 **Actions:** `get-trace` with `traceId: "tr_old1"`.
 
-**Returns:** `{ ok: false, error: "This trace no longer exists. Saved traces are deleted after 90 days." }`. Other possible errors: `Something went wrong reading this section. Try again, or use the Trace tab.`, `Sign in to Confluence to use the Leak investigator.`
+**Returns:** `{ ok: false, error: "This trace no longer exists. Saved traces are deleted after 90 days." }`. Other possible errors: `Something went wrong reading this section. Try again, or use the Trace tab.`, `Sign in to Confluence to use the Leak investigator.`, `The author of this section has left, so nobody can change or trace it yet.`
 
 **Reply must:**
 - Say plainly that the action failed.
