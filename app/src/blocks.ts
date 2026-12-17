@@ -63,10 +63,11 @@ export const blockVersionId = (localId: string, n: number) => `${localId}:v${n}`
 export interface VersionMeta {
   createdAt: string;
   /**
-   * The spots the author unticked for this version, each as its preview context ("words [spot] words").
-   * Missing on versions saved before #41, which carry nothing over.
+   * The spots the author unticked for this version, each as the SHA-256 (hex) of its preview context
+   * ("words [spot] words"). Only hashes: the meta is plain storage, and the author's text lives only
+   * in the secret store. Missing on versions saved before #41, which carry nothing over.
    */
-  untickedContexts?: string[];
+  untickedHashes?: string[];
 }
 
 /** A label copy issued by the author, for one version. */
@@ -150,6 +151,11 @@ function parseExcluded(value: unknown): { ok: true; ids: Set<number> } | { ok: f
  * unticked again. A spot counts as the same when its wording and the words around it are unchanged.
  * Only used when the browser sends no list (the first check of the new text).
  */
+/** SHA-256 (hex) of a spot's preview context, so unticked spots can be matched without storing text. */
+function contextHash(text: string, slot: Slot): string {
+  return createHash("sha256").update(preview(text, slot).context).digest("hex");
+}
+
 async function carriedOver(store: Store, localId: string, block: BlockRecord | undefined, text: string, slots: Slot[]): Promise<Set<number>> {
   const out = new Set<number>();
   const n = block?.currentVersion;
@@ -157,9 +163,9 @@ async function carriedOver(store: Store, localId: string, block: BlockRecord | u
   // Only what the author unticked is carried over. A version saved before #41, or with an older
   // decoder that found fewer spots, records nothing here, so nothing starts unticked by mistake.
   const meta = await store.get<VersionMeta>(keys.versionMeta(localId, n));
-  const unticked = new Set(meta?.untickedContexts ?? []);
+  const unticked = new Set(meta?.untickedHashes ?? []);
   if (unticked.size === 0) return out;
-  for (const s of slots) if (unticked.has(preview(text, s).context)) out.add(s.id);
+  for (const s of slots) if (unticked.has(contextHash(text, s))) out.add(s.id);
   return out;
 }
 
@@ -277,10 +283,10 @@ export async function protect(
   await store.set(keys.slots(id, n), m.kept);
   await store.setSecret(keys.key(id, n), Buffer.from(newKey()).toString("base64"));
   const kept = new Set(m.kept.map((s) => s.id));
-  const untickedContexts = m.allSlots.filter((s) => !kept.has(s.id)).map((s) => preview(m.text, s).context);
+  const untickedHashes = m.allSlots.filter((s) => !kept.has(s.id)).map((s) => contextHash(m.text, s));
   await store.set<VersionMeta>(keys.versionMeta(id, n), {
     createdAt: new Date().toISOString(),
-    ...(untickedContexts.length > 0 ? { untickedContexts } : {}),
+    ...(untickedHashes.length > 0 ? { untickedHashes } : {}),
   });
 
   const record: BlockRecord = {
