@@ -287,6 +287,15 @@ describe("tick box per swap spot (#41)", () => {
     expect(reticked.slots.every((s) => s.ticked)).toBe(true);
   });
 
+  it("a version saved before tick boxes, with fewer stored spots, carries nothing over", async () => {
+    // As on the real site: version 1 stored by an older decoder that found one spot fewer.
+    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    store.plain.set(keys.slots(LOCAL, 1), all().slice(1));
+    const result = await checkText(store, author, LOCAL, { text: MEMO });
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.slots.every((s) => s.ticked)).toBe(true);
+  });
+
   it("a block saved with every spot ticked carries nothing over", async () => {
     await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
     const result = await checkText(store, author, LOCAL, { text: MEMO.replace("Recommendation", "Our recommendation") });

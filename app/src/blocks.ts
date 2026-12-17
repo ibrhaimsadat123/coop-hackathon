@@ -62,6 +62,11 @@ export const blockVersionId = (localId: string, n: number) => `${localId}:v${n}`
 
 export interface VersionMeta {
   createdAt: string;
+  /**
+   * The spots the author unticked for this version, each as its preview context ("words [spot] words").
+   * Missing on versions saved before #41, which carry nothing over.
+   */
+  untickedContexts?: string[];
 }
 
 /** A label copy issued by the author, for one version. */
@@ -149,17 +154,10 @@ async function carriedOver(store: Store, localId: string, block: BlockRecord | u
   const out = new Set<number>();
   const n = block?.currentVersion;
   if (!n) return out;
-  const oldText = await store.getSecret<string>(keys.text(localId, n));
-  const oldKept = await store.get<Slot[]>(keys.slots(localId, n));
-  if (oldText === undefined || !oldKept) return out;
-  let oldAll: Slot[];
-  try {
-    oldAll = findSlots(oldText);
-  } catch {
-    return out;
-  }
-  const keptAt = new Set(oldKept.map((s) => `${s.start}:${s.end}`));
-  const unticked = new Set(oldAll.filter((s) => !keptAt.has(`${s.start}:${s.end}`)).map((s) => preview(oldText, s).context));
+  // Only what the author unticked is carried over. A version saved before #41, or with an older
+  // decoder that found fewer spots, records nothing here, so nothing starts unticked by mistake.
+  const meta = await store.get<VersionMeta>(keys.versionMeta(localId, n));
+  const unticked = new Set(meta?.untickedContexts ?? []);
   if (unticked.size === 0) return out;
   for (const s of slots) if (unticked.has(preview(text, s).context)) out.add(s.id);
   return out;
@@ -278,7 +276,12 @@ export async function protect(
   await store.setSecret(keys.text(id, n), m.text);
   await store.set(keys.slots(id, n), m.kept);
   await store.setSecret(keys.key(id, n), Buffer.from(newKey()).toString("base64"));
-  await store.set<VersionMeta>(keys.versionMeta(id, n), { createdAt: new Date().toISOString() });
+  const kept = new Set(m.kept.map((s) => s.id));
+  const untickedContexts = m.allSlots.filter((s) => !kept.has(s.id)).map((s) => preview(m.text, s).context);
+  await store.set<VersionMeta>(keys.versionMeta(id, n), {
+    createdAt: new Date().toISOString(),
+    ...(untickedContexts.length > 0 ? { untickedContexts } : {}),
+  });
 
   const record: BlockRecord = {
     pageId: block?.pageId ?? ctx.pageId!,
