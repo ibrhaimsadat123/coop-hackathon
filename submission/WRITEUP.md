@@ -90,7 +90,8 @@ your account viewed this version so a leak can be traced."
 
 `[CHECK: keep once #81 and #82 are deployed]` **Data kept to a minimum.** Viewing records are one
 record per viewer and version: the account ID, the version and the time of the latest view. Nothing
-else: no names, no emails. Names are never stored. The author sees account IDs.
+else: no names, no emails. Names are never stored. We chose not to look up viewers' names; the
+author sees account IDs.
 Viewing records and saved traces are deleted automatically after 90 days. When Atlassian reports an
 account closed, the app erases it.
 
@@ -236,8 +237,6 @@ with every change reviewed by the other person before merging.
 
 ## What's next
 
-- Show viewers' names instead of account IDs, without storing them. [CHECK: not decided. The app has
-  no Confluence read scope today, so it can't look names up; I've asked Abdullah on #62.]
 - The privacy screens, if not shipped by submission: site and section switches (#45), the
   always-shown banner (#44), the Log tab with "Delete everything" (#43).
 - A real rewrite check, to measure how much rewording a trace survives (#14).
@@ -299,9 +298,8 @@ second reader's copy.
 3. **Privacy blocks:** if #43, #44 and #45 aren't on the site by 21 Dec, the "Visible by design" block
    comes out of "What it does" and the switches and banner can't appear in the video. Is that the
    right call, given the wording rule?
-4. **Names:** settled for now. The text says what the README says: "Names are never stored. The
-   author sees account IDs." Whether names ever come back is the question I've put to Abdullah on
-   #62.
+4. **Names:** settled (Abdullah agreed on #87): "We chose not to look up viewers' names; the author
+   sees account IDs." Nothing to decide.
 5. **Screenshots:** which ones do you want in the gallery? I suggest four: the meter, two viewers'
    copies side by side, a Named trace, a refused short text.
 6. **Repo link:** public repo URL in "Try it out", or not? (See REQUIREMENTS.md, question 4.)
