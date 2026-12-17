@@ -3,6 +3,7 @@ import api, { route } from "@forge/api";
 import { kvs, WhereConditions } from "@forge/kvs";
 import { CallerContext } from "../logic";
 import { Store, checkText, getOverview, getView, issueLabel, protect, traceBlock } from "../blocks";
+import { deleteEverything, getLog } from "../log";
 import { getSiteSwitch, getSwitches, hasAdminOperation, setSectionSwitch, setSiteSwitch } from "../switches";
 
 // Everything that decides who sees what comes from req.context, which Forge fills in on the server.
@@ -75,6 +76,18 @@ resolver.define("issueLabel", async (req) => {
 resolver.define("getOverview", async (req) => {
   const context = req.context as ResolverContext;
   return getOverview(store, callerFrom(context), context.localId);
+});
+
+// #43: the Log tab. Author only, checked in log.ts from Forge's context.
+
+resolver.define("getLog", async (req) => {
+  const context = req.context as ResolverContext;
+  return getLog(store, callerFrom(context), context.localId);
+});
+
+resolver.define("deleteEverything", async (req) => {
+  const context = req.context as ResolverContext;
+  return deleteEverything(store, callerFrom(context), context.localId, req.payload);
 });
 
 // #45: the two switches. Who may change each is checked in server code, never from the payload.
