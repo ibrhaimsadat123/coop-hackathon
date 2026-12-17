@@ -92,58 +92,139 @@ export interface SlotPreview {
   /** The author's own wording first. */
   forms: [string, string];
   context: string;
+  /** Ticked spots are swapped in the copies. An unticked spot keeps the author's wording in every copy. */
+  ticked: boolean;
 }
 
 export type CheckResult =
   | { ok: false; reason: string }
-  | { ok: true; meter: string; level: "ok" | "warn"; warning: string | null; slots: SlotPreview[] };
+  | {
+      ok: true;
+      meter: string;
+      /** "refuse" only when the author's unticking leaves too few spots; re-ticking fixes it. */
+      level: "ok" | "warn" | "refuse";
+      warning: string | null;
+      slots: SlotPreview[];
+    };
 
 interface TextPayload {
   text?: unknown;
   expectedAudience?: unknown;
+  /** Ids of the swap spots the author unticked. Missing on the first check of a text. */
+  excludedSlots?: unknown;
 }
+
+/** Most spots the browser may untick in one call. Far more than any text the app accepts has. */
+const MAX_EXCLUDED = 5_000;
 
 type Measured =
   | { ok: false; reason: string }
-  | { ok: true; text: string; expectedAudience: number; slots: Slot[]; meter: string; level: "ok" | "warn"; warning: string | null };
+  | {
+      ok: true;
+      text: string;
+      expectedAudience: number;
+      /** Every spot findSlots found, ticked or not. */
+      allSlots: Slot[];
+      /** The ticked spots: the list a protect stores. */
+      kept: Slot[];
+      meter: string;
+      level: "ok" | "warn" | "refuse";
+      warning: string | null;
+    };
 
-/** Checks who may save, then runs findSlots and capacity. Stores nothing. */
+/** Reads the unticked spot ids from the browser. Ids findSlots did not find are dropped. */
+function parseExcluded(value: unknown): { ok: true; ids: Set<number> } | { ok: false; reason: string } {
+  if (!Array.isArray(value) || value.length > MAX_EXCLUDED || !value.every((v) => Number.isInteger(v))) {
+    return { ok: false, reason: "The list of unticked swap spots was not understood. Check the text again." };
+  }
+  return { ok: true, ids: new Set(value as number[]) };
+}
+
+/**
+ * When the author changes the text of a protected section, the spots they unticked last time start
+ * unticked again. A spot counts as the same when its wording and the words around it are unchanged.
+ * Only used when the browser sends no list (the first check of the new text).
+ */
+async function carriedOver(store: Store, localId: string, block: BlockRecord | undefined, text: string, slots: Slot[]): Promise<Set<number>> {
+  const out = new Set<number>();
+  const n = block?.currentVersion;
+  if (!n) return out;
+  const oldText = await store.getSecret<string>(keys.text(localId, n));
+  const oldKept = await store.get<Slot[]>(keys.slots(localId, n));
+  if (oldText === undefined || !oldKept) return out;
+  let oldAll: Slot[];
+  try {
+    oldAll = findSlots(oldText);
+  } catch {
+    return out;
+  }
+  const keptAt = new Set(oldKept.map((s) => `${s.start}:${s.end}`));
+  const unticked = new Set(oldAll.filter((s) => !keptAt.has(`${s.start}:${s.end}`)).map((s) => preview(oldText, s).context));
+  if (unticked.size === 0) return out;
+  for (const s of slots) if (unticked.has(preview(text, s).context)) out.add(s.id);
+  return out;
+}
+
+/** Checks who may save, then runs findSlots and capacity on the ticked spots. Stores nothing. */
 async function measure(store: Store, ctx: CallerContext, localId: string | undefined, payload: unknown): Promise<Measured> {
   if (!localId) return { ok: false, reason: "This section has no id yet. Reload the page." };
   const block = await store.get<BlockRecord>(keys.record(localId));
   const allowed = decideSave(block, ctx);
   if (!allowed.ok) return allowed;
 
-  const { text, expectedAudience } = (payload ?? {}) as TextPayload;
+  const { text, expectedAudience, excludedSlots } = (payload ?? {}) as TextPayload;
   const valid = validateText(text);
   if (!valid.ok) return valid;
   const audience = parseExpectedAudience(expectedAudience);
   if (!audience.ok) return audience;
 
-  let slots: Slot[];
-  let report: ReturnType<typeof capacity>;
+  let allSlots: Slot[];
+  let full: ReturnType<typeof capacity>;
   try {
-    slots = findSlots(text as string);
-    report = capacity(text as string, slots, audience.value);
+    allSlots = findSlots(text as string);
+    full = capacity(text as string, allSlots, audience.value);
   } catch (e) {
     console.error("measure failed", e);
     return { ok: false, reason: "This text could not be checked." };
   }
-  if (report.refused !== null || report.level === "refuse") {
-    return { ok: false, reason: report.refused ?? report.text.warning ?? "This text cannot be marked." };
+  // A text that can't be marked even with every spot ticked is refused outright, as before.
+  if (full.refused !== null || full.level === "refuse") {
+    return { ok: false, reason: full.refused ?? full.text.warning ?? "This text cannot be marked." };
   }
+
+  let excluded: Set<number>;
+  if (excludedSlots === undefined) {
+    excluded = await carriedOver(store, localId, block, text as string, allSlots);
+  } else {
+    const parsed = parseExcluded(excludedSlots);
+    if (!parsed.ok) return parsed;
+    excluded = parsed.ids;
+  }
+  const kept = allSlots.filter((s) => !excluded.has(s.id));
+
+  let report = full;
+  if (kept.length !== allSlots.length) {
+    try {
+      report = capacity(text as string, kept, audience.value);
+    } catch (e) {
+      console.error("measure failed", e);
+      return { ok: false, reason: "This text could not be checked." };
+    }
+  }
+  const refused = report.refused !== null || report.level === "refuse";
   return {
     ok: true,
     text: text as string,
     expectedAudience: audience.value,
-    slots,
+    allSlots,
+    kept,
     meter: report.text.meter,
-    level: report.level,
-    warning: report.text.warning,
+    level: refused ? "refuse" : report.level,
+    warning: refused ? (report.refused ?? report.text.warning ?? "Too few swap spots are ticked to mark this text.") : report.text.warning,
   };
 }
 
-function preview(text: string, slot: Slot): SlotPreview {
+function preview(text: string, slot: Slot, ticked = true): SlotPreview {
   // About 30 characters each side, cut at a space so no word is split.
   const start = Math.max(0, slot.start - 30);
   const before = text.slice(start, slot.start).replace(start > 0 ? /^\S*\s/ : /^/, "");
@@ -155,6 +236,7 @@ function preview(text: string, slot: Slot): SlotPreview {
     family: slot.family,
     forms: [mine, other],
     context: `${before}[${mine}]${after}`.replace(/\s+/g, " ").trim(),
+    ticked,
   };
 }
 
@@ -162,12 +244,20 @@ function preview(text: string, slot: Slot): SlotPreview {
 export async function checkText(store: Store, ctx: CallerContext, localId: string | undefined, payload: unknown): Promise<CheckResult> {
   const m = await measure(store, ctx, localId, payload);
   if (!m.ok) return m;
-  return { ok: true, meter: m.meter, level: m.level, warning: m.warning, slots: m.slots.map((s) => preview(m.text, s)) };
+  const kept = new Set(m.kept.map((s) => s.id));
+  return {
+    ok: true,
+    meter: m.meter,
+    level: m.level,
+    warning: m.warning,
+    slots: m.allSlots.map((s) => preview(m.text, s, kept.has(s.id))),
+  };
 }
 
 /**
  * "Protect": checks again on the server, then stores a new version. A refused text stores nothing.
- * The slot list is computed here from the text being stored, never taken from the browser.
+ * The slot list is computed here from the text being stored, never taken from the browser. The
+ * browser only says which spot ids the author unticked; those are left out of the stored list (#41).
  */
 export async function protect(
   store: Store,
@@ -178,6 +268,7 @@ export async function protect(
 ): Promise<Check> {
   const m = await measure(store, ctx, localId, payload);
   if (!m.ok) return m;
+  if (m.level === "refuse") return { ok: false, reason: m.warning ?? "Too few swap spots are ticked to mark this text." };
   const id = localId as string;
 
   const block = await store.get<BlockRecord>(keys.record(id));
@@ -185,7 +276,7 @@ export async function protect(
 
   // Version pieces first, record last, so the record never points at a version that is not all there.
   await store.setSecret(keys.text(id, n), m.text);
-  await store.set(keys.slots(id, n), m.slots);
+  await store.set(keys.slots(id, n), m.kept);
   await store.setSecret(keys.key(id, n), Buffer.from(newKey()).toString("base64"));
   await store.set<VersionMeta>(keys.versionMeta(id, n), { createdAt: new Date().toISOString() });
 

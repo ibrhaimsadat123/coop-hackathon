@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import ForgeReconciler, {
   Button,
+  Checkbox,
   Heading,
   Label,
   SectionMessage,
@@ -50,6 +51,9 @@ function ProtectForm({
   const [busy, setBusy] = useState(false);
   const [check, setCheck] = useState<CheckResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Ids of the swap spots the author unticked. Undefined until the first check of this text, so the
+  // server can start with the spots unticked last time (when the author changes a protected text).
+  const [excluded, setExcluded] = useState<number[] | undefined>(undefined);
 
   // Any change to the input makes the last check stale, so Protect is hidden until the next check.
   const edit = (update: () => void) => {
@@ -58,11 +62,13 @@ function ProtectForm({
     setError(null);
   };
 
-  const runCheck = async () => {
+  const runCheck = async (unticked: number[] | undefined) => {
     setBusy(true);
     setError(null);
     try {
-      setCheck((await invoke("checkText", { text, expectedAudience: audience })) as CheckResult);
+      const result = (await invoke("checkText", { text, expectedAudience: audience, excludedSlots: unticked })) as CheckResult;
+      setCheck(result);
+      if (result.ok) setExcluded(result.slots.filter((s) => !s.ticked).map((s) => s.id));
     } catch {
       setError("Could not check the text. Try again.");
     } finally {
@@ -70,11 +76,22 @@ function ProtectForm({
     }
   };
 
+  // Ticking or unticking a spot checks again at once, so the meter always matches the ticks.
+  const toggle = (id: number) => {
+    const current = excluded ?? [];
+    const next = current.includes(id) ? current.filter((x) => x !== id) : [...current, id];
+    setExcluded(next);
+    if (check && check.ok) {
+      setCheck({ ...check, slots: check.slots.map((s) => (s.id === id ? { ...s, ticked: !s.ticked } : s)) });
+    }
+    void runCheck(next);
+  };
+
   const runProtect = async () => {
     setBusy(true);
     setError(null);
     try {
-      const result = (await invoke("protectBlock", { text, expectedAudience: audience })) as Check;
+      const result = (await invoke("protectBlock", { text, expectedAudience: audience, excludedSlots: excluded ?? [] })) as Check;
       if (result.ok) onSaved();
       else setError(result.reason);
     } catch {
@@ -84,13 +101,26 @@ function ProtectForm({
     }
   };
 
+  const ticked = check && check.ok ? check.slots.filter((s) => s.ticked).length : 0;
+
   return (
     <Stack space="space.100">
       <Text>
         Paste the text to protect with Ctrl+V. Do not type it. Each viewer will see their own reworded copy.
       </Text>
       <Label labelFor="protect-text">Text to protect</Label>
-      <TextArea id="protect-text" value={text} onChange={(e) => edit(() => setText(e.target.value))} isDisabled={busy} />
+      <TextArea
+        id="protect-text"
+        value={text}
+        onChange={(e) =>
+          edit(() => {
+            setText(e.target.value);
+            // Spot ids belong to one text, so a new text starts its ticks again.
+            setExcluded(undefined);
+          })
+        }
+        isDisabled={busy}
+      />
       <Label labelFor="protect-audience">Expected readers</Label>
       <Textfield
         id="protect-audience"
@@ -99,7 +129,7 @@ function ProtectForm({
         onChange={(e) => edit(() => setAudience(e.target.value))}
         isDisabled={busy}
       />
-      <Button onClick={runCheck} isDisabled={busy || text.trim() === ""}>
+      <Button onClick={() => runCheck(excluded)} isDisabled={busy || text.trim() === ""}>
         Check this text
       </Button>
 
@@ -111,17 +141,26 @@ function ProtectForm({
 
       {check && check.ok && (
         <Stack space="space.100">
-          <SectionMessage appearance={check.level === "warn" ? "warning" : "success"}>
+          <SectionMessage appearance={check.level === "refuse" ? "error" : check.level === "warn" ? "warning" : "success"}>
             <Text>{check.meter}</Text>
             {check.warning ? <Text>{check.warning}</Text> : null}
           </SectionMessage>
-          <Text>{`${check.slots.length} swap spots. Each copy uses one wording or the other at each spot:`}</Text>
+          <Heading as="h4">Swaps</Heading>
+          <Text>
+            {`${ticked} of ${check.slots.length} swap spots ticked. Each copy uses one wording or the other at each ticked spot. Untick a spot to keep your own wording there in every copy.`}
+          </Text>
           <Stack space="space.050">
             {check.slots.map((s) => (
-              <Text key={s.id}>{`${s.forms[0]} / ${s.forms[1]} (${s.family}): "${s.context}"`}</Text>
+              <Checkbox
+                key={s.id}
+                isChecked={s.ticked}
+                isDisabled={busy}
+                onChange={() => toggle(s.id)}
+                label={`${s.forms[0]} / ${s.forms[1]} (${s.family}): "${s.context}"`}
+              />
             ))}
           </Stack>
-          <Button appearance="primary" onClick={runProtect} isDisabled={busy}>
+          <Button appearance="primary" onClick={runProtect} isDisabled={busy || check.level === "refuse"}>
             Protect this section
           </Button>
         </Stack>

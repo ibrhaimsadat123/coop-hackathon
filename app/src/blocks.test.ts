@@ -188,6 +188,113 @@ describe("protect", () => {
   });
 });
 
+describe("tick box per swap spot (#41)", () => {
+  const all = () => findSlots(MEMO);
+
+  it("ticks every spot on the first check", async () => {
+    const result = await checkText(store, author, LOCAL, { text: MEMO });
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.slots.every((s) => s.ticked)).toBe(true);
+  });
+
+  it("unticking a spot leaves it unticked and the meter is the decoder's for the ticked spots only", async () => {
+    const gone = all()[0].id;
+    const result = await checkText(store, author, LOCAL, { text: MEMO, excludedSlots: [gone] });
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.slots).toHaveLength(all().length);
+    expect(result.slots.find((s) => s.id === gone)?.ticked).toBe(false);
+    expect(result.slots.filter((s) => !s.ticked)).toHaveLength(1);
+    const kept = all().filter((s) => s.id !== gone);
+    expect(result.meter).toBe(capacity(MEMO, kept, 10).text.meter);
+    expect(result.meter).not.toBe(capacity(MEMO, all(), 10).text.meter);
+    expect(store.size).toBe(0);
+  });
+
+  it("protect leaves unticked spots out of the stored slot list, and copies still trace", async () => {
+    const gone = [all()[0].id, all()[3].id];
+    expect(await protect(store, author, LOCAL, { text: MEMO, excludedSlots: gone }, fixedKey)).toEqual({ ok: true });
+    const stored = store.plain.get(keys.slots(LOCAL, 1)) as Slot[];
+    expect(stored).toEqual(all().filter((s) => !gone.includes(s.id)));
+
+    const copy = await viewerCopy(omer);
+    await viewerCopy(sara);
+    const traced = await traceBlock(store, author, LOCAL, { text: copy });
+    if (!traced.ok || !traced.result) throw new Error("trace failed");
+    expect(traced.result.kind).toBe("named");
+    expect(traced.result.rows[0].name).toBe(omer.accountId);
+  });
+
+  it("an unticked spot keeps the author's wording in every copy", async () => {
+    const spot = all()[0];
+    await protect(store, author, LOCAL, { text: MEMO, excludedSlots: [spot.id] }, fixedKey);
+    const mine = MEMO.slice(spot.start, spot.end);
+    const before = MEMO.slice(Math.max(0, spot.start - 20), spot.start);
+    for (const who of [omer, sara]) {
+      const copy = await viewerCopy(who);
+      // Everything before the first spot is untouched, so the author's wording sits at the same place.
+      expect(copy.slice(spot.start - before.length, spot.end)).toBe(before + mine);
+    }
+  });
+
+  it("unticking too many spots shows red with a reason, keeps the list, and protect stores nothing", async () => {
+    const every = all().map((s) => s.id);
+    const result = await checkText(store, author, LOCAL, { text: MEMO, excludedSlots: every });
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.level).toBe("refuse");
+    expect(result.warning).toEqual(expect.any(String));
+    expect(result.slots).toHaveLength(all().length);
+    expect(result.slots.every((s) => !s.ticked)).toBe(true);
+
+    expect(await protect(store, author, LOCAL, { text: MEMO, excludedSlots: every }, fixedKey)).toEqual({
+      ok: false,
+      reason: expect.any(String),
+    });
+    expect(store.size).toBe(0);
+  });
+
+  it("ignores spot ids that are not in the text", async () => {
+    await protect(store, author, LOCAL, { text: MEMO, excludedSlots: [99_999] }, fixedKey);
+    expect(store.plain.get(keys.slots(LOCAL, 1))).toEqual(all());
+  });
+
+  it("refuses a list it does not understand", async () => {
+    for (const bad of ["1,2", [1.5], [{ id: 1 }], null]) {
+      expect(await checkText(store, author, LOCAL, { text: MEMO, excludedSlots: bad })).toEqual({
+        ok: false,
+        reason: expect.any(String),
+      });
+    }
+    expect(await protect(store, author, LOCAL, { text: MEMO, excludedSlots: "all" }, fixedKey)).toEqual({
+      ok: false,
+      reason: expect.any(String),
+    });
+    expect(store.size).toBe(0);
+  });
+
+  it("changing the text starts with last time's unticked spots unticked again", async () => {
+    const spot = all()[all().length - 1];
+    await protect(store, author, LOCAL, { text: MEMO, excludedSlots: [spot.id] }, fixedKey);
+    // A change far from that spot.
+    const changed = MEMO.replace("Recommendation", "Our recommendation");
+    const result = await checkText(store, author, LOCAL, { text: changed });
+    if (!result.ok) throw new Error(result.reason);
+    const unticked = result.slots.filter((s) => !s.ticked);
+    expect(unticked).toHaveLength(1);
+    expect(unticked[0].forms[0]).toBe(MEMO.slice(spot.start, spot.end));
+    // Once the author sends their own list, it wins.
+    const reticked = await checkText(store, author, LOCAL, { text: changed, excludedSlots: [] });
+    if (!reticked.ok) throw new Error(reticked.reason);
+    expect(reticked.slots.every((s) => s.ticked)).toBe(true);
+  });
+
+  it("a block saved with every spot ticked carries nothing over", async () => {
+    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    const result = await checkText(store, author, LOCAL, { text: MEMO.replace("Recommendation", "Our recommendation") });
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.slots.every((s) => s.ticked)).toBe(true);
+  });
+});
+
 describe("getView", () => {
   beforeEach(async () => {
     await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
