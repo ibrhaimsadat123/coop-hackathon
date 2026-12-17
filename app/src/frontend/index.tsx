@@ -402,8 +402,11 @@ function App() {
     case "viewer":
       return (
         <Stack space="space.100">
+          {/* The banner is outside the marked text, and has no close button: it is always shown. */}
+          <SectionMessage appearance="information">
+            <Text>{view.banner}</Text>
+          </SectionMessage>
           <Paragraphs text={view.copy} />
-          <Text>{view.notice}</Text>
         </Stack>
       );
   }

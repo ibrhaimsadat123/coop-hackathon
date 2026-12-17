@@ -18,7 +18,7 @@ import {
   protect,
   traceBlock,
 } from "./blocks";
-import { BlockRecord, CallerContext, VIEWER_NOTICE } from "./logic";
+import { BlockRecord, CallerContext, VIEWER_BANNER } from "./logic";
 
 const MEMO = readFileSync(new URL("./__fixtures__/demo-memo.txt", import.meta.url), "utf8");
 const SHORT = "The test launch date is the fourth of March, and the budget is around two million rupees.";
@@ -211,10 +211,10 @@ describe("getView", () => {
     expect(await viewerCopy(omer)).toBe(a);
   });
 
-  it("returns only the copy and the notice: no original, key or slots", async () => {
+  it("returns only the banner and the copy: no original, key or slots", async () => {
     const view = await getView(store, omer, LOCAL);
-    expect(Object.keys(view).sort()).toEqual(["copy", "notice", "state"]);
-    expect(view).toMatchObject({ state: "viewer", notice: VIEWER_NOTICE });
+    expect(Object.keys(view).sort()).toEqual(["banner", "copy", "state"]);
+    expect(view).toMatchObject({ state: "viewer", banner: VIEWER_BANNER });
     const json = JSON.stringify(view);
     expect(json).not.toContain(store.secret.get(keys.key(LOCAL, 1)) as string);
     expect(json).not.toContain('"forms"');
@@ -711,5 +711,43 @@ describe("getOverview", () => {
     expect(await getOverview(store, omer, LOCAL)).toEqual({ ok: false, reason: expect.any(String) });
     expect(await getOverview(store, anon, LOCAL)).toEqual({ ok: false, reason: expect.any(String) });
     expect(await getOverview(store, { ...author, pageId: "page-2" }, LOCAL)).toEqual({ ok: false, reason: expect.any(String) });
+  });
+});
+
+describe("viewer banner (#44)", () => {
+  beforeEach(async () => {
+    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+  });
+
+  it("uses the exact agreed words", () => {
+    expect(VIEWER_BANNER).toBe(
+      "This copy is marked for you. Each reader sees slightly different wording, and this app records that your account viewed this version so a leak can be traced.",
+    );
+  });
+
+  it("comes with every viewer's copy, every time, for every viewer and every version", async () => {
+    for (const ctx of [omer, sara, omer]) {
+      expect(await getView(store, ctx, LOCAL)).toMatchObject({ state: "viewer", banner: VIEWER_BANNER });
+    }
+    await protect(store, author, LOCAL, { text: MEMO.replace("Recommendation", "Our recommendation") }, fixedKey);
+    expect(await getView(store, omer, LOCAL)).toMatchObject({ state: "viewer", banner: VIEWER_BANNER });
+  });
+
+  it("sits outside the marked text", async () => {
+    const copy = await viewerCopy(omer);
+    expect(copy).not.toContain("marked for you");
+    expect(copy).not.toContain(VIEWER_BANNER);
+  });
+
+  it("is not shown to the author on their own view of the original", async () => {
+    const view = await getView(store, author, LOCAL);
+    expect(view).toEqual({ state: "author", original: MEMO });
+    expect(JSON.stringify(view)).not.toContain("marked for you");
+  });
+
+  it("is never shown without a copy: no banner when no copy can be made", async () => {
+    store.secret.delete(keys.key(LOCAL, 1));
+    expect(await getView(store, omer, LOCAL)).toEqual({ state: "unavailable" });
+    expect(await getView(store, anon, LOCAL)).toEqual({ state: "anonymous" });
   });
 });

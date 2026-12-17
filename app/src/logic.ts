@@ -6,8 +6,13 @@ export const MAX_TEXT_LENGTH = 20_000;
 export const DEFAULT_EXPECTED_AUDIENCE = 10;
 export const MAX_EXPECTED_AUDIENCE = 100_000;
 
-/** The notice shown under a viewer's copy. render() leaves it out, so the app adds it. */
-export const VIEWER_NOTICE = "This copy is marked for you.";
+/**
+ * The banner above every viewer's copy (#44; same words as the README's privacy section). It is
+ * part of the server's viewer answer, so a copy never goes out without it. It sits outside the
+ * marked text, and nothing can hide it.
+ */
+export const VIEWER_BANNER =
+  "This copy is marked for you. Each reader sees slightly different wording, and this app records that your account viewed this version so a leak can be traced.";
 
 /**
  * The stored record for one block (KVS key `block:<localId>`). Each version's text, slots and key
@@ -37,7 +42,7 @@ export type View =
   | { state: "wrong-page" }
   | { state: "unavailable" }
   | { state: "author"; original: string }
-  | { state: "viewer"; copy: string; notice: string };
+  | { state: "viewer"; banner: string; copy: string };
 
 export type Check = { ok: true } | { ok: false; reason: string };
 
