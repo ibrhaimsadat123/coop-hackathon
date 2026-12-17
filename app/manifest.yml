@@ -9,6 +9,14 @@ modules:
       description: A section where each signed-in viewer sees their own copy.
       unlicensedAccess:
         - anonymous
+  confluence:globalSettings:
+    # #45: the site switch. Found in Confluence admin, under the apps section, as "Leak Tracer".
+    - key: leak-tracer-settings
+      title: Leak Tracer
+      resource: settings
+      render: native
+      resolver:
+        function: resolver
   scheduledTrigger:
     - key: retention-purge
       function: retention
@@ -89,10 +97,14 @@ resources:
     path: resource/agent
   - key: main
     path: src/frontend/index.tsx
+  - key: settings
+    path: src/frontend/settings.tsx
 permissions:
   scopes:
     - storage:app
     - report:personal-data
+    # #45: lets the settings page ask Confluence whether the caller is a site admin.
+    - read:confluence-user
 app:
   runtime:
     name: nodejs22.x

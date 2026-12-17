@@ -41,6 +41,8 @@ class MemoryStore implements Store {
 let store: MemoryStore;
 beforeEach(() => {
   store = new MemoryStore();
+  // #45: a live section needs the site switch on; each author protect turns on the section switch.
+  store.plain.set("settings:site", { on: true, changedAt: "2026-12-17T00:00:00.000Z" });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -57,7 +59,7 @@ const viewer = { ...author, accountId: "reader" };
 beforeEach(async () => {
   vi.useFakeTimers();
   vi.setSystemTime(now);
-  expect(await protect(store, author, localId, { text })).toEqual({ ok: true });
+  expect(await protect(store, author, localId, { sectionOn: true, text })).toEqual({ ok: true });
 });
 
 async function save() {
@@ -82,7 +84,7 @@ it("requires sign-in and keeps other authors' sections private", async () => {
 
 it("lists only authored blocks and handles missing version dates", async () => {
   await protect(store, viewer, "other", { text });
-  await protect(store, author, localId, { text });
+  await protect(store, author, localId, { sectionOn: true, text });
   await store.delete(keys.versionMeta(localId, 1));
   expect(await listMyBlocks(store, caller)).toEqual({ ok: true, blocks: [{
     localId, pageId: "page", versions: [
@@ -97,7 +99,7 @@ it("replays the original candidate set and returns exactly the Trace tab strings
   const { traceId, result, pasted } = await save();
   await store.delete(keys.viewer(localId, 1, viewer.accountId));
   await issueLabel(store, author, localId, { label: "Later" });
-  await protect(store, author, localId, { text });
+  await protect(store, author, localId, { sectionOn: true, text });
   await getView(store, viewer, localId);
   const response = await getTrace(store, caller, traceId);
   expect(response).toEqual({ ok: true, traceId, time: "15 Dec 2026, 12:00 UTC", result });
@@ -120,7 +122,7 @@ it("returns at most ten matching traces newest first", async () => {
     vi.setSystemTime(now.getTime() + i * 60000);
     ids.unshift((await save()).traceId);
   }
-  await protect(store, author, localId, { text });
+  await protect(store, author, localId, { sectionOn: true, text });
   const second = localId + ":v2";
   expect(await listRecentTraces(store, caller, second)).toEqual({ ok: true, traces: [] });
   const recent = await listRecentTraces(store, caller, v1);
@@ -135,7 +137,7 @@ it("returns at most ten matching traces newest first", async () => {
 it("uses the final version suffix for viewers and label counts", async () => {
   await getView(store, viewer, localId);
   for (let i = 0; i < 2; i++) await issueLabel(store, author, localId, { label: "Board" });
-  await protect(store, author, localId, { text });
+  await protect(store, author, localId, { sectionOn: true, text });
   expect(await listViewers(store, caller, v1)).toEqual({
     ok: true, version: 1, viewers: [{ accountId: "reader", lastSeen: "15 Dec 2026, 12:00 UTC" }],
     labels: [{ label: "Board", timesIssued: 2 }],

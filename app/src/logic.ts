@@ -31,6 +31,8 @@ export interface BlockRecord {
   /** How many people the author expects to read the block. Used for the amber warning later. */
   expectedAudience?: number;
   createdAt: string;
+  /** The author's switch for this section (#45). Missing means off: Leak Tracer is off by default. */
+  sectionOn?: boolean;
 }
 
 /** Facts about the caller, taken only from the resolver's own context, never from the browser. */
@@ -44,6 +46,8 @@ export type View =
   | { state: "empty" }
   | { state: "wrong-page" }
   | { state: "unavailable" }
+  /** A switch is off (#45): no copy, nothing logged, only this plain message. */
+  | { state: "off"; message: string }
   | { state: "author"; original: string }
   | { state: "viewer"; banner: string; copy: string };
 
