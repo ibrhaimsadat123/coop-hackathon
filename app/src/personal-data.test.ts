@@ -114,14 +114,15 @@ it("reports and erases legacy firstSeen viewers", async () => {
 
 it("preserves every version and secret when the author closes", async () => {
   const text = readFileSync(new URL("./__fixtures__/demo-memo.txt", import.meta.url), "utf8");
+  store.plain.set("settings:site", { on: true, changedAt: "2026-12-17T00:00:00.000Z" }); // #45
   async function seed(id: string) {
     const author = { accountId: id, pageId: "page" };
-    await protect(store, author, id, { text });
+    await protect(store, author, id, { sectionOn: true, text });
     const view = await getView(store, { accountId: "reader", pageId: "page" }, id);
     if (view.state !== "viewer") throw new Error("Expected viewer");
     expect((await issueLabel(store, author, id, { label: "Board" })).ok).toBe(true);
     await traceBlock(store, author, id, { text: view.copy });
-    await protect(store, author, id, { text });
+    await protect(store, author, id, { sectionOn: true, text });
     expect(store.secret.has(keys.key(id, 2))).toBe(true);
   }
   await seed("ab");
@@ -153,8 +154,9 @@ it("preserves every version and secret when the author closes", async () => {
 it("still serves copies but refuses author actions after closure", async () => {
   const text = readFileSync(new URL("./__fixtures__/demo-memo.txt", import.meta.url), "utf8");
   const author = { accountId: "author", pageId: "page" };
+  store.plain.set("settings:site", { on: true, changedAt: "2026-12-17T00:00:00.000Z" }); // #45
   const reader = { accountId: "reader", pageId: "page" };
-  await protect(store, author, "a", { text });
+  await protect(store, author, "a", { sectionOn: true, text });
   await eraseAccount(store, author.accountId);
   expect(await getView(store, reader, "a")).toMatchObject({ state: "viewer", copy: expect.any(String) });
   const denied = { ok: false, reason: AUTHOR_LEFT };

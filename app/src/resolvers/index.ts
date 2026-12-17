@@ -1,7 +1,9 @@
 import Resolver from "@forge/resolver";
+import api, { route } from "@forge/api";
 import { kvs, WhereConditions } from "@forge/kvs";
 import { CallerContext } from "../logic";
 import { Store, checkText, getOverview, getView, issueLabel, protect, traceBlock } from "../blocks";
+import { getSiteSwitch, getSwitches, hasAdminOperation, setSectionSwitch, setSiteSwitch } from "../switches";
 
 // Everything that decides who sees what comes from req.context, which Forge fills in on the server.
 // The browser payload is used only for the text the author pastes and the expected audience.
@@ -9,6 +11,8 @@ import { Store, checkText, getOverview, getView, issueLabel, protect, traceBlock
 interface ResolverContext {
   accountId?: string;
   localId?: string;
+  /** The manifest key of the module that made the call. Filled in by Forge, not the browser. */
+  moduleKey?: string;
   extension?: { content?: { id?: string | number } };
 }
 
@@ -71,6 +75,44 @@ resolver.define("issueLabel", async (req) => {
 resolver.define("getOverview", async (req) => {
   const context = req.context as ResolverContext;
   return getOverview(store, callerFrom(context), context.localId);
+});
+
+// #45: the two switches. Who may change each is checked in server code, never from the payload.
+
+/**
+ * Asks Confluence, as the caller, whether they are a site (Confluence) admin. Needs the
+ * read:confluence-user scope. An error asking for the user's consent is not caught, so Forge can
+ * show its "Allow access" prompt.
+ */
+async function isSiteAdmin(): Promise<boolean> {
+  const res = await api.asUser().requestConfluence(route`/wiki/rest/api/user/current?expand=operations`, {
+    headers: { Accept: "application/json" },
+  });
+  if (!res.ok) {
+    console.error("site admin check failed", res.status);
+    return false;
+  }
+  return hasAdminOperation(await res.json());
+}
+
+resolver.define("getSwitches", async (req) => {
+  const context = req.context as ResolverContext;
+  return getSwitches(store, callerFrom(context), context.localId);
+});
+
+resolver.define("setSectionSwitch", async (req) => {
+  const context = req.context as ResolverContext;
+  return setSectionSwitch(store, callerFrom(context), context.localId, req.payload);
+});
+
+resolver.define("getSiteSwitch", async (req) => {
+  const context = req.context as ResolverContext;
+  return getSiteSwitch(store, context.accountId || undefined, isSiteAdmin);
+});
+
+resolver.define("setSiteSwitch", async (req) => {
+  const context = req.context as ResolverContext;
+  return setSiteSwitch(store, context.accountId || undefined, context.moduleKey, isSiteAdmin, req.payload);
 });
 
 export const handler = resolver.getDefinitions();

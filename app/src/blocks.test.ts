@@ -60,8 +60,9 @@ class MemoryStore implements Store {
       .filter(([k]) => k.startsWith(prefix))
       .map(([key, value]) => ({ key, value: this.copy<T>(value) as T }));
   }
+  /** Everything stored, not counting the site switch that beforeEach turns on. */
   get size() {
-    return this.plain.size + this.secret.size;
+    return this.plain.size + this.secret.size - (this.plain.has("settings:site") ? 1 : 0);
   }
 }
 
@@ -72,6 +73,9 @@ const fixedKey = () => new Uint8Array(32).fill(keyByte++);
 beforeEach(() => {
   store = new MemoryStore();
   keyByte = 1;
+  // #45: these tests are about a live section, so the site switch starts on. The author's switch is
+  // turned on by sectionOn in each protect. switches.test.ts covers the switched-off cases.
+  store.plain.set("settings:site", { on: true, changedAt: "2026-12-17T00:00:00.000Z" });
 });
 
 async function viewerCopy(ctx: CallerContext): Promise<string> {
@@ -111,7 +115,7 @@ describe("checkText", () => {
 
 describe("protect", () => {
   it("never stores a refused block", async () => {
-    expect(await protect(store, author, LOCAL, { text: SHORT }, fixedKey)).toEqual({
+    expect(await protect(store, author, LOCAL, { sectionOn: true, text: SHORT }, fixedKey)).toEqual({
       ok: false,
       reason: expect.any(String),
     });
@@ -121,7 +125,7 @@ describe("protect", () => {
   });
 
   it("stores version 1: text and key as secrets, the slot list, and the record with the expected audience", async () => {
-    expect(await protect(store, author, LOCAL, { text: MEMO, expectedAudience: "25" }, fixedKey)).toEqual({ ok: true });
+    expect(await protect(store, author, LOCAL, { sectionOn: true, text: MEMO, expectedAudience: "25" }, fixedKey)).toEqual({ ok: true });
     const record = store.plain.get(keys.record(LOCAL)) as BlockRecord;
     expect(record).toMatchObject({ pageId: "page-1", authorAccountId: author.accountId, currentVersion: 1, expectedAudience: 25 });
     expect(store.secret.get(keys.text(LOCAL, 1))).toBe(MEMO);
@@ -132,38 +136,38 @@ describe("protect", () => {
   });
 
   it("uses 10 expected readers when none is given", async () => {
-    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO }, fixedKey);
     expect((store.plain.get(keys.record(LOCAL)) as BlockRecord).expectedAudience).toBe(10);
   });
 
   it("stores the text exactly as sent, odd spaces and line endings included", async () => {
     const odd = MEMO.replace(/\n/g, "\r\n").replace("Recommendation", "Recommendation  ") + "  ";
-    expect(await protect(store, author, LOCAL, { text: odd }, fixedKey)).toEqual({ ok: true });
+    expect(await protect(store, author, LOCAL, { sectionOn: true, text: odd }, fixedKey)).toEqual({ ok: true });
     expect(store.secret.get(keys.text(LOCAL, 1))).toBe(odd);
     const copy = await viewerCopy(omer);
     expect(copy).not.toBe(odd);
   });
 
   it("ignores slots sent by the browser", async () => {
-    await protect(store, author, LOCAL, { text: MEMO, slots: [] }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO, slots: [] }, fixedKey);
     expect(store.plain.get(keys.slots(LOCAL, 1))).toEqual(findSlots(MEMO));
   });
 
   it("refuses a caller who is not the author", async () => {
-    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO }, fixedKey);
     expect(await protect(store, omer, LOCAL, { text: MEMO }, fixedKey)).toEqual({ ok: false, reason: expect.any(String) });
     expect((store.plain.get(keys.record(LOCAL)) as BlockRecord).currentVersion).toBe(1);
   });
 
   it("makes a new version on a second save after a copy exists, and keeps the old one", async () => {
-    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO }, fixedKey);
     const oldCopy = await viewerCopy(omer);
     const oldText = store.secret.get(keys.text(LOCAL, 1));
     const oldSlots = store.plain.get(keys.slots(LOCAL, 1));
     const oldKey = store.secret.get(keys.key(LOCAL, 1));
 
     const changed = MEMO.replace("Recommendation", "Our recommendation");
-    expect(await protect(store, author, LOCAL, { text: changed }, fixedKey)).toEqual({ ok: true });
+    expect(await protect(store, author, LOCAL, { sectionOn: true, text: changed }, fixedKey)).toEqual({ ok: true });
 
     expect((store.plain.get(keys.record(LOCAL)) as BlockRecord).currentVersion).toBe(2);
     expect(store.secret.get(keys.text(LOCAL, 1))).toBe(oldText);
@@ -212,7 +216,7 @@ describe("tick box per swap spot (#41)", () => {
 
   it("protect leaves unticked spots out of the stored slot list, and copies still trace", async () => {
     const gone = [all()[0].id, all()[3].id];
-    expect(await protect(store, author, LOCAL, { text: MEMO, excludedSlots: gone }, fixedKey)).toEqual({ ok: true });
+    expect(await protect(store, author, LOCAL, { sectionOn: true, text: MEMO, excludedSlots: gone }, fixedKey)).toEqual({ ok: true });
     const stored = store.plain.get(keys.slots(LOCAL, 1)) as Slot[];
     expect(stored).toEqual(all().filter((s) => !gone.includes(s.id)));
 
@@ -226,7 +230,7 @@ describe("tick box per swap spot (#41)", () => {
 
   it("an unticked spot keeps the author's wording in every copy", async () => {
     const spot = all()[0];
-    await protect(store, author, LOCAL, { text: MEMO, excludedSlots: [spot.id] }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO, excludedSlots: [spot.id] }, fixedKey);
     const mine = MEMO.slice(spot.start, spot.end);
     const before = MEMO.slice(Math.max(0, spot.start - 20), spot.start);
     for (const who of [omer, sara]) {
@@ -245,7 +249,7 @@ describe("tick box per swap spot (#41)", () => {
     expect(result.slots).toHaveLength(all().length);
     expect(result.slots.every((s) => !s.ticked)).toBe(true);
 
-    expect(await protect(store, author, LOCAL, { text: MEMO, excludedSlots: every }, fixedKey)).toEqual({
+    expect(await protect(store, author, LOCAL, { sectionOn: true, text: MEMO, excludedSlots: every }, fixedKey)).toEqual({
       ok: false,
       reason: expect.any(String),
     });
@@ -253,7 +257,7 @@ describe("tick box per swap spot (#41)", () => {
   });
 
   it("ignores spot ids that are not in the text", async () => {
-    await protect(store, author, LOCAL, { text: MEMO, excludedSlots: [99_999] }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO, excludedSlots: [99_999] }, fixedKey);
     expect(store.plain.get(keys.slots(LOCAL, 1))).toEqual(all());
   });
 
@@ -264,7 +268,7 @@ describe("tick box per swap spot (#41)", () => {
         reason: expect.any(String),
       });
     }
-    expect(await protect(store, author, LOCAL, { text: MEMO, excludedSlots: "all" }, fixedKey)).toEqual({
+    expect(await protect(store, author, LOCAL, { sectionOn: true, text: MEMO, excludedSlots: "all" }, fixedKey)).toEqual({
       ok: false,
       reason: expect.any(String),
     });
@@ -273,7 +277,7 @@ describe("tick box per swap spot (#41)", () => {
 
   it("changing the text starts with last time's unticked spots unticked again", async () => {
     const spot = all()[all().length - 1];
-    await protect(store, author, LOCAL, { text: MEMO, excludedSlots: [spot.id] }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO, excludedSlots: [spot.id] }, fixedKey);
     // A change far from that spot.
     const changed = MEMO.replace("Recommendation", "Our recommendation");
     const result = await checkText(store, author, LOCAL, { text: changed });
@@ -289,7 +293,7 @@ describe("tick box per swap spot (#41)", () => {
 
   it("a version saved before tick boxes, with fewer stored spots, carries nothing over", async () => {
     // As on the real site: version 1 stored by an older decoder that found one spot fewer.
-    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO }, fixedKey);
     store.plain.set(keys.slots(LOCAL, 1), all().slice(1));
     const result = await checkText(store, author, LOCAL, { text: MEMO });
     if (!result.ok) throw new Error(result.reason);
@@ -310,7 +314,7 @@ describe("tick box per swap spot (#41)", () => {
   });
 
   it("a block saved with every spot ticked carries nothing over", async () => {
-    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO }, fixedKey);
     const result = await checkText(store, author, LOCAL, { text: MEMO.replace("Recommendation", "Our recommendation") });
     if (!result.ok) throw new Error(result.reason);
     expect(result.slots.every((s) => s.ticked)).toBe(true);
@@ -319,7 +323,7 @@ describe("tick box per swap spot (#41)", () => {
 
 describe("getView", () => {
   beforeEach(async () => {
-    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO }, fixedKey);
   });
 
   it("refuses anonymous viewers", async () => {
@@ -385,7 +389,7 @@ describe("getView", () => {
 
 describe("viewer log", () => {
   it("keeps every viewer once per version, with no duplicates", async () => {
-    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO }, fixedKey);
     await viewerCopy(omer);
     await viewerCopy(omer);
     await viewerCopy(sara);
@@ -396,7 +400,7 @@ describe("viewer log", () => {
     ]);
 
     // A new version: Omer sees it and gets a second entry; the version 1 entries stay unchanged.
-    await protect(store, author, LOCAL, { text: MEMO.replace("Recommendation", "Our recommendation") }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO.replace("Recommendation", "Our recommendation") }, fixedKey);
     await viewerCopy(omer);
     const second = await listViewers(store, LOCAL);
     expect(second.map((v) => `${v.accountId}@${v.version}`).sort()).toEqual([
@@ -408,7 +412,7 @@ describe("viewer log", () => {
   });
 
   it("keeps the first time a viewer was served", async () => {
-    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO }, fixedKey);
     await viewerCopy(omer);
     const [before] = await listViewers(store, LOCAL);
     await new Promise((r) => setTimeout(r, 5));
@@ -426,7 +430,7 @@ describe("viewer log", () => {
     beforeEach(async () => {
       vi.useFakeTimers();
       vi.setSystemTime(new Date(start));
-      await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+      await protect(store, author, LOCAL, { sectionOn: true, text: MEMO }, fixedKey);
     });
     afterEach(() => {
       vi.useRealTimers();
@@ -477,7 +481,7 @@ describe("blocks saved by #11", () => {
 
   it("lets the author protect it again, as version 1", async () => {
     expect(await getView(store, author, LOCAL)).toEqual({ state: "empty" });
-    expect(await protect(store, author, LOCAL, { text: MEMO }, fixedKey)).toEqual({ ok: true });
+    expect(await protect(store, author, LOCAL, { sectionOn: true, text: MEMO }, fixedKey)).toEqual({ ok: true });
     expect((store.plain.get(keys.record(LOCAL)) as BlockRecord).currentVersion).toBe(1);
   });
 
@@ -498,7 +502,7 @@ describe("traceBlock", () => {
   ].join(" ");
 
   beforeEach(async () => {
-    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO }, fixedKey);
   });
 
   it("names the right viewer from their copy", async () => {
@@ -546,7 +550,7 @@ describe("traceBlock", () => {
 
   it("checks every version and shows the strongest verdict: an old copy names its viewer", async () => {
     const oldCopy = await viewerCopy(omer);
-    await protect(store, author, LOCAL, { text: MEMO.replace("Recommendation", "Our recommendation") }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO.replace("Recommendation", "Our recommendation") }, fixedKey);
     await viewerCopy(sara);
     const response = await traceBlock(store, author, LOCAL, { text: oldCopy });
     if (!response.ok || !response.result) throw new Error("expected a result");
@@ -602,7 +606,7 @@ describe("traceBlock", () => {
 
 describe("label copies", () => {
   beforeEach(async () => {
-    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO }, fixedKey);
   });
 
   async function labelCopy(label: string): Promise<string> {
@@ -677,7 +681,7 @@ describe("label copies", () => {
 
   it("issues labels for the current version, and an old version's label still traces", async () => {
     const oldCopy = await labelCopy("Board pack");
-    await protect(store, author, LOCAL, { text: MEMO.replace("Recommendation", "Our recommendation") }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO.replace("Recommendation", "Our recommendation") }, fixedKey);
     const newCopy = await labelCopy("Board pack");
     expect(newCopy).not.toBe(oldCopy);
     expect(await listLabels(store, LOCAL, 1)).toHaveLength(1);
@@ -761,7 +765,7 @@ describe("getOverview", () => {
   }
 
   it("lists every label of the current version with how many times it was handed out", async () => {
-    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO }, fixedKey);
     await issueLabel(store, author, LOCAL, { label: "Board pack" });
     await issueLabel(store, author, LOCAL, { label: "board  PACK" });
     await issueLabel(store, author, LOCAL, { label: "pack" });
@@ -774,9 +778,9 @@ describe("getOverview", () => {
   });
 
   it("lists every logged viewer with the version they saw, old versions included", async () => {
-    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO }, fixedKey);
     await viewerCopy(omer);
-    await protect(store, author, LOCAL, { text: MEMO.replace("Recommendation", "Our recommendation") }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO.replace("Recommendation", "Our recommendation") }, fixedKey);
     await viewerCopy(sara);
     await viewerCopy(omer);
     const o = await overview();
@@ -789,14 +793,14 @@ describe("getOverview", () => {
   });
 
   it("shows only labels of the current version", async () => {
-    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO }, fixedKey);
     await issueLabel(store, author, LOCAL, { label: "Board pack" });
-    await protect(store, author, LOCAL, { text: MEMO.replace("Recommendation", "Our recommendation") }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO.replace("Recommendation", "Our recommendation") }, fixedKey);
     expect((await overview()).labels).toEqual([]);
   });
 
   it("shows capacity's meter string for the larger of issued copies and expected readers, green when all is well", async () => {
-    await protect(store, author, LOCAL, { text: MEMO, expectedAudience: "10" }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO, expectedAudience: "10" }, fixedKey);
     await viewerCopy(omer);
     const o = await overview();
     const slots = store.plain.get(keys.slots(LOCAL, 1)) as Slot[];
@@ -805,7 +809,7 @@ describe("getOverview", () => {
   });
 
   it("turns amber, with a reason, when issued copies pass the expected audience", async () => {
-    await protect(store, author, LOCAL, { text: MEMO, expectedAudience: "1" }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO, expectedAudience: "1" }, fixedKey);
     await viewerCopy(omer);
     await issueLabel(store, author, LOCAL, { label: "Board pack" });
     const o = await overview();
@@ -817,7 +821,7 @@ describe("getOverview", () => {
   });
 
   it("turns red with capacity's reason when the stored version would be refused", async () => {
-    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO }, fixedKey);
     // A version that capacity refuses, stored by hand: protect never stores one.
     const short = "The test launch date is the fourth of March, and the budget is around two million rupees.";
     store.secret.set(keys.text(LOCAL, 1), short);
@@ -828,7 +832,7 @@ describe("getOverview", () => {
   });
 
   it("never returns the original, the key or the slots", async () => {
-    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO }, fixedKey);
     await viewerCopy(omer);
     await issueLabel(store, author, LOCAL, { label: "Board pack" });
     const json = JSON.stringify(await getOverview(store, author, LOCAL));
@@ -839,7 +843,7 @@ describe("getOverview", () => {
   });
 
   it("refuses anyone but the author", async () => {
-    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO }, fixedKey);
     await viewerCopy(omer);
     expect(await getOverview(store, omer, LOCAL)).toEqual({ ok: false, reason: expect.any(String) });
     expect(await getOverview(store, anon, LOCAL)).toEqual({ ok: false, reason: expect.any(String) });
@@ -849,7 +853,7 @@ describe("getOverview", () => {
 
 describe("viewer banner (#44)", () => {
   beforeEach(async () => {
-    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO }, fixedKey);
   });
 
   it("uses the exact agreed words", () => {
@@ -862,7 +866,7 @@ describe("viewer banner (#44)", () => {
     for (const ctx of [omer, sara, omer]) {
       expect(await getView(store, ctx, LOCAL)).toMatchObject({ state: "viewer", banner: VIEWER_BANNER });
     }
-    await protect(store, author, LOCAL, { text: MEMO.replace("Recommendation", "Our recommendation") }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO.replace("Recommendation", "Our recommendation") }, fixedKey);
     expect(await getView(store, omer, LOCAL)).toMatchObject({ state: "viewer", banner: VIEWER_BANNER });
   });
 
@@ -887,7 +891,7 @@ describe("viewer banner (#44)", () => {
 
 describe("label copy for the Copy button (#42)", () => {
   beforeEach(async () => {
-    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO }, fixedKey);
   });
 
   it("returns the notice apart from the marked text, which never contains it", async () => {
@@ -921,7 +925,7 @@ describe("label copy for the Copy button (#42)", () => {
 
 describe("trace with the decoder at da12aa5", () => {
   it("says the author's own original is the original, and names nobody", async () => {
-    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO }, fixedKey);
     await viewerCopy(omer);
     await viewerCopy(sara);
     const response = await traceBlock(store, author, LOCAL, { text: MEMO });
@@ -933,9 +937,9 @@ describe("trace with the decoder at da12aa5", () => {
   });
 
   it("ranks named above original: a viewer's copy of version 2 is named even though version 1 exists", async () => {
-    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO }, fixedKey);
     await viewerCopy(omer);
-    await protect(store, author, LOCAL, { text: MEMO.replace("Recommendation", "Our recommendation") }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO.replace("Recommendation", "Our recommendation") }, fixedKey);
     const saraCopy = await viewerCopy(sara);
     const response = await traceBlock(store, author, LOCAL, { text: saraCopy });
     if (!response.ok || !response.result) throw new Error("expected a result");
@@ -944,9 +948,9 @@ describe("trace with the decoder at da12aa5", () => {
   });
 
   it("ranks original above a weaker verdict from another version", async () => {
-    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO }, fixedKey);
     await viewerCopy(omer);
-    await protect(store, author, LOCAL, { text: MEMO.replace("Recommendation", "Our recommendation") }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO.replace("Recommendation", "Our recommendation") }, fixedKey);
     await viewerCopy(sara);
     // Version 1's original: version 1 says "original"; version 2 cannot name anyone from it.
     const response = await traceBlock(store, author, LOCAL, { text: MEMO });
@@ -956,7 +960,7 @@ describe("trace with the decoder at da12aa5", () => {
 
   it("passes trace the same candidate count as the meter", async () => {
     // 50 expected readers, 1 copy out: the meter and trace both count 50 candidates.
-    await protect(store, author, LOCAL, { text: MEMO, expectedAudience: "50" }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO, expectedAudience: "50" }, fixedKey);
     const copy = await viewerCopy(omer);
     const pasted = copy.split("\n").slice(0, 8).join("\n"); // a short leak, so more text is needed
     const response = await traceBlock(store, author, LOCAL, { text: pasted });
@@ -979,7 +983,7 @@ describe("trace with the decoder at da12aa5", () => {
 
   it("renders and traces from the stored slot list as is, even when findSlots would now find more", async () => {
     // Like a block protected with the older decoder (55 spots): the stored list is shorter than findSlots gives today.
-    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO }, fixedKey);
     const stored = store.plain.get(keys.slots(LOCAL, 1)) as Slot[];
     store.plain.set(keys.slots(LOCAL, 1), stored.slice(0, -1));
     const copy = await viewerCopy(omer);

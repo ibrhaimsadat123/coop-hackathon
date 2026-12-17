@@ -14,11 +14,13 @@ import ForgeReconciler, {
   Text,
   TextArea,
   Textfield,
+  Toggle,
 } from "@forge/react";
 import { invoke } from "@forge/bridge";
 import type { Check, View } from "../logic";
 import { copyToClipboard } from "./clipboard";
 import type { CheckResult, LabelResponse, Overview, TraceResponse, TraceView } from "../blocks";
+import type { Switches } from "../switches";
 
 // The browser sends nothing about who it is or which page it is on.
 // The resolver decides, from Forge's own context, what this viewer gets.
@@ -39,14 +41,18 @@ function Paragraphs({ text }: { text: string }) {
 
 function ProtectForm({
   initialText,
+  initialSectionOn,
   onSaved,
   onCancel,
 }: {
   initialText?: string;
+  /** The author's switch for this section (#45). Off for a new section. */
+  initialSectionOn?: boolean;
   onSaved: () => void;
   onCancel?: () => void;
 }) {
   const [text, setText] = useState(initialText ?? "");
+  const [sectionOn, setSectionOn] = useState(initialSectionOn ?? false);
   const [audience, setAudience] = useState(DEFAULT_AUDIENCE);
   const [busy, setBusy] = useState(false);
   const [check, setCheck] = useState<CheckResult | null>(null);
@@ -91,7 +97,7 @@ function ProtectForm({
     setBusy(true);
     setError(null);
     try {
-      const result = (await invoke("protectBlock", { text, expectedAudience: audience, excludedSlots: excluded ?? [] })) as Check;
+      const result = (await invoke("protectBlock", { text, expectedAudience: audience, excludedSlots: excluded ?? [], sectionOn })) as Check;
       if (result.ok) onSaved();
       else setError(result.reason);
     } catch {
@@ -160,6 +166,13 @@ function ProtectForm({
               />
             ))}
           </Stack>
+          {/* The author's switch (#45). Readers get no text until it and the site switch are both on. */}
+          <Checkbox
+            isChecked={sectionOn}
+            isDisabled={busy}
+            onChange={() => setSectionOn(!sectionOn)}
+            label="Turn Leak Tracer on for this section. Readers see no text until this and the site switch are both on."
+          />
           <Button appearance="primary" onClick={runProtect} isDisabled={busy || check.level === "refuse"}>
             Protect this section
           </Button>
@@ -180,14 +193,70 @@ function ProtectForm({
   );
 }
 
+/** Author only: both switch states (#45), and the author's own switch. */
+function SwitchesPanel({ switches, onChange }: { switches: Switches | null; onChange: (s: Switches) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!switches) return <Spinner label="Loading switches" />;
+  if (!switches.ok) {
+    return (
+      <SectionMessage appearance="error">
+        <Text>{switches.reason}</Text>
+      </SectionMessage>
+    );
+  }
+  const change = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const result = (await invoke("setSectionSwitch", { on: !switches.section })) as Switches;
+      if (result.ok) onChange(result);
+      else setError(result.reason);
+    } catch {
+      setError("The switch could not be changed. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const live = switches.site && switches.section;
+  return (
+    <Stack space="space.100">
+      <Text>{`Site switch: ${switches.site ? "on" : "off"}. A site admin changes it on the Leak Tracer settings page in Confluence admin.`}</Text>
+      <Toggle id="section-switch" label="Leak Tracer on for this section" isChecked={switches.section} isDisabled={busy} onChange={change} />
+      <Text>{`This section: ${switches.section ? "on" : "off"}.`}</Text>
+      <SectionMessage appearance={live ? "success" : "warning"}>
+        <Text>
+          {live
+            ? "Both switches are on. Each reader sees their own marked copy."
+            : "Readers see no text, and nothing is marked or recorded, until both switches are on."}
+        </Text>
+      </SectionMessage>
+      {error && (
+        <SectionMessage appearance="error">
+          <Text>{error}</Text>
+        </SectionMessage>
+      )}
+    </Stack>
+  );
+}
+
 function AuthorView({ original, onSaved }: { original: string; onSaved: () => void }) {
   const [editing, setEditing] = useState(false);
+  const [switches, setSwitches] = useState<Switches | null>(null);
+  const loadSwitches = () => {
+    invoke("getSwitches")
+      .then((result) => setSwitches(result as Switches))
+      .catch(() => setSwitches({ ok: false, reason: "Could not load the switches." }));
+  };
+  useEffect(loadSwitches, []);
   if (editing) {
     return (
       <ProtectForm
         initialText={original}
+        initialSectionOn={switches?.ok ? switches.section : false}
         onSaved={() => {
           setEditing(false);
+          loadSwitches();
           onSaved();
         }}
         onCancel={() => setEditing(false)}
@@ -203,8 +272,9 @@ function AuthorView({ original, onSaved }: { original: string; onSaved: () => vo
       </TabList>
       <TabPanel>
         <Stack space="space.100">
+          <SwitchesPanel switches={switches} onChange={setSwitches} />
           <SectionMessage appearance="information">
-            <Text>You are the author. Others see their own copy.</Text>
+            <Text>You are the author. You always see the original. Others see their own copy when both switches are on.</Text>
           </SectionMessage>
           <Paragraphs text={original} />
           <Button onClick={() => setEditing(true)}>Change the text</Button>
@@ -455,6 +525,9 @@ function App() {
       return <Text>This section belongs to another page.</Text>;
     case "unavailable":
       return <Text>This section could not be loaded.</Text>;
+    case "off":
+      // A switch is off (#45): a plain message, no text.
+      return <Text>{view.message}</Text>;
     case "empty":
       return <ProtectForm onSaved={load} />;
     case "author":

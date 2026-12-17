@@ -95,8 +95,9 @@ describe("purgeExpired", () => {
     const viewer = { accountId: "acct:viewer", pageId: "page" };
     const text = readFileSync(new URL("./__fixtures__/demo-memo.txt", import.meta.url), "utf8");
     vi.useFakeTimers();
+    store.plain.set("settings:site", { on: true, changedAt: "2026-12-17T00:00:00.000Z" }); // #45
     vi.setSystemTime(new Date(daysAgo(100)));
-    await protect(store, author, "a", { text });
+    await protect(store, author, "a", { sectionOn: true, text });
     const view = await getView(store, viewer, "a");
     if (view.state !== "viewer") throw new Error("Expected a viewer copy");
     vi.setSystemTime(new Date(daysAgo(1)));
@@ -129,8 +130,9 @@ describe("purgeExpired", () => {
     const viewer = { accountId: "viewer", pageId: "page" };
     const text = readFileSync(new URL("./__fixtures__/demo-memo.txt", import.meta.url), "utf8");
     vi.useFakeTimers();
+    store.plain.set("settings:site", { on: true, changedAt: "2026-12-17T00:00:00.000Z" }); // #45
     vi.setSystemTime(new Date(daysAgo(91)));
-    await protect(store, author, localId, { text });
+    await protect(store, author, localId, { sectionOn: true, text });
     const view = await getView(store, viewer, localId);
     if (view.state !== "viewer") throw new Error("Expected a viewer copy");
     await traceBlock(store, author, localId, { text: view.copy });

@@ -23,6 +23,7 @@ import {
   parseExpectedAudience,
   validateText,
 } from "./logic";
+import { bothOn, markShared, offMessage, siteIsOn } from "./switches";
 
 export interface Store {
   get<T>(key: string): Promise<T | undefined>;
@@ -118,6 +119,8 @@ interface TextPayload {
   expectedAudience?: unknown;
   /** Ids of the swap spots the author unticked. Missing on the first check of a text. */
   excludedSlots?: unknown;
+  /** The author's switch for this section (#45), from the Protect form. Missing keeps it as it was. */
+  sectionOn?: unknown;
 }
 
 /** Most spots the browser may untick in one call. Far more than any text the app accepts has. */
@@ -295,8 +298,13 @@ export async function protect(
     currentVersion: n,
     expectedAudience: m.expectedAudience,
     createdAt: block?.createdAt ?? new Date().toISOString(),
+    ...(block?.sectionOn !== undefined ? { sectionOn: block.sectionOn } : {}),
   };
+  // The Protect form's tick box sets the author's switch. Anything but true or false keeps it as it was.
+  const asked = (payload as TextPayload | undefined)?.sectionOn;
+  if (typeof asked === "boolean") record.sectionOn = asked;
   await store.set(keys.record(id), record);
+  if (record.sectionOn === true && (await siteIsOn(store))) await markShared(store, id);
   return { ok: true };
 }
 
@@ -332,6 +340,10 @@ export async function getView(store: Store, ctx: CallerContext, localId: string 
   if (original === undefined) return { state: "unavailable" };
   if (role === "author") return { state: "author", original };
 
+  // #45: until the site admin and the author have both switched it on, a reader gets a plain
+  // message, no copy, and nothing is written to the viewing records.
+  if (!bothOn(await siteIsOn(store), block)) return { state: "off", message: await offMessage(store, localId) };
+
   const slots = await store.get<Slot[]>(keys.slots(localId, n));
   const key64 = await store.getSecret<string>(keys.key(localId, n));
   if (!slots || !key64) return { state: "unavailable" };
@@ -347,6 +359,7 @@ export async function getView(store: Store, ctx: CallerContext, localId: string 
   }
   // Log before showing, so no copy goes out without an entry a trace can find.
   await logViewer(store, localId, n, ctx.accountId);
+  await markShared(store, localId);
   return { state: "viewer", banner: VIEWER_BANNER, copy };
 }
 
@@ -444,6 +457,9 @@ export async function getOverview(store: Store, ctx: CallerContext, localId: str
 
 export const MAX_LABEL_LENGTH = 100;
 
+export const LABEL_SITE_OFF = "Leak Tracer is off for this site. A site admin can turn it on in the Leak Tracer settings page in Confluence admin.";
+export const LABEL_SECTION_OFF = "Turn Leak Tracer on for this section first, at the top of the Text tab.";
+
 export type LabelResponse =
   | { ok: false; reason: string }
   | { ok: true; label: string; copy: string; notice: string; version: number; reissued: boolean; timesIssued: number };
@@ -470,6 +486,9 @@ export async function issueLabel(
   const block = await store.get<BlockRecord>(keys.record(localId));
   if (block?.authorLeft) return { ok: false, reason: AUTHOR_LEFT };
   if (decideRole(block, ctx) !== "author") return { ok: false, reason: "Only the author can make label copies." };
+  // #45: a label copy is a marked copy, so it needs both switches on too.
+  if (!(await siteIsOn(store))) return { ok: false, reason: LABEL_SITE_OFF };
+  if (block!.sectionOn !== true) return { ok: false, reason: LABEL_SECTION_OFF };
 
   const typed = (payload as { label?: unknown } | undefined)?.label;
   if (typeof typed !== "string" || typed.trim() === "") return { ok: false, reason: "Type a label, for example Board pack." };
@@ -499,6 +518,7 @@ export async function issueLabel(
     ? { ...existing, issues: [...existing.issues, issue] }
     : { labelId, label, version: n, issues: [issue] };
   await store.set<LabelEntry>(entryKey, entry);
+  await markShared(store, localId);
   return { ok: true, label: entry.label, copy, notice: LABEL_NOTICE, version: n, reissued: existing !== undefined, timesIssued: entry.issues.length };
 }
 
