@@ -141,17 +141,30 @@ function buildPlan(text, slots, k, base, size, sentenceBound) {
     };
     return { regex: new RegExp(src, 'gi'), ambiguous };
 }
-/** The state at every place the regex matches, overlapping matches included. */
+/**
+ * The state at every place the regex matches, overlapping matches included. A place is where a match
+ * ends: two matches that end together, in the same state, are one place seen from two starting points
+ * (", and" and " and" inside it, when the context starts at a neighbouring ", and" slot).
+ */
 function statesIn(plan, haystack, checkCut = false, overlapping = true) {
     const { regex } = plan;
     const out = [];
+    const places = new Set();
+    const add = (end, state) => {
+        if (!overlapping || !places.has(`${end}:${state}`))
+            out.push(state);
+        places.add(`${end}:${state}`);
+    };
     regex.lastIndex = 0;
     for (let m = regex.exec(haystack); m !== null; m = regex.exec(haystack)) {
+        const end = m.index + m[0].length;
         // An ambiguous match counts as both states, so the slot reads null.
-        if (checkCut && plan.ambiguous(m))
-            out.push(0, 1);
+        if (checkCut && plan.ambiguous(m)) {
+            add(end, 0);
+            add(end, 1);
+        }
         else
-            out.push(m[1] !== undefined ? 0 : 1);
+            add(end, m[1] !== undefined ? 0 : 1);
         // The short context can start inside the long form itself ("in order [to close]"): count that once.
         if (overlapping)
             regex.lastIndex = m.index + 1;

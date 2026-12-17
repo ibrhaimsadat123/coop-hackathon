@@ -13,10 +13,78 @@ function formRegex(form) {
     const after = word.test(form[form.length - 1]) ? '(?![A-Za-z0-9])' : '';
     return new RegExp(`${before}${escape(form)}${after}`, 'gi');
 }
+/** Words that end in a full stop without ending the sentence ("Rs. 40", "Dr. Khan"). Single letters ("e.g.", "J. Smith") count too. */
+const ABBREVIATIONS = new Set([
+    'rs', 'dr', 'mr', 'mrs', 'ms', 'prof', 'sr', 'jr', 'st', 'mt', 'no', 'nos', 'vs', 'etc', 'inc', 'ltd', 'co', 'corp',
+    'approx', 'ca', 'cf', 'est', 'dept', 'fig', 'ref', 'vol', 'pp', 'ext', 'tel', 'gov', 'sen', 'rep', 'hon', 'eg', 'ie',
+    'gen', 'col', 'capt', 'maj', 'brig', 'lt', 'sgt', 'cpl', 'rev', 'fr', 'engr', 'mohd', 'muhd', 'govt', 'pvt', 'messrs',
+    'supt', 'insp', 'asst', 'mgr', 'dir', 'adv', 'sh', 'esq', 'bros', 'dist', 'ch', 'art', 'sec', 'para', 'sq', 'ave', 'rd',
+    'pty', 'amb', 'atty', 'pres', 'adm', 'cmdr', 'mgmt', 'llc',
+    'jan', 'feb', 'mar', 'apr', 'jun', 'jul', 'aug', 'sep', 'sept', 'oct', 'nov', 'dec',
+]);
+/**
+ * A word whose full stop may be an abbreviation's: one in the list or, as the fallback for abbreviations
+ * nobody listed, any word of 4 letters or fewer ("Amb", "e", "J") or in all capitals ("NADRA"). Numbers never are.
+ */
+function maybeAbbreviation(word) {
+    return ABBREVIATIONS.has(word.toLowerCase()) || /^(?:[A-Za-z]{1,4}|[A-Z]+)$/.test(word);
+}
+/** A list marker at a line start: a bullet, "1." or "1)", or a lower-case "a.", "a)" or "(a)". "A. " is an initial. */
+const LIST_MARKER = /^[^\S\n]*(?:[-*\u2022]|\(?\d+[.)]|\(?[a-z]\)|[a-z]\.)\s/;
+/**
+ * True if a sentence ends between the word `prev` and the text at `nextStart`: a blank line, a line break after
+ * . ! ? : and before a capital, a line break before a list marker, or . ! ? (and closing quotes) then a space and a capital letter. A full stop
+ * after a possible abbreviation, or before a lower-case word or a digit, is not an end: a false end would
+ * unlock a slot next to a real figure or name, so when unsure it is not an end.
+ */
+function sentenceEndBetween(text, prev, nextStart) {
+    const abbreviation = maybeAbbreviation(prev.text);
+    const between = text.slice(prev.end, nextStart);
+    const nl = between.indexOf('\n');
+    if (nl >= 0) {
+        // A blank line always ends the sentence. A single line break does so before a list marker, or after
+        // . ! ? : when the next line starts with a capital: a hard-wrapped line must not unlock a slot next to
+        // the figure or name it wraps around.
+        if (/\n[^\S\n]*\n/.test(between))
+            return true;
+        const nextLine = text.slice(prev.end + nl + 1, nextStart + 8);
+        if (LIST_MARKER.test(nextLine))
+            return true;
+        const c = text[nextStart] ?? '';
+        if (c === c.toLowerCase())
+            return false; // a lower-case word or a digit carries the sentence on
+        const line = text.slice(prev.start, prev.end + nl).trimEnd();
+        return /[.!?:]["')\]\u2019\u201D]*$/.test(line) && !(abbreviation && /\.$/.test(line));
+    }
+    if (!/[.!?]["')\]\u2019\u201D]*\s+$/.test(text.slice(prev.start, nextStart)))
+        return false;
+    if (abbreviation)
+        return false;
+    const c = text[nextStart] ?? '';
+    return c !== c.toLowerCase();
+}
+/** The tokens within WINDOW words of a match, not reaching past the end of the match's own sentence in either direction. */
+function windowTokens(text, spans, start, end) {
+    const out = [];
+    let at = start;
+    for (let i = spans.filter((t) => t.end <= start).length - 1, n = 0; i >= 0 && n < WINDOW; i--, n++) {
+        const t = spans[i];
+        if (sentenceEndBetween(text, t, at))
+            break;
+        out.push(t);
+        at = t.start;
+    }
+    let prev = spans.filter((t) => t.end <= end).at(-1);
+    for (const t of spans.filter((x) => x.start >= end).slice(0, WINDOW)) {
+        if (prev && sentenceEndBetween(text, prev, t.start))
+            break;
+        out.push(t);
+        prev = t;
+    }
+    return out;
+}
 function touchesLocked(text, spans, start, end) {
-    const left = spans.filter((t) => t.end <= start).slice(-WINDOW);
-    const right = spans.filter((t) => t.start >= end).slice(0, WINDOW);
-    return [...left, ...right].some((t) => tokenLocked(t.text) || isNameAt(text, t));
+    return windowTokens(text, spans, start, end).some((t) => tokenLocked(t.text) || isNameAt(text, t));
 }
 /** Words are joined by whitespace (and quote marks) only, and a blank line (a paragraph break) is not a join. */
 const joined = (gap) => /^[\s'"\u2018\u2019\u201C\u201D]*$/.test(gap) && /\s/.test(gap) && !/\n[^\S\n]*\n/.test(gap);

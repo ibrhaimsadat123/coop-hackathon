@@ -16,6 +16,7 @@ import {
   CallerContext,
   Check,
   View,
+  LABEL_NOTICE,
   VIEWER_BANNER,
   decideRole,
   decideSave,
@@ -269,6 +270,14 @@ export type Overview =
     };
 
 /**
+ * The candidate count for the meter and for trace: the copies issued so far, or the expected
+ * audience if larger. One function, so trace's sentence figure always matches the meter's (#37).
+ */
+export function meterCandidateCount(issued: number, expectedAudience: number): number {
+  return Math.max(issued, expectedAudience);
+}
+
+/**
  * The meter colour and the line under it. capacity's own strings are shown as they are; only the
  * audience line is the app's. Pure, so it can be tested on its own.
  */
@@ -306,7 +315,7 @@ export async function getOverview(store: Store, ctx: CallerContext, localId: str
 
   let report: ReturnType<typeof capacity>;
   try {
-    report = capacity(text, slots, Math.max(issued, expectedAudience));
+    report = capacity(text, slots, meterCandidateCount(issued, expectedAudience));
   } catch (e) {
     console.error("overview capacity failed", e);
     return { ok: false, reason: "This section could not be measured." };
@@ -337,7 +346,7 @@ export const MAX_LABEL_LENGTH = 100;
 
 export type LabelResponse =
   | { ok: false; reason: string }
-  | { ok: true; label: string; copy: string; version: number; reissued: boolean; timesIssued: number };
+  | { ok: true; label: string; copy: string; notice: string; version: number; reissued: boolean; timesIssued: number };
 
 /** Every label issued for one version. */
 export async function listLabels(store: Store, localId: string, n: number): Promise<LabelEntry[]> {
@@ -390,7 +399,7 @@ export async function issueLabel(
     ? { ...existing, issues: [...existing.issues, issue] }
     : { labelId, label, version: n, issues: [issue] };
   await store.set<LabelEntry>(entryKey, entry);
-  return { ok: true, label: entry.label, copy, version: n, reissued: existing !== undefined, timesIssued: entry.issues.length };
+  return { ok: true, label: entry.label, copy, notice: LABEL_NOTICE, version: n, reissued: existing !== undefined, timesIssued: entry.issues.length };
 }
 
 /** "14 Dec 2026, 09:30 UTC". Written on the server, so every author sees the same text. */
@@ -412,12 +421,16 @@ export interface TraceView {
   /** When that version was saved, as formatVersionDate writes it; null for versions saved before dates were kept. */
   versionSaved: string | null;
   /** The decoder's verdict kind. Only "named" names someone. */
-  kind: "named" | "shortlist" | "inconclusive";
+  kind: "named" | "original" | "shortlist" | "inconclusive";
   verdict: string;
   evidence: string;
   gap: string;
   moreText: string;
   disclaimer: string;
+  /** "N viewers can't be judged from this paste.", or null. */
+  unjudged: string | null;
+  /** Said when every mark read matches the original but too few were read to call it the original; else null. */
+  matchesOriginal: string | null;
   rows: { name: string; matched: string; odds: string }[];
 }
 
@@ -433,9 +446,13 @@ export interface SavedTrace {
   candidates: { version: number; ids: string[] }[];
 }
 
-const VERDICT_RANK = { named: 2, shortlist: 1, inconclusive: 0 } as const;
+/**
+ * named beats original beats shortlist beats inconclusive. "original" (the paste is the author's own
+ * text) is a firm answer, so it beats a guess, but a version that names a copy still wins.
+ */
+const VERDICT_RANK: Record<TraceResult["verdict"], number> = { named: 3, original: 2, shortlist: 1, inconclusive: 0 };
 
-/** True when a is a stronger verdict than b: named beats shortlist beats inconclusive, then more marks found. */
+/** True when a is a stronger verdict than b, by VERDICT_RANK, then more marks found. */
 function stronger(a: TraceResult, b: TraceResult): boolean {
   if (VERDICT_RANK[a.verdict] !== VERDICT_RANK[b.verdict]) return VERDICT_RANK[a.verdict] > VERDICT_RANK[b.verdict];
   return a.slots.found > b.slots.found;
@@ -490,6 +507,8 @@ export async function traceVersions(
   only?: SavedTrace["candidates"],
 ): Promise<{ best: { version: number; result: TraceResult } | null; candidatesUsed: SavedTrace["candidates"] }> {
   const viewers = only ? [] : await listViewers(store, localId);
+  const block = await store.get<BlockRecord>(keys.record(localId));
+  const expectedAudience = block?.expectedAudience ?? DEFAULT_EXPECTED_AUDIENCE;
   const candidatesUsed: SavedTrace["candidates"] = [];
   let best: { version: number; result: TraceResult } | null = null;
 
@@ -519,10 +538,12 @@ export async function traceVersions(
       continue;
     }
     const candidates = [...names].map(([id, name]) => ({ id, name }) as Candidate);
+    // The same count as the meter, so trace's "more sentences" figure matches the meter's (#37).
+    const candidateCount = meterCandidateCount(ids.size, expectedAudience);
     candidatesUsed.push({ version: n, ids: [...ids] });
     try {
       const key = new Uint8Array(Buffer.from(key64, "base64"));
-      const result = trace(text, slots, pasted, key, blockVersionId(localId, n), candidates);
+      const result = trace(text, slots, pasted, key, blockVersionId(localId, n), candidates, { candidateCount });
       if (!best || stronger(result, best.result)) best = { version: n, result };
     } catch (e) {
       // A re-run skips a failing version quietly, as the first run did, so a saved trace stays readable.
@@ -550,6 +571,8 @@ export async function toTraceView(
     gap: r.text.gap,
     moreText: r.text.moreText,
     disclaimer: r.text.disclaimer,
+    unjudged: r.text.unjudged,
+    matchesOriginal: r.text.matchesOriginal,
     rows: r.candidates.map((c) => ({ name: c.name, matched: c.text.matched, odds: c.text.odds })),
   };
 }

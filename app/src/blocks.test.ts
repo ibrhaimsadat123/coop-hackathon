@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { capacity, findSlots, trace, type Slot } from "../vendor/decoder/dist/index.js";
+import { ORIGINAL_VERDICT, capacity, findSlots, trace, type Slot } from "../vendor/decoder/dist/index.js";
 import {
   LabelEntry,
   SavedTrace,
@@ -10,6 +10,7 @@ import {
   formatVersionDate,
   getOverview,
   getView,
+  meterCandidateCount,
   meterColour,
   issueLabel,
   keys,
@@ -18,7 +19,8 @@ import {
   protect,
   traceBlock,
 } from "./blocks";
-import { BlockRecord, CallerContext, VIEWER_BANNER } from "./logic";
+import { BlockRecord, CallerContext, LABEL_NOTICE, VIEWER_BANNER } from "./logic";
+import { copyToClipboard } from "./frontend/clipboard";
 
 const MEMO = readFileSync(new URL("./__fixtures__/demo-memo.txt", import.meta.url), "utf8");
 const SHORT = "The test launch date is the fourth of March, and the budget is around two million rupees.";
@@ -83,8 +85,10 @@ describe("checkText", () => {
     const result = await checkText(store, author, LOCAL, { text: MEMO });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.meter).toMatch(/^54 marks/);
-    expect(result.slots).toHaveLength(55);
+    // The decoder's own figures for the demo memo (56 spots and 56 marks at da12aa5).
+    expect(result.meter).toBe(capacity(MEMO, findSlots(MEMO), 10).text.meter);
+    expect(result.meter).toMatch(/^\d+ marks/);
+    expect(result.slots).toHaveLength(findSlots(MEMO).length);
     expect(result.slots[0].context).toContain(`[${result.slots[0].forms[0]}]`);
     expect(store.size).toBe(0);
   });
@@ -122,7 +126,7 @@ describe("protect", () => {
     expect(record).toMatchObject({ pageId: "page-1", authorAccountId: author.accountId, currentVersion: 1, expectedAudience: 25 });
     expect(store.secret.get(keys.text(LOCAL, 1))).toBe(MEMO);
     expect(store.secret.get(keys.key(LOCAL, 1))).toBe(Buffer.from(new Uint8Array(32).fill(1)).toString("base64"));
-    expect(store.plain.get(keys.slots(LOCAL, 1))).toHaveLength(55);
+    expect(store.plain.get(keys.slots(LOCAL, 1))).toEqual(findSlots(MEMO));
     // The text and the key are never in plain storage.
     expect([...store.plain.values()].some((v) => JSON.stringify(v).includes("Alder Components"))).toBe(false);
   });
@@ -142,7 +146,7 @@ describe("protect", () => {
 
   it("ignores slots sent by the browser", async () => {
     await protect(store, author, LOCAL, { text: MEMO, slots: [] }, fixedKey);
-    expect(store.plain.get(keys.slots(LOCAL, 1))).toHaveLength(55);
+    expect(store.plain.get(keys.slots(LOCAL, 1))).toEqual(findSlots(MEMO));
   });
 
   it("refuses a caller who is not the author", async () => {
@@ -559,7 +563,7 @@ describe("label copies", () => {
 
   it("never returns the original, the key or the slots", async () => {
     const response = await issueLabel(store, author, LOCAL, { label: "Board pack" });
-    expect(Object.keys(response).sort()).toEqual(["copy", "label", "ok", "reissued", "timesIssued", "version"]);
+    expect(Object.keys(response).sort()).toEqual(["copy", "label", "notice", "ok", "reissued", "timesIssued", "version"]);
     const json = JSON.stringify(response);
     expect(json).not.toContain(store.secret.get(keys.key(LOCAL, 1)) as string);
     expect(json).not.toContain(MEMO.slice(0, 200));
@@ -749,5 +753,109 @@ describe("viewer banner (#44)", () => {
     store.secret.delete(keys.key(LOCAL, 1));
     expect(await getView(store, omer, LOCAL)).toEqual({ state: "unavailable" });
     expect(await getView(store, anon, LOCAL)).toEqual({ state: "anonymous" });
+  });
+});
+
+describe("label copy for the Copy button (#42)", () => {
+  beforeEach(async () => {
+    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+  });
+
+  it("returns the notice apart from the marked text, which never contains it", async () => {
+    const response = await issueLabel(store, author, LOCAL, { label: "Board member 3" });
+    if (!response.ok) throw new Error(response.reason);
+    expect(response.notice).toBe(LABEL_NOTICE);
+    expect(LABEL_NOTICE).toBe("This copy is individually marked for its recipient");
+    expect(response.copy).not.toContain("individually marked");
+  });
+
+  it("copies only the marked text: what the Copy button copies traces to the label", async () => {
+    const written: string[] = [];
+    const response = await issueLabel(store, author, LOCAL, { label: "Board member 3" });
+    if (!response.ok) throw new Error(response.reason);
+    await copyToClipboard(response.copy, { writeText: async (t) => void written.push(t) });
+    expect(written).toEqual([response.copy]);
+    const traced = await traceBlock(store, author, LOCAL, { text: written[0] });
+    if (!traced.ok || !traced.result) throw new Error("expected a result");
+    expect(traced.result.kind).toBe("named");
+    expect(traced.result.verdict).toContain("Board member 3");
+  });
+
+  it('treats "Board member 3" and " board  member 3 " as the same candidate', async () => {
+    const a = await issueLabel(store, author, LOCAL, { label: "Board member 3" });
+    const b = await issueLabel(store, author, LOCAL, { label: " board  member 3 " });
+    if (!a.ok || !b.ok) throw new Error("expected ok");
+    expect(b).toMatchObject({ reissued: true, copy: a.copy, label: "Board member 3" });
+    expect(await listLabels(store, LOCAL, 1)).toHaveLength(1);
+  });
+});
+
+describe("trace with the decoder at da12aa5", () => {
+  it("says the author's own original is the original, and names nobody", async () => {
+    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await viewerCopy(omer);
+    await viewerCopy(sara);
+    const response = await traceBlock(store, author, LOCAL, { text: MEMO });
+    if (!response.ok || !response.result) throw new Error("expected a result");
+    expect(response.result.kind).toBe("original");
+    expect(response.result.verdict).toBe(ORIGINAL_VERDICT);
+    expect(response.result.rows).toEqual([]);
+    expect(response.result.version).toBe(1);
+  });
+
+  it("ranks named above original: a viewer's copy of version 2 is named even though version 1 exists", async () => {
+    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await viewerCopy(omer);
+    await protect(store, author, LOCAL, { text: MEMO.replace("Recommendation", "Our recommendation") }, fixedKey);
+    const saraCopy = await viewerCopy(sara);
+    const response = await traceBlock(store, author, LOCAL, { text: saraCopy });
+    if (!response.ok || !response.result) throw new Error("expected a result");
+    expect(response.result.kind).toBe("named");
+    expect(response.result.version).toBe(2);
+  });
+
+  it("ranks original above a weaker verdict from another version", async () => {
+    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    await viewerCopy(omer);
+    await protect(store, author, LOCAL, { text: MEMO.replace("Recommendation", "Our recommendation") }, fixedKey);
+    await viewerCopy(sara);
+    // Version 1's original: version 1 says "original"; version 2 cannot name anyone from it.
+    const response = await traceBlock(store, author, LOCAL, { text: MEMO });
+    if (!response.ok || !response.result) throw new Error("expected a result");
+    expect(response.result.kind).toBe("original");
+  });
+
+  it("passes trace the same candidate count as the meter", async () => {
+    // 50 expected readers, 1 copy out: the meter and trace both count 50 candidates.
+    await protect(store, author, LOCAL, { text: MEMO, expectedAudience: "50" }, fixedKey);
+    const copy = await viewerCopy(omer);
+    const pasted = copy.split("\n").slice(0, 8).join("\n"); // a short leak, so more text is needed
+    const response = await traceBlock(store, author, LOCAL, { text: pasted });
+    if (!response.ok || !response.result) throw new Error("expected a result");
+
+    const slots = store.plain.get(keys.slots(LOCAL, 1)) as Slot[];
+    const key = new Uint8Array(Buffer.from(store.secret.get(keys.key(LOCAL, 1)) as string, "base64"));
+    const run = (candidateCount?: number) =>
+      trace(MEMO, slots, pasted, key, blockVersionId(LOCAL, 1), [{ id: `acct:${omer.accountId}`, name: omer.accountId! }], {
+        candidateCount,
+      }).text.moreText;
+    expect(response.result.moreText).toBe(run(50));
+    expect(run(50)).not.toBe(run(undefined));
+  });
+
+  it("counts candidates as the larger of copies out and expected readers", () => {
+    expect(meterCandidateCount(3, 10)).toBe(10);
+    expect(meterCandidateCount(12, 10)).toBe(12);
+  });
+
+  it("renders and traces from the stored slot list as is, even when findSlots would now find more", async () => {
+    // Like a block protected with the older decoder (55 spots): the stored list is shorter than findSlots gives today.
+    await protect(store, author, LOCAL, { text: MEMO }, fixedKey);
+    const stored = store.plain.get(keys.slots(LOCAL, 1)) as Slot[];
+    store.plain.set(keys.slots(LOCAL, 1), stored.slice(0, -1));
+    const copy = await viewerCopy(omer);
+    const response = await traceBlock(store, author, LOCAL, { text: copy });
+    if (!response.ok || !response.result) throw new Error("expected a result");
+    expect(response.result.kind).toBe("named");
   });
 });

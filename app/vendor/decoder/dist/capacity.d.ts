@@ -25,20 +25,34 @@ export interface CapacityReport {
 /** A text shorter than this is refused: a leak of it could not carry enough marks. */
 export declare const MIN_SENTENCES = 5;
 export declare const MIN_WORDS = 100;
+/** Added to every refusal a short page can hit, so a reader knows roughly how much text is needed (#75). The meter gives the exact figure per text. */
+export declare const ROUGH_GUIDE = "As a rough guide, a section needs about 40 sentences of ordinary prose before a leak of it can be traced.";
 /**
- * The share of a text's words that are on the English list. Only lowercased alphabetic words are
- * counted: numbers, symbols and bullet markers are not words, and an all-caps word of two letters
- * or more (a heading, an acronym) is left out of both sides, because a heading says little about
- * the language of the text under it. 0 when there is no such word.
+ * The share of a text's words that are on the English list. Only alphabetic words are counted:
+ * numbers, symbols, bullet markers and address parts are not words, and an all-caps word of two
+ * letters or more (a heading, an acronym) is left out of both sides, because a heading says little
+ * about the language of the text under it. 0 when there is no such word.
  */
 export declare function englishShare(text: string): number;
-/** The share of English function words at or above which a text counts as English. See the calibration table in the tests. */
+/**
+ * The share of a text's words that are lowercase common function words of another language (see
+ * FOREIGN_WORDS) or have a letter English does not use (hasForeignLetter: "udělá", "hyväksytty",
+ * "estão"), counted over the same words as englishShare. Capitalised words never count (names such
+ * as "De La Torre", "São Paulo"), nor does the part after an apostrophe ("it's", "Dana's", "I've"); only
+ * a French or Italian elision before it ("l'approche", "d'œuvre") counts. 0 when there is no word.
+ */
+export declare function foreignShare(text: string): number;
+/** The share of English function words at or above which a text can count as English. See the calibration table in the tests. */
 export declare const ENGLISH_BAR = 0.03;
 /**
- * A simple, fixed test for English: the share of function words (englishShare) is at least
- * ENGLISH_BAR. It guards against marking a text whose swaps were designed for English and could not
- * be trusted in another language; it is not a language detector, and it is only used on texts long
- * enough for the share to mean something (capacity checks the length first).
+ * A simple, fixed test: false only when the text positively reads as another language (see
+ * languageVerdict). It guards against marking a text whose swaps were designed for English and could
+ * not be trusted in another language; it is not a language detector, and it is only used on texts
+ * long enough for the shares to mean something (capacity checks the length first). A text whose
+ * language cannot be told (all capitals with no evidence, a table, a list) is not refused here; the
+ * slot checks that follow give the real reason. Short words that several languages share
+ * ("on", "as", "to", "by") score for English, but a French, Polish or Finnish text is full of its own
+ * function words and of letters English does not use, and wins the comparison.
  */
 export declare function looksEnglish(text: string): boolean;
 /**

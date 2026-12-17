@@ -11,6 +11,9 @@ export const MAX_EXPECTED_AUDIENCE = 100_000;
  * part of the server's viewer answer, so a copy never goes out without it. It sits outside the
  * marked text, and nothing can hide it.
  */
+/** The line shown with a label copy (#42), apart from the copied text, so deleting it removes no marks. */
+export const LABEL_NOTICE = "This copy is individually marked for its recipient";
+
 export const VIEWER_BANNER =
   "This copy is marked for you. Each reader sees slightly different wording, and this app records that your account viewed this version so a leak can be traced.";
 

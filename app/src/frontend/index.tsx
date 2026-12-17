@@ -16,6 +16,7 @@ import ForgeReconciler, {
 } from "@forge/react";
 import { invoke } from "@forge/bridge";
 import type { Check, View } from "../logic";
+import { copyToClipboard } from "./clipboard";
 import type { CheckResult, LabelResponse, Overview, TraceResponse, TraceView } from "../blocks";
 
 // The browser sends nothing about who it is or which page it is on.
@@ -226,6 +227,7 @@ function LabelPanel() {
   const [response, setResponse] = useState<LabelResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [overview, setOverview] = useState<Overview | null>(null);
+  const [copied, setCopied] = useState<"copied" | "blocked" | null>(null);
 
   const loadOverview = () => {
     invoke("getOverview")
@@ -239,6 +241,7 @@ function LabelPanel() {
     setError(null);
     setResponse(null);
     try {
+      setCopied(null);
       setResponse((await invoke("issueLabel", { label })) as LabelResponse);
     } catch {
       setError("Could not make the copy. Try again.");
@@ -286,8 +289,24 @@ function LabelPanel() {
                 : `New copy for "${response.label}".`}
             </Text>
           </SectionMessage>
-          <Label labelFor="label-copy">{`Copy for "${response.label}". Select all and copy it.`}</Label>
+          <Label labelFor="label-copy">{`Copy for "${response.label}"`}</Label>
           <TextArea id="label-copy" value={response.copy} isReadOnly />
+          {/* The notice is apart from the marked text: the Copy button never copies it. */}
+          <SectionMessage appearance="information">
+            <Text>{response.notice}</Text>
+          </SectionMessage>
+          <Button
+            appearance="primary"
+            onClick={async () => setCopied((await copyToClipboard(response.copy)) ? "copied" : "blocked")}
+          >
+            Copy
+          </Button>
+          {copied === "copied" && <Text>Copied. Only the marked text was copied, not the notice.</Text>}
+          {copied === "blocked" && (
+            <SectionMessage appearance="warning">
+              <Text>Copying is blocked here. Click in the box above, press Ctrl+A, then Ctrl+C.</Text>
+            </SectionMessage>
+          )}
         </Stack>
       )}
       <OverviewView overview={overview} />
@@ -358,13 +377,15 @@ function TraceResultView({ result }: { result: TraceView }) {
         appearance={result.kind === "named" ? "success" : result.kind === "shortlist" ? "warning" : "information"}
       >
         <Text>{result.verdict}</Text>
-        <Text>{result.evidence}</Text>
+        {result.evidence ? <Text>{result.evidence}</Text> : null}
         {result.gap ? <Text>{result.gap}</Text> : null}
+        {result.matchesOriginal ? <Text>{result.matchesOriginal}</Text> : null}
+        {result.unjudged ? <Text>{result.unjudged}</Text> : null}
         {result.moreText ? <Text>{result.moreText}</Text> : null}
         <Text>{result.disclaimer}</Text>
       </SectionMessage>
       <Text>
-        {`${result.kind === "named" ? "Matched" : "Closest"} version: ${result.version}${
+        {`${result.kind === "named" || result.kind === "original" ? "Matched" : "Closest"} version: ${result.version}${
           result.versionSaved ? `, saved ${result.versionSaved}` : ""
         }.`}
       </Text>
