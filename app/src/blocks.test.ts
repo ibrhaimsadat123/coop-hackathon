@@ -300,6 +300,19 @@ describe("tick box per swap spot (#41)", () => {
     expect(result.slots.every((s) => s.ticked)).toBe(true);
   });
 
+  it("the version meta, in plain storage, holds no part of the author's text", async () => {
+    const gone = [all()[0].id, all()[3].id, all()[7].id];
+    expect(await protect(store, author, LOCAL, { text: MEMO, excludedSlots: gone }, fixedKey)).toEqual({ ok: true });
+    const meta = JSON.stringify(store.plain.get(keys.versionMeta(LOCAL, 1)));
+    expect(meta).toContain("untickedHashes");
+    // No run of 12 characters from the text appears in the meta.
+    for (let i = 0; i + 12 <= MEMO.length; i++) expect(meta).not.toContain(MEMO.slice(i, i + 12));
+    // The unticked spots still come back unticked when the text changes.
+    const result = await checkText(store, author, LOCAL, { text: MEMO.replace("Recommendation", "Our recommendation") });
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.slots.filter((s) => !s.ticked).length).toBeGreaterThanOrEqual(2);
+  });
+
   it("a block saved with every spot ticked carries nothing over", async () => {
     await protect(store, author, LOCAL, { sectionOn: true, text: MEMO }, fixedKey);
     const result = await checkText(store, author, LOCAL, { text: MEMO.replace("Recommendation", "Our recommendation") });
