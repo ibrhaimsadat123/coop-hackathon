@@ -203,8 +203,8 @@ When at least one family is usable (4 or more slots), `codeword` never returns t
 `trace` rebuilds every candidate's code with the same `codeword()` that `render` uses, so the two can never drift apart.
 
 **Names in trace strings (decided 13 Dec 2026, changed 17 Dec 2026 to match the app).** A viewer's
-name is never looked up or stored: the author sees account IDs. The app has no Confluence read
-scope, so it can't look up display names. The Forge server builds `candidates` at trace time:
+name is never looked up or stored. We chose not to look up viewers' names; the author sees account
+IDs. The Forge server builds `candidates` at trace time:
 - for a label, `name` is the label as the author typed it;
 - for a viewer, `name` is the account ID (ADR 0002: only account IDs are stored).
 
