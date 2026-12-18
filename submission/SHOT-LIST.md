@@ -1,0 +1,60 @@
+# Shot list: Leak Tracer video (draft 3, 18 Dec 2026)
+
+For recording day, 20 Dec. It goes with `submission/VIDEO-SCRIPT.md` (draft 3): same shot numbers,
+same voice. It replaces `docs/video-shot-list.md` on PR #69, which follows the older script.
+
+**Rule (#49):** everything in the "Read from the app" column must come from the screen, never typed.
+Editing adds only the title card, captions, the EchoMark card and the highlights in shot 4.
+
+**[CHECK]** marks a shot that depends on #90 (Log tab, Delete everything) or on Rovo. Record it only
+if that works on the site that day.
+
+## Accounts
+
+| Account | Used in | Notes |
+| --- | --- | --- |
+| Admin | 3 | Site admin. Only for **Leak Tracer on for this site**. Not the author. |
+| Author | 2, 3, 5, 7–10, 11a, R, P | Adds the block and protects it straight away, so nobody else becomes its author. |
+| Viewer A | 1, 4, 10, 12, P | Test account. Its account ID appears in Trace and the Log. |
+| Viewer B | 4 | Test account. Opens the page once before shot 4. |
+
+## Shots
+
+| Shot | Page or tab; who | Action | Read from the app (never typed) | Needs |
+| --- | --- | --- | --- | --- |
+| 1 | "Board pack: Project Harbor"; **Viewer A** | Open the page and scroll slowly. | The banner and Viewer A's copy. | 3.0.0 |
+| 2 | New block, Text tab; **Author** | Paste the memo, click **Check this text**. Untick one swap spot, wait for the meter to recount, tick it again. | The meter line (expected: "56 marks, tells apart 7,017,947 copies at 1 in 100,000, a leak needs about 40 sentences") and the tick boxes. | 3.0.0 (#88) |
+| 3 | Leak Tracer settings page, **Admin**; then the block, **Author** | Admin: show **Leak Tracer on for this site** ticked. Author: tick **Leak Tracer on for this section**, click **Protect this section**. | Both switches, and "You are the author." | 3.0.0 (#89) |
+| 4 | Same page; **Viewer A** and **Viewer B** side by side | Hold on the banner, then the text. | Banner: "This copy is marked for you. Each reader sees slightly different wording, and this app records that your account viewed this version so a leak can be traced." Both copies. Highlights only on words that really differ. | 3.0.0 (#85) |
+| 5 | **Label copies** tab; **Author** | Type "Board member 3", click **Make copy**, then **Copy**. | The copy, and the notice line shown apart from it: "This copy is individually marked for its recipient". | 3.0.0 (#86) |
+| 6 | Plain text editor, no brand visible | Paste the Board member 3 copy. | The pasted text. The "0 of 248" caption quotes `docs/kill-report.md` exactly. | None |
+| 7 | **Trace** tab; **Author** | Paste the leak, click **Trace**. | "Named: Board member 3." line, the odds, the matched marks, "Evidence, not proof." | 3.0.0 |
+| 8 | **Trace** tab; **Author** | Paste Viewer A's copy, click **Trace**. | The verdict naming Viewer A's account ID. | 3.0.0 |
+| 9 | Spare block, Text tab; **Author** | Paste one short paragraph, click **Check this text**. | The refusal and its reason. The "Reworded?" caption is editing only. | 3.0.0 (#76) |
+| 10 | The block, **Author**; the page, **Viewer A** | Author unticks **Leak Tracer on for this section**; Viewer A reloads. Author ticks it again; Viewer A reloads. | "This section is paused" for Viewer A, then the same copy as before. Check one swapped sentence matches. | 3.0.0 (#89) |
+| 11 | Caption card | The EchoMark line. | Nothing from the app. | None |
+| 12 | The page, **Viewer A**; then the end card | Hold on the banner, cut to the end card. | The banner. | 3.0.0 |
+| 11a | **Log** tab on a spare section; **Author** | Show the log, click **Delete everything**, confirm, then trace anything in **Trace**. | The log rows, the confirmation, the app's message, and "Everything in this section was deleted, so there is nothing to trace." | `[CHECK: #90 merged and deployed]` |
+| R | Rovo chat, "Leak investigator"; **Author** | Ask "Explain my last trace on the board pack." Cut the waiting. | The reply, which must quote shot 7's verdict line word for word. | `[CHECK: Rovo runs on the site and the #40 conversations pass]` |
+| P | PDF export, **Viewer A**; **Trace**, **Author** | Export the page to PDF, copy its text, trace it. | The verdict naming Viewer A's account ID. | 3.0.0 (#12 re-run) |
+
+## Recording order
+
+1. Shot 3, the Admin half.
+2. Shots 2 and 3, the Author half.
+3. Shots 1, 4 and 12, Viewer A and Viewer B.
+4. Shot 5, then 6.
+5. Shot 7, then 8, then P.
+6. Shot 9 on the spare block.
+7. Shot 10.
+8. `[CHECK]` Shot R.
+9. `[CHECK]` Shot 11a on a spare section. Always last: it destroys that section's data.
+
+## If something fails on the day
+
+- **Shot 7 names the wrong copy or gives a shortlist:** stop and tell Ibrahim. It's a bug; never fix
+  it in editing.
+- **Shot 10 gives Viewer A different wording after turning back on:** drop the "same copy" line from
+  the voice and tell Abdullah (it breaks what we agreed on #45).
+- **Any [CHECK] shot doesn't work:** leave it out. The core cut doesn't depend on it, and the
+  write-up's matching `[CHECK]` blocks come out too.

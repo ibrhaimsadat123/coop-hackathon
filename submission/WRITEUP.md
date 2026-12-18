@@ -210,9 +210,11 @@ and number the app shows; the app never formats a number itself.
 
 **How we worked.** We are two people, each with our own AI coding agents. We split the work into
 GitHub issues, and the other person reviewed every pull request before it merged.
-- **Ibrahim:** the decoder, the simulations and the kill test, privacy and the Rovo agent, and the
-  docs.
-- **Abdullah:** the Forge app: the macro, storage, real copies, Trace and the screens.
+- **Ibrahim Sadat (ibrhaimsadat123):** the decoder, the simulations and the kill test, the 90-day
+  deletion and personal data reporting, the Rovo agent, and the docs.
+- **Abdullah Habib (abdullahhabibb):** the Forge app: the macro, real copies and Trace in
+  Confluence, the banner, Copy button, tick boxes, switches and Log tab, and the leak-route tests on
+  a real site.
 
 ## Challenges we ran into
 
@@ -276,7 +278,7 @@ node.js, react, vitest. `[CHECK: add rovo only if it runs on the site.]`
 ## Try it out
 
 - `[TODO: installation link from the developer console.]`
-- `[TODO: repo link, if the repo is public. See open question 3.]`
+- `[TODO: repo link, if the repo is made public. See the open question at the end.]`
 
 ## Video
 
@@ -337,7 +339,11 @@ second reader's copy.
 7. `[CHECK]` Version 3.0.0 on the site includes #85, #86, #88 and #89 (banner, Copy, tick boxes,
    switches). Abdullah said the site runs 3.0.0, but check each one on the site before recording.
 
-**Open questions for Ibrahim**
-1. **Category:** Apps for Business Teams, or Specialized Industries (legal, finance)?
-2. **Team:** names or GitHub handles on the page, and are the one-line roles right?
-3. **Repo:** public link in "Try it out", or not? (REQUIREMENTS.md, question 4.)
+**Settled**
+- Category: Apps for Business Teams.
+- Team line: "Ibrahim Sadat (ibrhaimsadat123)" and "Abdullah Habib (abdullahhabibb)". Roles were checked
+  against the commit and PR history on 18 Dec.
+
+**Open question for Ibrahim**
+- **Repo:** public link in "Try it out", or not? (REQUIREMENTS.md, question 4.) See the history scan
+  of 18 Dec before making it public.
