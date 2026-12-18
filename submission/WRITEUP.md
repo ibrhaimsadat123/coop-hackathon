@@ -1,22 +1,25 @@
-# Devpost write-up: Leak Tracer (draft 2, 16 Dec 2026)
+# Devpost write-up: Leak Tracer (draft 3, 18 Dec 2026)
 
-Sources: PLAN.md, the README draft (PR #62, a4f0300), the kill report on `ibrahim/3-decoder` (da12aa5,
-with #74 in), PR #36 (Abdullah's real copies, on the site), Abdullah's #12 re-run (16 Dec), and PRs
-#81 to #84 (retention, personal data, Rovo), merged into `abdullah/13-real-copies` (5499a30) on
-16 Dec but **not deployed yet**.
+Sources:
+- PLAN.md and the README follow-up (PR #92, stacked on #62).
+- The kill report (da12aa5).
+- PR #36, approved. Its branch `abdullah/13-real-copies` has #85, #86, #88 and #89 merged in, and the
+  development site runs it as version 3.0.0.
+- PR #90 (Log tab and Delete everything), approved, not merged yet.
+- Abdullah's #12 re-run (16 Dec).
 
-**How to read this draft**
+**How to use this file**
 
-- **[CHECK]** marks anything I'm not sure is true, or that depends on work not yet merged.
-- **Rule for every section:** the rules say the app "must function as depicted in the video and/or
-  expressed in the text description". So this text says "works" only for what PR #36 shows on the
-  site today. Everything else is under "What's next", or kept in a block marked
-  `[CHECK: keep only if ...]`. Delete that block if it isn't working on the site by 21 Dec.
-- **Merged is not deployed.** #81 to #84 are merged but Abdullah hasn't deployed them yet. He will
-  re-vendor the decoder and deploy, then check whether Rovo runs on his site at all.
+- Everything between the two `=== PASTE ===` lines goes into Devpost, one heading per Devpost field.
+  Remove the `[TODO]` and `[CHECK]` lines first. They are listed again at the end.
+- **[TODO]** marks something only the video day can give: a link, a screenshot, a recorded fact.
+- **[CHECK]** marks something that depends on work not yet merged or deployed. If it isn't on the
+  site by 21 Dec, delete the marked sentence or block.
+- The rules say the app "must function as depicted in the video and/or expressed in the text
+  description". So this text says a feature works only if it runs on the site.
 - **Wording rule, kept everywhere:** Leak Tracer is "a visible deterrent that viewers are told about".
 
----
+=== PASTE ===
 
 ## Project name
 
@@ -24,19 +27,13 @@ Leak Tracer
 
 ## Tagline
 
-> A visible deterrent for documents you share with outsiders: each reader gets a subtly different
-> copy, and a leaked passage can be traced back to the copy it came from.
+A visible deterrent for documents you share with outsiders: each reader gets a subtly different
+copy, and a leaked passage can be traced back to the copy it came from.
 
-(167 characters.)
+## Category
 
-## Category and bonus prize
-
-- **Category:** Apps for Business Teams.
-- **Bonus:** Best Agents (Rovo/Assignable agents). `[CHECK: enter only if Abdullah confirms Rovo runs
-  on his site after deploy, and the test conversations in docs/rovo/test-conversations.md pass, by
-  21 Dec. The code (#83, #84) is merged.]`
-
----
+Apps for Business Teams.
+`[CHECK: Best Agents bonus only if Rovo runs on the site and the #40 test conversations pass by 21 Dec.]`
 
 ## Inspiration
 
@@ -45,263 +42,302 @@ outside lawyer's brief. A week later a paragraph turns up online, word for word.
 same text, so there is no way to tell whose copy it was, and everyone knows that. Nothing makes
 leaking risky.
 
-Watermarks help with images and PDFs, but most of these documents now live as text in Confluence, and
-text gets copied and pasted. We wanted the copy itself to carry the mark, in a way that survives
+Watermarks help with images and PDFs. But most of these documents now live as text in Confluence,
+and text gets copied and pasted. We wanted the copy itself to carry the mark, in a way that survives
 copy-paste, while every reader is told about it.
 
 ## What it does
 
-Leak Tracer is a Forge app for Confluence. It is **a visible deterrent that viewers are told about**:
-it makes leaking risky, and catches the verbatim leak.
+Leak Tracer is a Forge app for Confluence. It is **a visible deterrent that viewers are told about**.
+It makes leaking risky, and it catches the word-for-word leak.
 
-1. **The author protects a section.** They add the Leak Tracer macro to a page and paste in the text.
-   Leak Tracer finds the places where the wording can change without changing the meaning ("in order
-   to" or "to", "reviewed" or "examined", an optional "that"). A meter says how many marks the text
-   carries and how many copies it can tell apart. Text that is too short to trace is refused, with
-   the reason. With the merged decoder, the demo memo's meter reads "56 marks, tells apart 7,017,947
-   copies at 1 in 100,000, a leak needs about 40 sentences" (Abdullah's check on #74). [CHECK: the
-   site shows "54 marks" until he re-vendors and deploys.]
-2. **Every reader gets their own copy.** Each signed-in viewer sees a copy worded slightly
-   differently, with the same meaning, and the line "This copy is marked for you." The copy is made on
-   the server for that account; the original text never reaches the browser.
-3. **Label copies for outsiders.** For people outside Confluence, the author types a label such as
-   "Board member 3" and gets that recipient's copy as plain text to email or print. Asking again for
-   the same label gives back the same copy.
-4. **Trace a leak.** If text leaks, the author pastes it into the Trace tab. Leak Tracer checks it
-   against every copy ever issued for that section, every viewer and every label, and gives a
-   verdict:
-   - **Named:** "Named: Board member 3." with the odds of a wrong match and the marks that matched.
-   - **Shortlist:** "Not enough evidence to name one copy. Possible copies: ..."
-   - **Inconclusive:** when the paste doesn't point to any one copy.
-   - **Original:** "This is the original, unmarked text." when the author pastes their own text.
-     [CHECK: needs the re-vendored decoder on the site.]
+**1. The author protects a section.** They add the Leak Tracer macro to a page and paste in the
+text. Leak Tracer finds the places where the wording can change without changing the meaning: "in
+order to" or "to", "reviewed" or "examined", an optional "that". Each of these is a swap spot, and
+each one carries a mark.
 
-   Every result ends with "Evidence, not proof." It says which copy the text matches, not who sent it
-   on.
+- **Tick boxes:** each swap spot has a tick box. Unticking one keeps the author's own wording there
+  in every copy.
+- **Meter:** it says how many marks the text carries and how many copies it can tell apart. It
+  recounts straight away when a spot is unticked. For our demo memo it reads: "56 marks, tells apart
+  7,017,947 copies at 1 in 100,000, a leak needs about 40 sentences".
+- **Too short:** text that is too short to trace is refused, with the reason. If too few spots stay
+  ticked, Protect is turned off.
 
-`[CHECK: keep only if #44 and #45 ship]` **Visible by design.** Leak Tracer is off until a site admin
-turns it on (on a Leak Tracer settings page in Confluence admin), and then an author turns it on for
-one section (a checkbox in the block's Protect form). Switching it off pauses the section: readers see
-no text until it's turned back on. They see "This section is paused", the author still sees the
-original, and copies, keys and records are kept, so switching back on gives everyone the same copy as
-before. Every viewer sees a banner, always shown:
-"This copy is marked for you. Each reader sees slightly different wording, and this app records that
-your account viewed this version so a leak can be traced."
+**2. It is off until people choose to turn it on.**
 
-`[CHECK: keep once #81 and #82 are deployed]` **Data kept to a minimum.** Viewing records are one
-record per viewer and version: the account ID, the version and the time of the latest view. Nothing
-else: no names, no emails. Names are never stored. We chose not to look up viewers' names; the
-author sees account IDs.
-Viewing records and saved traces are deleted automatically after 90 days. When Atlassian reports an
-account closed, the app erases it.
+- A site admin first turns Leak Tracer on for the site, on its settings page in Confluence admin.
+- Then the author turns it on for one section, with a tick box in the Protect form or the switch at
+  the top of the Text tab.
+- Turning either switch off pauses the section. Readers see "This section is paused" and no text,
+  and the author still sees the original. Copies, keys and records are kept, so turning it back on
+  gives everyone the same copy as before.
 
-`[CHECK: keep only if #43 ships]` Only the author sees the log, and "Delete everything" removes a
-section's keys so nothing can be traced again.
+**3. Every reader gets their own copy, and is told so.** Each signed-in viewer sees a copy worded
+slightly differently, with the same meaning. A banner above the section is always shown and can't be
+hidden: "This copy is marked for you. Each reader sees slightly different wording, and this app
+records that your account viewed this version so a leak can be traced." The copy is made in server
+code for that account, and the original text never reaches the browser.
 
-`[CHECK: keep only if Rovo runs on the site after deploy]` **Leak investigator, a Rovo agent.** The author can ask Rovo
-to explain a saved trace. The agent quotes the decoder's sentences word for word, explains them in
-plain English, suggests next steps and drafts an investigation note. It never does its own maths,
-never names anyone the decoder didn't name, and says so when an action fails. Only the section's
-author can use it.
+**4. Label copies for outsiders.** For people outside Confluence, the author types a label such as
+"Board member 3" and gets that recipient's copy as plain text to email or print.
 
-### Who it's for
+- A **Copy** button copies only the marked text. The notice line is shown apart from it, so it
+  doesn't end up in the email by mistake.
+- Asking again for the same label gives back the same copy.
 
-Business teams that share sensitive text with a small, known group of outsiders: company secretaries
-sending board packs, legal teams briefing outside counsel, deal teams sharing terms with a
-counterparty, HR sharing a confidential plan with an adviser.
+**5. Trace a leak.** If text leaks, the author pastes it into the Trace tab. Leak Tracer checks it
+against every copy ever issued for that section, to every viewer and every label, and gives one of
+four verdicts:
 
-### What it claims, and what it doesn't
+- **Named:** "Named: Board member 3.", with the odds of a wrong match and the marks that matched.
+- **Shortlist:** "Not enough evidence to name one copy. Possible copies: …"
+- **Inconclusive:** the paste doesn't point to any one copy.
+- **Original:** "This is the original, unmarked text." The paste is the author's own text.
 
-We say this up front, because a tool like this is only useful if its answers can be trusted.
+Every result ends with "Evidence, not proof." A result says which copy the text matches, not who
+sent it on.
+
+**6. The author's Log tab.** `[CHECK: keep only if PR #90 is merged and deployed by 21 Dec.]`
+- **What it shows:** only the author sees the Log, which lists who was shown which copy, by account
+  ID.
+- **Delete everything:** this button asks first. It then removes the section's keys, original text,
+  swap spots, labels, viewing records and saved traces.
+- **What's kept:** only a bare record of the page, the author and when it was deleted, so the
+  section keeps its author.
+- **After deleting:** a trace says "Everything in this section was deleted, so there is nothing to
+  trace." There is no undo.
+
+**7. Data kept to a minimum.**
+- **Viewing records:** one per viewer and version: the account ID, the version and the time of the
+  latest view. Nothing else: no names, no emails.
+- **No names:** we chose not to look up viewers' names, so the author sees account IDs.
+- **Original text and keys:** they stay in Forge's secret store.
+- **Unticked swap spots:** kept only as a SHA-256 hash of the nearby words, never the words
+  themselves.
+- **Automatic deletion:** viewing records are deleted 90 days after the latest view, and saved traces
+  90 days after they were saved.
+- **Closed accounts:** when Atlassian reports an account closed, the app erases it.
+
+**8. Leak investigator, a Rovo agent.** `[CHECK: keep only if Rovo runs on the site and the #40 test
+conversations pass.]` The author can ask Rovo to explain a saved trace.
+- **What it does:** it quotes the decoder's sentences word for word, explains them in plain English,
+  suggests next steps and drafts an investigation note.
+- **What it won't do:** it never does its own maths and never names anyone the decoder didn't name.
+  It says so when an action fails, and only the section's author can use it.
+
+**Who it's for:** business teams that share sensitive text with a small, known group of outsiders.
+For example: company secretaries sending board packs, legal teams briefing outside counsel, deal teams
+sharing terms with a counterparty, or HR sharing a confidential plan with an adviser.
+
+**What it claims, and what it doesn't.** A tool like this is only useful if its answers can be
+trusted, so we say this up front.
 
 - It is for **copy-paste leaks**: text copied out of Confluence into email, chat or a document.
 - It does **not** claim to beat screenshots, retyping or rewriting. Rewording removes marks. When too
-  few are left, the trace says inconclusive or gives a shortlist, instead of guessing.
+  few are left, the trace gives a shortlist or says inconclusive, instead of guessing.
 - A short excerpt carries too few marks. As a rough guide, a section needs about 40 sentences of
   ordinary business prose to be traceable. The meter gives the exact figure for each text.
 - English only.
-- **Prior art:** EchoMark does this for email. We do it inside Confluence, rendered per reader at view
-  time, with odds attached `[CHECK: add "and an AI helper that explains the evidence" only if Rovo
-  runs on the site]`.
+- **Known gap:** whoever protects an empty block first becomes its author.
+  - **How it happens:** after the macro is added to a page, the block stays empty until someone
+    protects it. Until then, any signed-in person who opens the page can protect it first. They then
+    become its author: only they can trace it, see its Log and turn it on or off. The switches don't
+    change this.
+  - **What to do until it's fixed:** protect the section straight after adding the macro, and check
+    that it says "You are the author."
+- **Known gap:** a section whose author has left can't be traced. Nobody else can take it over yet.
+- **Prior art:** EchoMark does this for email. We do it inside Confluence, with each reader's copy
+  made at view time and odds attached.
 
 ## How we built it
 
-### The kill test came first
-
-Before building any screens, we set a test that would end the project if it failed (PLAN.md, 13 Dec).
-The demo document is a two-page board memo, 67 sentences.
+**The kill test came first.** Before building any screens, we wrote a test that would end the
+project if it failed (13 Dec). The demo document is a two-page board memo, 67 sentences long.
 
 - **Copy channels:** we sent both forms of every swap through Slack, Gmail, Google Docs and a phone
   photo read back with text recognition. **0 of 248 sentences changed.**
-- **Naming:** 0 changes in 248 can't rule out a true change rate up to about 1.2% (95% upper bound), so
-  we simulated at 1.2%. The leaker was named in **99.82%** of 100,000 runs, which gives about 99.94%
-  for naming 19 or more of 20 leaks.
+- **Naming:** 0 changes in 248 can't rule out a true change rate of up to about 1.2% (95% upper
+  bound), so we simulated at 1.2%. The leaker was named in **99.82%** of 100,000 runs. That's about
+  99.94% for naming 19 or more of 20 leaks.
 - **Innocents:** with the leaker among the candidates, **no innocent was named in 100,000 traces.**
-- **Limits:** the pass rests on that 1.2% bound. Deliberate rewording is not covered: at 5% of marks
-  changed at random, the leaker is named in 92.2% of runs, and naming 19 of 20 leaks falls to about
-  54%. That would fail our own test. Real rewording isn't tested yet (#14).
+- **Limits:** the pass rests on that 1.2% bound, and deliberate rewording is not covered. With 5% of
+  marks changed at random, the leaker is named in 92.2% of runs, and naming 19 of 20 leaks falls to
+  about 54%, which would fail our own test.
 
-### Leak routes, tested on a real site
+**Leak routes, tested on a real site.** Abdullah tried seven ways someone might get the original text
+out of Confluence, and **none of them leaked it**:
+- the REST API, page history, a second account and an anonymous visitor;
+- export to Word, which holds no block text at all;
+- export to PDF, which holds the viewer's own marked copy. Pasting that PDF text into Trace named the
+  viewer: "matched 54 of 54 marks, odds of a wrong match less than 1 in 1,000,000,000";
+- copying the block to another page, which only says "This section belongs to another page."
 
-Abdullah tried seven ways someone might get the original text out of Confluence: the REST API, page
-history, a second account, an anonymous visitor, export to Word, export to PDF, and copying the block
-to another page. [CHECK: route names for the first run (1, 2, 6, 7) are from his summary on #12.] **None of them leaked the original.** Export to Word holds
-no block text at all. Export to PDF holds the viewer's own marked copy, and pasting that PDF text into
-Trace named the viewer: "matched 54 of 54 marks, odds of a wrong match less than 1 in 1,000,000,000".
-A block copied to another page only says "This section belongs to another page." (#12, re-run on
-16 Dec with real copies.)
+**The decoder** is a TypeScript package with no Forge imports. It:
 
-### The decoder
-
-A TypeScript package with no Forge imports (`decoder/`). It:
-
-- finds **swap spots**, and locks numbers, dates, names, money and words like shall, must and not;
-- pools the swaps into four **families** (fixed phrases, two sets of synonyms, commas), so one channel
+- finds swap spots, and locks numbers, dates, names, money and words like shall, must and not;
+- pools the swaps into four families (fixed phrases, two sets of synonyms, commas), so one channel
   that pushes one way, such as dropping commas, can't wipe out all the marks;
-- builds each reader's copy from a secret **key** per section version, balanced within each family;
-- **traces** a paste by lining it up with the original sentence by sentence, reading which form each
-  spot uses, and scoring every candidate.
+- builds each reader's copy from a secret key for each section version, balanced within each family;
+- traces a paste by lining it up with the original sentence by sentence, reading which form each
+  spot uses, and scoring every candidate copy.
 
-It names a copy only when the odds of a wrong match, counted across every issued copy, are below
-1 in 100,000, the next closest copy is at least 100 times less likely, and at least 10 marks were read
-(ADR 0001). Otherwise it gives a shortlist of up to 5, or says inconclusive. It writes every sentence
-and number the app shows; the app never formats a number itself. 396 decoder tests and 41
-simulation tests pass.
+**When it names a copy:** only when all three of these hold:
+- the odds of a wrong match, counted across every issued copy, are below 1 in 100,000;
+- the next closest copy is at least 100 times less likely;
+- at least 10 marks were read.
 
-### How we built it on Forge (the technology requirement)
+Otherwise it gives a shortlist of up to 5, or says inconclusive. The decoder writes every sentence
+and number the app shows; the app never formats a number itself.
 
-Leak Tracer runs entirely on Atlassian Forge, inside Confluence:
+**On Forge.** Leak Tracer runs entirely on Atlassian Forge, inside Confluence:
 
-- **Confluence macro** (`macro` module, UI Kit, `render: native`): the protected section. The author
-  sees the text, label copies and Trace tabs; viewers see their copy.
-- **Forge function and resolver** (`@forge/resolver`): all marking and tracing runs in server code. The
-  original text, the key and the swap spots never reach the browser.
-- **Forge storage** (`@forge/kvs`, `storage:app` scope): each version's text and key are kept in the
-  **secret store**. Viewer records and labels are one key each, so two people opening the page at once
-  can't overwrite each other.
+- **Confluence macro** (UI Kit, `render: native`): the protected section, with the Text, Label
+  copies, Trace and Log tabs for the author, and the banner and their own copy for viewers.
+- **Resolver functions:** all marking and tracing run in server code. The original text, the key and
+  the swap spots never reach the browser.
+- **Forge storage:** text and keys go in the secret store. Each viewing record and label is its own
+  key, so two people opening the page at once can't overwrite each other.
 - **Forge context**, not the browser, gives the page and the viewer's account, so a viewer can't ask
   for someone else's copy.
+- **Global settings page** (`confluence:globalSettings`): the site switch.
+- **Scheduled triggers:** a daily job deletes old viewing records and saved traces. A weekly job uses
+  Forge personal data reporting to erase closed accounts.
 - **No egress:** the manifest declares no outside network access, so nothing leaves Atlassian's
   platform.
-- `[CHECK: keep once #81 and #82 are deployed]` **Scheduled triggers**: a daily job deletes viewing records
-  and saved traces after 90 days, and a weekly job uses **Forge personal data reporting**
-  (`report:personal-data`) to erase closed accounts.
-- `[CHECK: keep only if Rovo runs on the site]` **Rovo:** a `rovo:agent` module, "Leak investigator", with
-  four read-only `action` modules: list my sections, get a trace, list recent traces, list viewers.
-  Each action checks that the caller is the section's author.
+- **Rovo** `[CHECK: only if Rovo runs on the site]`: a `rovo:agent`, "Leak investigator", with four
+  read-only actions. Each action checks that the caller is the section's author.
 
-120 app tests pass on the merged app branch.
-
-### Team
-
-Two people, each with their own AI coding agents, working through GitHub issues and pull requests,
-with every change reviewed by the other person before merging.
-
-- **Ibrahim:** decoder, simulations, kill report, privacy and Rovo work, docs.
+**How we worked.** We are two people, each with our own AI coding agents. We split the work into
+GitHub issues, and the other person reviewed every pull request before it merged.
+- **Ibrahim:** the decoder, the simulations and the kill test, privacy and the Rovo agent, and the
+  docs.
 - **Abdullah:** the Forge app: the macro, storage, real copies, Trace and the screens.
 
 ## Challenges we ran into
 
-- **A sentence is a small hiding place.** Our first target was a paragraph. The maths said a paragraph
-  can't name one reader at 1 in 100,000, so on 13 Dec we moved to whole pages and made the meter
+- **A sentence is a small hiding place.** Our first target was a paragraph. The maths said a
+  paragraph can't name one reader at 1 in 100,000. So we moved to whole pages, and made the meter
   refuse short text instead of pretending.
 - **Copy channels change text.** Gmail, Google Docs and phone text recognition quietly change commas
   and quotes. We kept only swaps that came through all four channels unchanged, and split the swaps
-  into families so that one biased channel can't take out every mark.
+  into families so one biased channel can't take out every mark.
 - **Never one wrong name.** A false accusation is worse than no answer. The scoring rule makes the
-  app say "shortlist" or "inconclusive" whenever two copies come out close, and we tested it on
+  app give a shortlist or say inconclusive whenever two copies come out close, and we tested it on
   100,000 traces per setting.
-- **Forge's bundler and our decoder.** Forge couldn't load the decoder's TypeScript files directly, so
-  the app keeps a built copy of the decoder (`app/vendor/decoder`).
-- **Privacy versus tracing.** Tracing needs to know who saw which copy. We keep one record per viewer and
-  version (the account ID, the version and the time of the latest view), never store names (the
-  author sees account IDs), and delete records 90 days after the latest view. When an author's account closes, the section stays (it belongs to the company) and only
-  the author's ID is erased. [CHECK: merged 16 Dec (#81, #82); say it only once deployed.]
+- **Forge's bundler and our decoder.** Forge couldn't load the decoder's TypeScript files directly,
+  so the app keeps a built copy of the decoder.
+- **Privacy versus tracing.** Tracing needs to know who saw which copy, but not much more.
+  - **Viewing records:** we keep one per viewer and version, with no names.
+  - **Unticked spots:** we keep only hashes of the words around them, not the words.
+  - **Deletion:** viewing records and traces are deleted after 90 days, and the author can delete
+    everything.
+- **Pausing without losing anything.** Turning a section off had to hide the text from readers
+  without throwing away copies. Otherwise turning it back on would hand everyone a new copy, and old
+  leaks could no longer be traced.
 
 ## Accomplishments that we're proud of
 
 - The kill test passed at the measured rate, with **no innocent named in 100,000 traces**.
 - Copies survive Slack, Gmail, Google Docs and even a phone photo read back as text.
-- All seven leak routes we tested on a real site came back clean; a PDF export still traced to its
-  reader.
-- Every answer the app gives comes from one place, the decoder, and every one ends "Evidence, not
-  proof."
-- We wrote down what it can't do (rewording, screenshots, short excerpts) in the app and in the
-  README, not just in the fine print.
+- All seven leak routes we tested on a real site came back clean, and a PDF export still traced to
+  its reader.
+- Every answer the app gives comes from one place, the decoder, and every one ends with "Evidence,
+  not proof."
+- Readers are always told: the banner can't be hidden, and nothing is marked until both an admin and
+  the author turn it on.
+- We wrote down what it can't do, including the takeover gap, in the app and in the README, not in
+  fine print.
 
 ## What we learned
 
 - Write the test that would kill the project before building the screens.
 - A "can't tell" answer, given honestly, is a feature.
 - Telling people they are marked is the point: the deterrent works because viewers know.
+- Privacy choices are product choices. Not looking up names made the app simpler and easier to
+  trust.
 
 ## What's next
 
-- The privacy screens, if not shipped by submission: site and section switches (#45), the
-  always-shown banner (#44), the Log tab with "Delete everything" (#43).
+- Close the takeover gap, so that only the person who added the macro, or the page's owner, can
+  protect an empty block.
+- Let a page owner or site admin take over a section whose author has left.
 - A real rewrite check, to measure how much rewording a trace survives (#14).
-- Let a page owner or site admin take over a section whose author has left (today nobody can trace
-  it).
+- A full trace screen with charts of the evidence.
 - Tracing two people who splice their copies together.
-- Heavier safeguards we describe but haven't built: blocked pay and HR pages, a whistleblower check, a
-  written reason plus a second approver before a trace.
+- Heavier safeguards: blocked pay and HR pages, a whistleblower check, and a written reason plus a
+  second approver before a trace.
 
 ## Built with
 
-Atlassian Forge, Confluence, Forge UI Kit (`@forge/react`), `@forge/resolver`, `@forge/bridge`,
-`@forge/kvs` (Forge storage and secret store), TypeScript, Node.js 22, React, Vitest.
-`[CHECK: add @forge/api and Forge scheduled triggers once #81 and #82 are deployed; add Rovo only if
-it runs on the site.]`
+atlassian-forge, confluence, forge-ui-kit, forge-storage, forge-scheduled-triggers, typescript,
+node.js, react, vitest. `[CHECK: add rovo only if it runs on the site.]`
 
----
+## Try it out
+
+- `[TODO: installation link from the developer console.]`
+- `[TODO: repo link, if the repo is public. See open question 3.]`
+
+## Video
+
+`[TODO: YouTube or Vimeo link, public, under the time limit in REQUIREMENTS.md.]`
+
+## Image gallery
+
+- `[TODO: screenshot of the Protect form, with the meter and the tick boxes.]`
+- `[TODO: screenshot of two viewers' copies side by side, with the banner.]`
+- `[TODO: screenshot of a Named trace ending with "Evidence, not proof."]`
+- `[TODO: screenshot of the paused section, or of a refused short text.]`
+- `[TODO: screenshot of the Log tab, if #90 is on the site.]`
 
 ## Testing instructions for judges
-
-`[CHECK: rewrite against the final deployed app; the README's install steps still have TODOs for #42,
-#43 and #45.]`
 
 **You need:** a Confluence Cloud site, and a second Atlassian account invited to it, so you can see a
 second reader's copy.
 
-1. Install Leak Tracer from the installation link: [CHECK: link not made yet].
-2. Edit a Confluence page and insert the **Leak Tracer block** macro.
-3. Paste a long text: about 40 sentences of ordinary business prose or more. A two-page demo memo is
-   in the repo at `sim/fixtures/demo-memo.txt` [CHECK: if the repo is private, paste the memo here or
-   attach it]. Click **Check this text**: you see the meter and the swap spots. Click **Protect this
-   section**. A short paragraph is refused, with the reason, for example: "This text is too short to
-   mark (1 sentence, 17 words; the minimum checked is 5 sentences and 100 words). As a rough guide, a
-   section needs about 40 sentences of ordinary prose before a leak of it can be traced." [CHECK:
-   this wording needs the re-vendored decoder.]
-4. **Per-viewer copies:** open the page as your second account. You see your own copy and "This copy
-   is marked for you." It differs from the author's text in a few words.
-5. **Trace:** as the author, open the **Trace** tab, paste the second account's copy and click
-   **Trace**. It names that account, shown as its account ID, and ends with "Evidence, not
-   proof."
-6. **Label copies:** open **Label copies**, type `Board member 3` and click **Make copy**. Paste that
-   copy into **Trace**: it names "Board member 3".
-7. **Not your copy:** paste the original text into **Trace**: "This is the original, unmarked
-   text." Unrelated text names nobody. [CHECK: the "original" verdict needs the re-vendored decoder
-   and Abdullah's `VERDICT_RANK` fix.]
-8. **Export to PDF:** as the second account, export the page to PDF, copy its text and paste it into
-   **Trace** as the author. It names the second account.
-9. `[CHECK: only if Rovo runs on the site]` Open Rovo, pick **Leak investigator**, and ask "Explain my last
-   trace."
+1. Install Leak Tracer from the installation link. `[TODO: link]`
+2. In Confluence settings, open **Leak Tracer** and tick **Leak Tracer on for this site**.
+3. Edit a page, insert the **Leak Tracer block** macro and publish. Protect the section straight
+   away: the first person to protect an empty block becomes its author.
+4. Paste about 40 sentences of ordinary business prose or more `[TODO: attach the demo memo, or link
+   sim/fixtures/demo-memo.txt if the repo is public]`. Click **Check this text** to see the meter
+   and the swap spots, untick any you like, tick **Leak Tracer on for this section**, and click
+   **Protect this section**. The block should say "You are the author."
+5. **Per-viewer copies:** open the page as your second account. You see the banner and your own copy,
+   which differs from the author's text in a few words.
+6. **Trace:** as the author, open **Trace**, paste the second account's copy and click **Trace**. It
+   names that account by account ID and ends with "Evidence, not proof."
+7. **Label copies:** open **Label copies**, type `Board member 3`, click **Make copy**, then **Copy**.
+   Paste it into **Trace**: it names "Board member 3".
+8. **Not a copy:** paste the original text into **Trace**: "This is the original, unmarked text."
+9. **Pause:** untick **Leak Tracer on for this section** at the top of the Text tab. The second account now sees "This
+   section is paused." Turn it back on: they get the same copy as before.
+10. **Log:** `[CHECK: only if #90 is on the site]` open **Log** to see who was shown which copy. Try
+    **Delete everything** only on a test section; there is no undo.
+11. **Rovo:** `[CHECK: only if Rovo runs on the site]` open Rovo, pick **Leak investigator**, and ask
+    "Explain my last trace."
+
+=== PASTE ===
 
 ---
 
-## Open questions for Ibrahim
+## What's left before pasting
 
-1. **Category:** Business Teams, as PLAN.md says. Still right, or would Specialized Industries (legal,
-   finance) fit the board-pack story better?
-2. **Figures settled:** this draft and the README (#62, 7335ce9) both quote the merged kill report
-   (56 marks; 99.82%, about 99.94% for 19 of 20; 92.2% and about 54% at 5%). Nothing to decide.
-3. **Privacy blocks:** if #43, #44 and #45 aren't on the site by 21 Dec, the "Visible by design" block
-   comes out of "What it does" and the switches and banner can't appear in the video. Is that the
-   right call, given the wording rule?
-4. **Names:** settled (Abdullah agreed on #87): "We chose not to look up viewers' names; the author
-   sees account IDs." Nothing to decide.
-5. **Screenshots:** which ones do you want in the gallery? I suggest four: the meter, two viewers'
-   copies side by side, a Named trace, a refused short text.
-6. **Repo link:** public repo URL in "Try it out", or not? (See REQUIREMENTS.md, question 4.)
-7. **Team section:** are you both happy with the one-line roles above, and do you want your names or
-   GitHub handles on the page?
+**From the video day (20 Dec)**
+1. `[TODO]` Video link: upload it as public or unlisted, and check it's under the time limit.
+2. `[TODO]` Four or five screenshots for the gallery, taken from the recording session.
+3. `[TODO]` Installation link from the developer console. Check it installs on a fresh site.
+4. `[TODO]` Demo memo for judges: attach it, or link it if the repo is public.
+
+**Depends on merges and deploys**
+5. `[CHECK]` PR #90 (Log tab, Delete everything): merged and deployed? If not, delete block 6 in
+   "What it does", the Log gallery shot and testing step 10.
+6. `[CHECK]` Rovo: does it run on the site, and did the #40 conversations pass? If not, delete block
+   8, the Rovo line in "On Forge", step 11 and the Best Agents bonus.
+7. `[CHECK]` Version 3.0.0 on the site includes #85, #86, #88 and #89 (banner, Copy, tick boxes,
+   switches). Abdullah said the site runs 3.0.0, but check each one on the site before recording.
+
+**Open questions for Ibrahim**
+1. **Category:** Apps for Business Teams, or Specialized Industries (legal, finance)?
+2. **Team:** names or GitHub handles on the page, and are the one-line roles right?
+3. **Repo:** public link in "Try it out", or not? (REQUIREMENTS.md, question 4.)
