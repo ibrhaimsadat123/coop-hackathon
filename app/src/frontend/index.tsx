@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import ForgeReconciler, {
   Button,
   Checkbox,
+  Frame,
   Heading,
   Label,
   SectionMessage,
@@ -286,7 +287,8 @@ function AuthorView({ original, onSaved }: { original: string; onSaved: () => vo
         <LabelPanel />
       </TabPanel>
       <TabPanel>
-        <TracePanel />
+        {/* The trace screen (#46), a Custom UI resource. Its calls go to the "trace" resolver. */}
+        <Frame resource="trace-screen" />
       </TabPanel>
       <TabPanel>
         <LogPanel onDeleted={onSaved} />
@@ -428,7 +430,11 @@ function LabelPanel() {
   );
 }
 
-/** Author only: paste a leaked text and see whose copy it is. Shows the decoder's strings as they are. */
+/**
+ * The old Trace tab, from before the trace screen (#46). Kept until the Frame is confirmed on the
+ * site, so going back is one line: put <TracePanel /> back in the Trace tab.
+ * Author only: paste a leaked text and see whose copy it is. Shows the decoder's strings as they are.
+ */
 function TracePanel() {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);

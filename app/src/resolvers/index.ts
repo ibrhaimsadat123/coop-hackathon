@@ -2,7 +2,7 @@ import Resolver from "@forge/resolver";
 import api, { route } from "@forge/api";
 import { kvs, WhereConditions } from "@forge/kvs";
 import { CallerContext } from "../logic";
-import { Store, checkText, getOverview, getView, issueLabel, protect, traceBlock } from "../blocks";
+import { Store, checkText, getOverview, getView, issueLabel, protect, traceBlock, traceForScreen } from "../blocks";
 import { deleteEverything, getLog } from "../log";
 import { getSiteSwitch, getSwitches, hasAdminOperation, setSectionSwitch, setSiteSwitch } from "../switches";
 
@@ -66,6 +66,13 @@ resolver.define("protectBlock", async (req) => {
 resolver.define("traceBlock", async (req) => {
   const context = req.context as ResolverContext;
   return traceBlock(store, callerFrom(context), context.localId, req.payload);
+});
+
+// The trace screen (#46), shown in the Trace tab through a Frame. The Frame runs inside the macro, so
+// Forge fills in the same localId, account and page as for the other tabs; the browser sends only { pasted }.
+resolver.define("trace", async (req) => {
+  const context = req.context as ResolverContext;
+  return traceForScreen(store, callerFrom(context), context.localId, req.payload);
 });
 
 resolver.define("issueLabel", async (req) => {

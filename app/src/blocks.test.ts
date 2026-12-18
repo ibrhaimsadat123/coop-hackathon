@@ -18,6 +18,7 @@ import {
   listViewers,
   protect,
   traceBlock,
+  traceForScreen,
 } from "./blocks";
 import { BlockRecord, CallerContext, LABEL_NOTICE, VIEWER_BANNER } from "./logic";
 import { copyToClipboard } from "./frontend/clipboard";
@@ -990,5 +991,57 @@ describe("trace with the decoder at da12aa5", () => {
     const response = await traceBlock(store, author, LOCAL, { text: copy });
     if (!response.ok || !response.result) throw new Error("expected a result");
     expect(response.result.kind).toBe("named");
+  });
+});
+
+describe("traceForScreen, the trace screen's resolver (#46)", () => {
+  beforeEach(async () => {
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO }, fixedKey);
+  });
+
+  it("returns the decoder's result, the copies compared by account ID or label, and the paste's length", async () => {
+    const omerCopy = await viewerCopy(omer);
+    await viewerCopy(sara);
+    expect(await issueLabel(store, author, LOCAL, { label: "Board pack" })).toMatchObject({ ok: true });
+    const response = await traceForScreen(store, author, LOCAL, { pasted: omerCopy });
+    if ("error" in response) throw new Error(response.error);
+    expect(Object.keys(response).sort()).toEqual(["copies", "pastedCharacters", "result"]);
+    expect(response.result.verdict).toBe("named");
+    expect(response.result.candidates[0].name).toBe(omer.accountId);
+    expect(response.result.text.disclaimer).toBe("Evidence, not proof.");
+    expect([...response.copies].sort()).toEqual([omer.accountId, sara.accountId, "Board pack"].sort());
+    expect(response.pastedCharacters).toBeGreaterThan(0);
+    expect(response.pastedCharacters).toBeLessThanOrEqual(omerCopy.length);
+  });
+
+  it("gives the same verdict as the Trace tab and saves the trace the same way", async () => {
+    const saraCopy = await viewerCopy(sara);
+    await viewerCopy(omer);
+    const screen = await traceForScreen(store, author, LOCAL, { pasted: saraCopy });
+    const tab = await traceBlock(store, author, LOCAL, { text: saraCopy });
+    if ("error" in screen || !tab.ok || !tab.result) throw new Error("expected results");
+    expect(screen.result.text.verdict).toBe(tab.result.verdict);
+    expect(await store.listByPrefix(keys.tracesPrefix(LOCAL))).toHaveLength(2);
+  });
+
+  it("never returns the original, the key or the slots", async () => {
+    const copy = await viewerCopy(omer);
+    const json = JSON.stringify(await traceForScreen(store, author, LOCAL, { pasted: copy }));
+    const key64 = store.secret.get(keys.key(LOCAL, 1)) as string;
+    expect(json).not.toContain(key64);
+    expect(json).not.toContain(MEMO.slice(0, 200));
+    expect(json).not.toContain("Alder Components");
+    expect(json).not.toContain('"forms"');
+    expect(json).not.toContain('"start"');
+  });
+
+  it("answers { error } for anyone but the author, an empty paste, or nothing to trace against", async () => {
+    expect(await traceForScreen(store, author, LOCAL, { pasted: MEMO })).toEqual({ error: expect.stringContaining("No copies") });
+    const copy = await viewerCopy(omer);
+    expect(await traceForScreen(store, omer, LOCAL, { pasted: copy })).toEqual({ error: "Only the author can trace this section." });
+    expect(await traceForScreen(store, anon, LOCAL, { pasted: copy })).toEqual({ error: expect.any(String) });
+    expect(await traceForScreen(store, author, undefined, { pasted: copy })).toEqual({ error: expect.any(String) });
+    expect(await traceForScreen(store, author, LOCAL, { pasted: "  " })).toEqual({ error: expect.any(String) });
+    expect(await traceForScreen(store, author, LOCAL, { text: copy })).toEqual({ error: expect.any(String) });
   });
 });
