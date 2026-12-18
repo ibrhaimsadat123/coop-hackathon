@@ -145,6 +145,26 @@ describe("Delete everything (#43)", () => {
     expect(record.currentVersion).toBeUndefined();
   });
 
+  it("leaves no key under block:<id> but the bare record, including the shared key and half-saved pieces", async () => {
+    await busySection();
+    const prefix = keys.record(LOCAL);
+    // The section was shared, so its shared key is there before the delete.
+    expect(store.plain.get(`${prefix}:shared`)).toBe(true);
+    // Leftovers a failed write could leave: a Protect that stopped before the record (version 3),
+    // and a saved trace whose value does not read back.
+    await store.setSecret(keys.text(LOCAL, 3), "half-saved text");
+    await store.setSecret(keys.key(LOCAL, 3), "half-saved key");
+    await store.set(keys.slots(LOCAL, 3), []);
+    await store.set(keys.trace(LOCAL, "2026-12-01T00:00:00.000Z", "broken-trace"), { nonsense: true });
+    await store.setSecret(keys.tracePasted(LOCAL, "broken-trace"), "pasted");
+
+    expect(await deleteEverything(store, author, LOCAL, { confirm: true })).toEqual({ ok: true });
+
+    const underBlock = [...store.plain.keys(), ...store.secret.keys()].filter((k) => k === prefix || k.startsWith(`${prefix}:`));
+    expect(underBlock).toEqual([prefix]);
+    expect(store.plain.get(prefix)).toMatchObject({ deletedAt: expect.any(String) });
+  });
+
   it("a trace afterwards says there is nothing to trace", async () => {
     const leaked = await busySection();
     expect(await deleteEverything(store, author, LOCAL, { confirm: true })).toEqual({ ok: true });

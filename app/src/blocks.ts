@@ -149,16 +149,16 @@ function parseExcluded(value: unknown): { ok: true; ids: Set<number> } | { ok: f
   return { ok: true, ids: new Set(value as number[]) };
 }
 
-/**
- * When the author changes the text of a protected section, the spots they unticked last time start
- * unticked again. A spot counts as the same when its wording and the words around it are unchanged.
- * Only used when the browser sends no list (the first check of the new text).
- */
 /** SHA-256 (hex) of a spot's preview context, so unticked spots can be matched without storing text. */
 function contextHash(text: string, slot: Slot): string {
   return createHash("sha256").update(preview(text, slot).context).digest("hex");
 }
 
+/**
+ * When the author changes the text of a protected section, the spots they unticked last time start
+ * unticked again. A spot counts as the same when its wording and the words around it are unchanged.
+ * Only used when the browser sends no list (the first check of the new text).
+ */
 async function carriedOver(store: Store, localId: string, block: BlockRecord | undefined, text: string, slots: Slot[]): Promise<Set<number>> {
   const out = new Set<number>();
   const n = block?.currentVersion;
@@ -616,8 +616,10 @@ export async function traceBlock(
 
   const traceId = randomUUID();
   const time = new Date().toISOString();
-  await store.setSecret(keys.tracePasted(localId, traceId), pasted);
+  // Record first, pasted text second. Secrets cannot be listed, so a pasted text with no record
+  // pointing at it could never be found again by Delete everything or the 90-day clean-up.
   await store.set<SavedTrace>(keys.trace(localId, time, traceId), { traceId, time, candidates: candidatesUsed });
+  await store.setSecret(keys.tracePasted(localId, traceId), pasted);
 
   if (!best) {
     const message =

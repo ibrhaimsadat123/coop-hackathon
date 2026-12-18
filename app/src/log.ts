@@ -95,7 +95,8 @@ export async function getLog(store: Store, ctx: CallerContext, localId: string |
 /**
  * "Delete everything" (#43, PLAN.md "Rules"): for every version, the key, the original text, the swap
  * spots and the save date; every label and its hand-outs; every viewing record; every saved trace and
- * its pasted text. Keys go first, so even a delete that stops halfway leaves no copy that can be rebuilt.
+ * its pasted text; the shared-section key; and any other key under `block:<id>:`. Keys go first, so
+ * even a delete that stops halfway leaves no copy that can be rebuilt.
  *
  * The block record is kept without a version, holding only the page, the author and when it was
  * deleted. So the author can protect the section again, nobody else can take it over, and a trace
@@ -112,7 +113,9 @@ export async function deleteEverything(
   if ((payload as { confirm?: unknown } | undefined)?.confirm !== true) return { ok: false, reason: DELETE_CONFIRM_NEEDED };
   const { block } = found;
   const id = found.localId;
-  const versions = block.currentVersion!;
+  // One past the current version too: a Protect that stopped before writing the record leaves that
+  // version's pieces behind, and the record does not point at them.
+  const versions = (block.currentVersion ?? 0) + 1;
 
   try {
     for (let n = 1; n <= versions; n++) await store.deleteSecret(keys.key(id, n));
@@ -123,11 +126,16 @@ export async function deleteEverything(
       for (const { key } of await store.listByPrefix(keys.labelsPrefix(id, n))) await store.delete(key);
     }
     for (const { key } of await store.listByPrefix(keys.viewersPrefix(id))) await store.delete(key);
-    for (const t of await savedTraces(store, id)) {
-      await store.deleteSecret(keys.tracePasted(id, t.traceId));
-      await store.delete(keys.trace(id, t.time, t.traceId));
+    // Every saved trace, including any whose value does not read back cleanly. The trace id is the
+    // last part of the key.
+    for (const { key } of await store.listByPrefix(keys.tracesPrefix(id))) {
+      await store.deleteSecret(keys.tracePasted(id, key.slice(key.lastIndexOf(":") + 1)));
+      await store.delete(key);
     }
     await store.delete(sharedKey(id));
+    // Last, every other key under this section, so nothing a later change adds is left behind.
+    // The record itself, `block:<id>`, has no ":" after the id, so it is not in this list.
+    for (const { key } of await store.listByPrefix(`${keys.record(id)}:`)) await store.delete(key);
   } catch (e) {
     // The record still points at the versions, so clicking again picks up where this stopped.
     console.error("delete everything stopped partway", e);
