@@ -202,12 +202,11 @@ When at least one family is usable (4 or more slots), `codeword` never returns t
 
 `trace` rebuilds every candidate's code with the same `codeword()` that `render` uses, so the two can never drift apart.
 
-**Names in trace strings (decided 13 Dec 2026).** The author sees names, never raw ids. The Forge
-server builds `candidates` at trace time:
+**Names in trace strings (decided 13 Dec 2026, changed 17 Dec 2026 to match the app).** A viewer's
+name is never looked up or stored. We chose not to look up viewers' names; the author sees account
+IDs. The Forge server builds `candidates` at trace time:
 - for a label, `name` is the label as the author typed it;
-- for a viewer, `name` is the account's display name, looked up then and never stored (ADR 0002:
-  only account ids are stored);
-- if a lookup fails, use "a viewer whose account can't be looked up".
+- for a viewer, `name` is the account ID (ADR 0002: only account IDs are stored).
 
 `trace` matches on `id` and writes `name` in its strings. An empty name shows as "(no name)". Two
 candidates with the same name are numbered in the strings ("Alex (1)", "Alex (2)").
@@ -226,7 +225,7 @@ leaker at 1 in 100,000.
 - `text.matchesOriginal`: one line (`MATCHES_ORIGINAL`) when every mark read matches the original but too few were read to call it the original; null otherwise
 - `unjudged` and `text.unjudged`: candidates with no marks read from the paste are not listed; the string is "N viewers can't be judged from this paste." (null when none)
 - slot counts: in the block, found in the paste, and set aside as missing
-- for each candidate: candidate id, display name, matched, found, and the odds of a wrong match
+- for each candidate: candidate id, name (a label, or an account ID for a viewer), matched, found, and the odds of a wrong match
 - the gap to the runner-up
 - how much more text is needed
 - **ready-made strings** ("matched 14 of 16 marks", "about 1 in 50,000")
