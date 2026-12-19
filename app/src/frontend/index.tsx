@@ -21,6 +21,7 @@ import type { Check, View } from "../logic";
 import { copyToClipboard } from "./clipboard";
 import type { CheckResult, LabelResponse, Overview, TraceResponse, TraceView } from "../blocks";
 import type { Switches } from "../switches";
+import type { LogView } from "../log";
 
 // The browser sends nothing about who it is or which page it is on.
 // The resolver decides, from Forge's own context, what this viewer gets.
@@ -269,6 +270,7 @@ function AuthorView({ original, onSaved }: { original: string; onSaved: () => vo
         <Tab>Text</Tab>
         <Tab>Label copies</Tab>
         <Tab>Trace</Tab>
+        <Tab>Log</Tab>
       </TabList>
       <TabPanel>
         <Stack space="space.100">
@@ -285,6 +287,9 @@ function AuthorView({ original, onSaved }: { original: string; onSaved: () => vo
       </TabPanel>
       <TabPanel>
         <TracePanel />
+      </TabPanel>
+      <TabPanel>
+        <LogPanel onDeleted={onSaved} />
       </TabPanel>
     </Tabs>
   );
@@ -502,6 +507,104 @@ function TraceResultView({ result }: { result: TraceView }) {
   );
 }
 
+/** Author only (#43): every copy handed out, every viewer, every saved trace, and Delete everything. */
+function LogPanel({ onDeleted }: { onDeleted: () => void }) {
+  const [log, setLog] = useState<LogView | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    invoke("getLog")
+      .then((result) => setLog(result as LogView))
+      .catch(() => setLog({ ok: false, reason: "Could not load the log." }));
+  }, []);
+
+  const runDelete = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const result = (await invoke("deleteEverything", { confirm: true })) as { ok: true } | { ok: false; reason: string };
+      if (result.ok) onDeleted();
+      else setError(result.reason);
+    } catch {
+      setError("Could not delete. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!log) return <Spinner label="Loading the log" />;
+  if (!log.ok) {
+    return (
+      <SectionMessage appearance="error">
+        <Text>{log.reason}</Text>
+      </SectionMessage>
+    );
+  }
+  return (
+    <Stack space="space.100">
+      <SectionMessage appearance="information">
+        <Text>{log.retention}</Text>
+      </SectionMessage>
+
+      <Heading as="h4">{`Label copies handed out (${log.copies.length})`}</Heading>
+      {log.copies.length === 0 ? (
+        <Text>No label copies yet.</Text>
+      ) : (
+        log.copies.map((c) => (
+          <Text key={`${c.version}:${c.label}`}>{`${c.label} (version ${c.version}): ${c.handedOut.join("; ")}`}</Text>
+        ))
+      )}
+
+      <Heading as="h4">{`Viewers (${log.viewers.length})`}</Heading>
+      {log.viewers.length === 0 ? (
+        <Text>Nobody has seen a copy yet.</Text>
+      ) : (
+        log.viewers.map((v) => (
+          <Text key={`${v.accountId}@${v.version}`}>{`${v.accountId}: version ${v.version}, last seen ${v.lastSeen}`}</Text>
+        ))
+      )}
+
+      <Heading as="h4">{`Saved traces (${log.traces.length})`}</Heading>
+      {log.traces.length === 0 ? (
+        <Text>No traces yet.</Text>
+      ) : (
+        log.traces.map((t, i) => (
+          <Text key={i}>{`${t.time}: checked against ${t.copiesChecked} ${t.copiesChecked === 1 ? "copy" : "copies"}`}</Text>
+        ))
+      )}
+
+      <Heading as="h4">Delete everything</Heading>
+      {!confirming ? (
+        <Button appearance="danger" onClick={() => setConfirming(true)} isDisabled={busy}>
+          Delete everything
+        </Button>
+      ) : (
+        <Stack space="space.100">
+          <SectionMessage appearance="warning">
+            <Text>
+              This deletes the text, the keys of every version, all label copies, the viewing records and the saved
+              traces. After that, no copy of any version can be traced. It cannot be undone.
+            </Text>
+          </SectionMessage>
+          <Button appearance="danger" onClick={runDelete} isDisabled={busy}>
+            Yes, delete everything
+          </Button>
+          <Button appearance="subtle" onClick={() => setConfirming(false)} isDisabled={busy}>
+            Cancel
+          </Button>
+        </Stack>
+      )}
+      {error && (
+        <SectionMessage appearance="error">
+          <Text>{error}</Text>
+        </SectionMessage>
+      )}
+    </Stack>
+  );
+}
+
 function App() {
   const [view, setView] = useState<View | null>(null);
   const [failed, setFailed] = useState(false);
@@ -529,7 +632,16 @@ function App() {
       // A switch is off (#45): a plain message, no text.
       return <Text>{view.message}</Text>;
     case "empty":
-      return <ProtectForm onSaved={load} />;
+      return view.deletedAt ? (
+        <Stack space="space.100">
+          <SectionMessage appearance="information">
+            <Text>{`You deleted everything in this section on ${view.deletedAt}. Paste a text to protect it again.`}</Text>
+          </SectionMessage>
+          <ProtectForm onSaved={load} />
+        </Stack>
+      ) : (
+        <ProtectForm onSaved={load} />
+      );
     case "author":
       return <AuthorView original={view.original} onSaved={load} />;
     case "viewer":

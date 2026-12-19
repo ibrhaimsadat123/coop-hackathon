@@ -33,6 +33,11 @@ export interface BlockRecord {
   createdAt: string;
   /** The author's switch for this section (#45). Missing means off: Leak Tracer is off by default. */
   sectionOn?: boolean;
+  /**
+   * Set by "Delete everything" (#43), ISO. The record is kept, without currentVersion, so the author
+   * can protect the section again and a trace can say there is nothing left to trace.
+   */
+  deletedAt?: string;
 }
 
 /** Facts about the caller, taken only from the resolver's own context, never from the browser. */
@@ -43,7 +48,8 @@ export interface CallerContext {
 
 export type View =
   | { state: "anonymous" }
-  | { state: "empty" }
+  /** deletedAt: when the author used "Delete everything" (#43), shown to the author only. */
+  | { state: "empty"; deletedAt?: string }
   | { state: "wrong-page" }
   | { state: "unavailable" }
   /** A switch is off (#45): no copy, nothing logged, only this plain message. */

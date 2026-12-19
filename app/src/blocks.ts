@@ -149,16 +149,16 @@ function parseExcluded(value: unknown): { ok: true; ids: Set<number> } | { ok: f
   return { ok: true, ids: new Set(value as number[]) };
 }
 
-/**
- * When the author changes the text of a protected section, the spots they unticked last time start
- * unticked again. A spot counts as the same when its wording and the words around it are unchanged.
- * Only used when the browser sends no list (the first check of the new text).
- */
 /** SHA-256 (hex) of a spot's preview context, so unticked spots can be matched without storing text. */
 function contextHash(text: string, slot: Slot): string {
   return createHash("sha256").update(preview(text, slot).context).digest("hex");
 }
 
+/**
+ * When the author changes the text of a protected section, the spots they unticked last time start
+ * unticked again. A spot counts as the same when its wording and the words around it are unchanged.
+ * Only used when the browser sends no list (the first check of the new text).
+ */
 async function carriedOver(store: Store, localId: string, block: BlockRecord | undefined, text: string, slots: Slot[]): Promise<Set<number>> {
   const out = new Set<number>();
   const n = block?.currentVersion;
@@ -333,6 +333,10 @@ export async function getView(store: Store, ctx: CallerContext, localId: string 
 
   const block = await store.get<BlockRecord>(keys.record(localId));
   const role = decideRole(block, ctx);
+  // #43: after "Delete everything" the author starts again with an empty section, and is told why.
+  if (role === "empty" && block?.deletedAt && ctx.accountId === block.authorAccountId) {
+    return { state: "empty", deletedAt: formatVersionDate(block.deletedAt) };
+  }
   if (role !== "author" && role !== "viewer") return { state: role };
 
   const n = block!.currentVersion!;
@@ -532,6 +536,9 @@ export function formatVersionDate(iso: string): string {
   return `${d.getUTCDate()} ${months[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${hh}:${mm} UTC`;
 }
 
+/** #43: what a trace says once the author has used "Delete everything". */
+export const NOTHING_TO_TRACE = "Everything in this section was deleted, so there is nothing to trace.";
+
 /** Longest paste accepted for a trace: a leak may carry more around it than the block itself. */
 export const MAX_PASTE_LENGTH = 50_000;
 
@@ -594,6 +601,9 @@ export async function traceBlock(
   if (!localId) return { ok: false, reason: "This section has no id yet. Reload the page." };
   const block = await store.get<BlockRecord>(keys.record(localId));
   if (block?.authorLeft) return { ok: false, reason: AUTHOR_LEFT };
+  if (block?.deletedAt && block.currentVersion === undefined && ctx.accountId === block.authorAccountId) {
+    return { ok: false, reason: NOTHING_TO_TRACE };
+  }
   if (decideRole(block, ctx) !== "author") return { ok: false, reason: "Only the author can trace this section." };
 
   const pasted = (payload as { text?: unknown } | undefined)?.text;
@@ -606,8 +616,10 @@ export async function traceBlock(
 
   const traceId = randomUUID();
   const time = new Date().toISOString();
-  await store.setSecret(keys.tracePasted(localId, traceId), pasted);
+  // Record first, pasted text second. Secrets cannot be listed, so a pasted text with no record
+  // pointing at it could never be found again by Delete everything or the 90-day clean-up.
   await store.set<SavedTrace>(keys.trace(localId, time, traceId), { traceId, time, candidates: candidatesUsed });
+  await store.setSecret(keys.tracePasted(localId, traceId), pasted);
 
   if (!best) {
     const message =
