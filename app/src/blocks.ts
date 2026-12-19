@@ -728,7 +728,9 @@ export async function traceVersions(
     try {
       const key = new Uint8Array(Buffer.from(key64, "base64"));
       const result = trace(text, slots, pasted, key, blockVersionId(localId, n), candidates, { candidateCount });
-      if (!best || stronger(result, best.result)) best = { version: n, result, copies: [...names.values()] };
+      // Versions go oldest to newest, and a later version wins a tie. So when no version does better
+      // than another (a paste that matches nothing), the result and copies are the newest version's.
+      if (!best || !stronger(best.result, result)) best = { version: n, result, copies: [...names.values()] };
     } catch (e) {
       // A re-run skips a failing version quietly, as the first run did, so a saved trace stays readable.
       if (only) continue;

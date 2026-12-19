@@ -1035,6 +1035,25 @@ describe("traceForScreen, the trace screen's resolver (#46)", () => {
     expect(json).not.toContain('"start"');
   });
 
+  it("when a paste matches no version, shows the newest version's copies, not the oldest's", async () => {
+    // Version 1: a viewer and a label. Version 2: only a new label, as on the test site ("Frame test").
+    await viewerCopy(omer);
+    expect(await issueLabel(store, author, LOCAL, { label: "Board pack" })).toMatchObject({ ok: true });
+    await protect(store, author, LOCAL, { sectionOn: true, text: MEMO.replace("Recommendation", "Our recommendation") }, fixedKey);
+    expect(await issueLabel(store, author, LOCAL, { label: "Frame test" })).toMatchObject({ ok: true });
+
+    const unrelated = "A sentence that appears in no version of this section at all.";
+    const screen = await traceForScreen(store, author, LOCAL, { pasted: unrelated });
+    if ("error" in screen) throw new Error(screen.error);
+    expect(screen.result.verdict).toBe("inconclusive");
+    expect(screen.copies).toEqual(["Frame test"]);
+
+    // The Trace tab picks the same version.
+    const tab = await traceBlock(store, author, LOCAL, { text: unrelated });
+    if (!tab.ok || !tab.result) throw new Error("expected a result");
+    expect(tab.result.version).toBe(2);
+  });
+
   it("answers { error } for anyone but the author, an empty paste, or nothing to trace against", async () => {
     expect(await traceForScreen(store, author, LOCAL, { pasted: MEMO })).toEqual({ error: expect.stringContaining("No copies") });
     const copy = await viewerCopy(omer);
