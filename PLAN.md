@@ -198,7 +198,8 @@ candidateIdForLabel(label): CandidateId                      // the one way to b
 capacity(text, slots, candidateCount): CapacityReport
 codeword(key, candidateId, blockVersionId, slots): Codeword  // balanced per family
 render(text, slots, codeword): string                        // the marked copy, notice line not included
-trace(text, slots, pasted, key, blockVersionId, candidates: Candidate[]): TraceResult
+trace(text, slots, pasted, key, blockVersionId, candidates: Candidate[], options?: { candidateCount?: number }): TraceResult
+                                                             // pass the same number you give capacity(): "more sentences" then matches the meter
 ```
 
 **Slots are stored, never recomputed.** `findSlots` proposes slots once. The author unticks any slot
@@ -207,14 +208,17 @@ Every later call to `capacity`, `codeword`, `render` and `trace` gets that same 
 `findSlots` again with a changed rule list would move slots between families, and old copies could
 no longer be traced. An unticked slot is simply left out of the list.
 
+`index.ts` also exports the strings `ORIGINAL_VERDICT` and `MATCHES_ORIGINAL`, and `nearCopies(slots, codewords: Map<CandidateId, Codeword>, within = 2)`, which lists pairs of candidates whose copies differ in `within` or fewer usable-family slots (not used by the app before 21 Dec).
+
+When at least one family is usable (4 or more slots), `codeword` never returns the original text itself: if a draw equals it, it draws again from the same key stream, so trace still rebuilds every copy from the key alone. When no family is usable, `codeword` throws instead of returning a copy; capacity already refuses that text, so no copy is ever issued for it.
+
 `trace` rebuilds every candidate's code with the same `codeword()` that `render` uses, so the two can never drift apart.
 
-**Names in trace strings (decided 13 Dec 2026).** The author sees names, never raw ids. The Forge
-server builds `candidates` at trace time:
+**Names in trace strings (decided 13 Dec 2026, changed 17 Dec 2026 to match the app).** A viewer's
+name is never looked up or stored. We chose not to look up viewers' names; the author sees account
+IDs. The Forge server builds `candidates` at trace time:
 - for a label, `name` is the label as the author typed it;
-- for a viewer, `name` is the account's display name, looked up then and never stored (ADR 0002:
-  only account ids are stored);
-- if a lookup fails, use "a viewer whose account can't be looked up".
+- for a viewer, `name` is the account ID (ADR 0002: only account IDs are stored).
 
 `trace` matches on `id` and writes `name` in its strings. An empty name shows as "(no name)". Two
 candidates with the same name are numbered in the strings ("Alex (1)", "Alex (2)").
@@ -229,9 +233,11 @@ leaker at 1 in 100,000.
 
 **TraceResult** is the only source of numbers. It holds:
 
-- `verdict`: `named` | `shortlist` | `inconclusive`
+- `verdict`: `named` | `shortlist` | `inconclusive` | `original` (the paste is the author's own unmarked text: verdict text "This is the original, unmarked text.", no candidates listed; given when the whole original is pasted, or when the original, scored as an extra pseudo-candidate, would be Named under the usual rule)
+- `text.matchesOriginal`: one line (`MATCHES_ORIGINAL`) when every mark read matches the original but too few were read to call it the original; null otherwise
+- `unjudged` and `text.unjudged`: candidates with no marks read from the paste are not listed; the string is "N viewers can't be judged from this paste." (null when none)
 - slot counts: in the block, found in the paste, and set aside as missing
-- for each candidate: candidate id, display name, matched, found, and the odds of a wrong match
+- for each candidate: candidate id, name (a label, or an account ID for a viewer), matched, found, and the odds of a wrong match
 - the gap to the runner-up
 - how much more text is needed
 - **ready-made strings** ("matched 14 of 16 marks", "about 1 in 50,000")

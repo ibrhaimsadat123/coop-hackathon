@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { capacity, looksEnglish, MIN_SENTENCES, MIN_WORDS } from '../src/capacity.js';
+import { capacity, looksEnglish, MIN_SENTENCES, MIN_WORDS, ROUGH_GUIDE } from '../src/capacity.js';
 import { codeword, usableFamilies } from '../src/codeword.js';
 import { align } from '../src/align.js';
 import { render } from '../src/render.js';
@@ -45,7 +45,7 @@ describe('capacity on the two-page demo document', () => {
     expect(usable).toBe(4);
     const raw = memoSlots.length; // every slot findSlots proposes, in families of 4 or more
     const r = capacity(memo, memoSlots, 5);
-    expect(r.usableMarks).toBeLessThan(raw);
+    expect(r.usableMarks).toBeLessThanOrEqual(raw);
     // the same count align gives on the clean text
     expect(r.usableMarks).toBe(align(memo, memoSlots, memo).filter((x) => x !== null).length);
     // the memo twice over: every context now occurs twice, so nothing can be read back
@@ -92,7 +92,7 @@ describe('capacity on the two-page demo document', () => {
     expect(refuse.refused).toMatch(/Too few marks/);
     expect(refuse.text.warning).toBe(refuse.refused);
     expect(refuse.leakSentencesNeeded).toBeNull();
-    expect(refuse.text.meter).toMatch(/^54 marks, tells apart [\d,]+ copies at 1 in 100,000, even a leak of the whole text is not enough$/);
+    expect(refuse.text.meter).toMatch(/^56 marks, tells apart [\d,]+ copies at 1 in 100,000, even a leak of the whole text is not enough$/);
   });
 
   it('uses the real families and the same odds code as trace', () => {
@@ -106,7 +106,7 @@ describe('capacity on the two-page demo document', () => {
     const m = r.copiesDistinguishable;
     expect(leakNeeded(fams, r.sentences, m)).not.toBeNull();
     expect(leakNeeded(fams, r.sentences, m + 1)).toBeNull();
-    expect(m).toBeLessThan(1e6); // the one-family model said 26 million; four real families allow about 550,000
+    expect(m).toBeLessThan(1e7); // the one-family model said 26 million; four real families allow about 7 million at 56 marks
   });
 });
 
@@ -238,6 +238,33 @@ describe('capacity refuses', () => {
     expect(capacity(memo, memoSlots, 0).candidateCount).toBe(1);
     expect(capacity(memo, memoSlots, 5.9).candidateCount).toBe(5);
     for (const bad of [-1, NaN, Infinity]) expect(() => capacity(memo, memoSlots, bad)).toThrow(RangeError);
+  });
+});
+
+describe('capacity refusal guidance', () => {
+  it('gives the rough guide and the actual and minimum counts for short text', () => {
+    const r = capacity('The team has a plan. We will share it.', [], 5);
+    expect(r.refused).toContain(ROUGH_GUIDE);
+    expect(r.refused).toContain(`2 sentences, 9 words; the minimum checked is ${MIN_SENTENCES} sentences and ${MIN_WORDS} words`);
+  });
+
+  it('gives the rough guide and the slot threshold when every family is too small', () => {
+    const r = capacity(memo, firstOfEach(memoSlots, 3), 5);
+    expect(r.refused).toContain(ROUGH_GUIDE);
+    expect(r.refused).toContain('Every family of swaps has fewer than 4 slots');
+  });
+
+  it('gives the rough guide when there are no readable marks', () => {
+    const twice = `${memo}\n${memo}`;
+    const r = capacity(twice, findSlots(twice), 5);
+    expect(r.refused).toContain(ROUGH_GUIDE);
+    expect(r.refused).toContain('No amount of this text can name one copy: it has no readable marks.');
+  });
+
+  it('gives the rough guide and the mark and copy counts when there are too few marks', () => {
+    const r = capacity(memo, memoSlots, 1_000_000_000);
+    expect(r.refused).toContain(ROUGH_GUIDE);
+    expect(r.refused).toContain('56 readable marks cannot name one of 1,000,000,000 copies at 1 in 100,000');
   });
 });
 
