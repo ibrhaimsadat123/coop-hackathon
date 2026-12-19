@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { stateLabel, stepsFor, survivorsOf, toneOf, verdictNotes, verdictWords, type Word } from './state.js';
 import { STEP_COUNT, T, WAIT_FOR_RESULT_AT, ringProgress, stepState, stepTick } from './timeline.js';
+import { isForge } from './api.js';
 import type { TraceResponse } from './types.js';
 
 export type Status = 'idle' | 'scanning' | 'done' | 'error';
@@ -107,7 +108,8 @@ export function Stage(props: StageProps) {
               <div className="copies">
                 <div className="copies-head">
                   <span className="mono">[ Copies ]</span>
-                  <span className="mono">Demo viewers</span>
+                  {/* Only the demo build uses synthetic viewers; on the site they are real copies. */}
+                  <span className="mono">{isForge ? 'Viewers' : 'Demo viewers'}</span>
                 </div>
                 <ul aria-label="Copies compared">
                   {copies.map((name) => (
