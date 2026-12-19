@@ -108,8 +108,8 @@ export function Stage(props: StageProps) {
               <div className="copies">
                 <div className="copies-head">
                   <span className="mono">[ Copies ]</span>
-                  {/* Only the demo build uses synthetic viewers. On the site the list holds viewers and labels, so it says Copies. */}
-                  <span className="mono">{isForge ? 'Copies' : 'Demo viewers'}</span>
+                  {/* Demo build only: its viewers are synthetic. On the site "[ Copies ]" says it all. */}
+                  {!isForge && <span className="mono">Demo viewers</span>}
                 </div>
                 <ul aria-label="Copies compared">
                   {copies.map((name) => (
