@@ -1,12 +1,14 @@
-# Devpost write-up: Leak Tracer (draft 3, 18 Dec 2026)
+# Devpost write-up: Leak Tracer (draft 4, 19 Dec 2026)
 
 Sources:
-- PLAN.md and the README follow-up (PR #92, stacked on #62).
-- The kill report (da12aa5).
-- PR #36, approved. Its branch `abdullah/13-real-copies` has #85, #86, #88 and #89 merged in, and the
-  development site runs it as version 3.0.0.
-- PR #90 (Log tab and Delete everything), approved, not merged yet.
-- Abdullah's #12 re-run (16 Dec).
+- PLAN.md (with #87, merged 19 Dec) and the README follow-up (PR #92, stacked on #62).
+- The kill report (`docs/kill-report.md` at 048993b). **Every number in this text is from the kill
+  report**, except the 90 days, which is the 14 Dec decision (#52, #54), as in the video script.
+- The merged app: `abdullah/13-real-copies` at 146b185, with #85, #86, #88 and #89, plus #90 (Log tab
+  and Delete everything) and #91 (the trace screen in the Trace tab), both merged 19 Dec. It still has
+  to reach `main` (PR #36).
+- The development site runs 4.3.0 (commit 9bc18a7, before #90). The deploy of the merged app is #93.
+- Abdullah's #12 re-run (16 Dec), and his test of #91 on the site (19 Dec).
 
 **How to use this file**
 
@@ -86,27 +88,29 @@ code for that account, and the original text never reaches the browser.
   doesn't end up in the email by mistake.
 - Asking again for the same label gives back the same copy.
 
-**5. Trace a leak.** If text leaks, the author pastes it into the Trace tab. Leak Tracer checks it
-against every copy ever issued for that section, to every viewer and every label, and gives one of
-four verdicts:
+**5. Trace a leak.** If text leaks, the author pastes it into the trace screen in the Trace tab.
+Leak Tracer checks it against every copy ever issued for that section, to every viewer and every
+label. The screen shows the real steps of the check as it runs, then one of four verdicts:
 
-- **Named:** "Named: Board member 3.", with the odds of a wrong match and the marks that matched.
+- **Named:** "Named: Board member 3. The odds of a wrong match are …", with the decoder's own odds.
 - **Shortlist:** "Not enough evidence to name one copy. Possible copies: …"
 - **Inconclusive:** the paste doesn't point to any one copy.
 - **Original:** "This is the original, unmarked text." The paste is the author's own text.
 
-Every result ends with "Evidence, not proof." A result says which copy the text matches, not who
-sent it on.
+Under the verdict, **How we know** lists the decoder's evidence and, for each copy, the marks that
+matched and the odds of a wrong match. Every result ends with "Evidence, not proof." A result says
+which copy the text matches, not who sent it on.
 
-**6. The author's Log tab.** `[CHECK: keep only if PR #90 is merged and deployed by 21 Dec.]`
-- **What it shows:** only the author sees the Log, which lists who was shown which copy, by account
-  ID.
-- **Delete everything:** this button asks first. It then removes the section's keys, original text,
-  swap spots, labels, viewing records and saved traces.
+**6. The author's Log tab.** `[CHECK: #90 is merged; keep this block only if the deploy in #93 is on the site by 21 Dec.]`
+- **What it shows:** only the author sees the Log. It lists every label copy and each time it was
+  handed out, every viewer by account ID with the version and their latest view, and every saved
+  trace. It also says "Viewing records and saved traces are deleted after 90 days."
+- **Delete everything:** this button asks first. It then removes the keys of every version first,
+  then the original text, swap spots, labels, viewing records and saved traces.
 - **What's kept:** only a bare record of the page, the author and when it was deleted, so the
   section keeps its author.
-- **After deleting:** a trace says "Everything in this section was deleted, so there is nothing to
-  trace." There is no undo.
+- **After deleting:** the section says "You deleted everything in this section on …. Paste a text to
+  protect it again." No copy of any version can be traced any more. There is no undo.
 
 **7. Data kept to a minimum.**
 - **Viewing records:** one per viewer and version: the account ID, the version and the time of the
@@ -115,7 +119,7 @@ sent it on.
 - **Original text and keys:** they stay in Forge's secret store.
 - **Unticked swap spots:** kept only as a SHA-256 hash of the nearby words, never the words
   themselves.
-- **Automatic deletion:** viewing records are deleted 90 days after the latest view, and saved traces
+- **Deleted after 90 days:** viewing records are deleted 90 days after the latest view, and saved traces
   90 days after they were saved.
 - **Closed accounts:** when Atlassian reports an account closed, the app erases it.
 
@@ -170,7 +174,7 @@ out of Confluence, and **none of them leaked it**:
 - the REST API, page history, a second account and an anonymous visitor;
 - export to Word, which holds no block text at all;
 - export to PDF, which holds the viewer's own marked copy. Pasting that PDF text into Trace named the
-  viewer: "matched 54 of 54 marks, odds of a wrong match less than 1 in 1,000,000,000";
+  viewer;
 - copying the block to another page, which only says "This section belongs to another page."
 
 **The decoder** is a TypeScript package with no Forge imports. It:
@@ -182,18 +186,18 @@ out of Confluence, and **none of them leaked it**:
 - traces a paste by lining it up with the original sentence by sentence, reading which form each
   spot uses, and scoring every candidate copy.
 
-**When it names a copy:** only when all three of these hold:
-- the odds of a wrong match, counted across every issued copy, are below 1 in 100,000;
-- the next closest copy is at least 100 times less likely;
-- at least 10 marks were read.
-
-Otherwise it gives a shortlist of up to 5, or says inconclusive. The decoder writes every sentence
-and number the app shows; the app never formats a number itself.
+**When it names a copy:** only when the odds of a wrong match, counted across every issued copy,
+are below 1 in 100,000, the next closest copy is far less likely, and enough marks were read.
+Otherwise it gives a short shortlist, or says inconclusive. The decoder writes every sentence and
+number in a trace result and in the meter; the app shows them as they are.
 
 **On Forge.** Leak Tracer runs entirely on Atlassian Forge, inside Confluence:
 
 - **Confluence macro** (UI Kit, `render: native`): the protected section, with the Text, Label
   copies, Trace and Log tabs for the author, and the banner and their own copy for viewers.
+- **Custom UI:** the trace screen (React), shown in the Trace tab through a UI Kit `Frame`. It sends
+  only the pasted text to a `trace` resolver and shows the decoder's result as it is. No decoder code
+  is in the browser bundle.
 - **Resolver functions:** all marking and tracing run in server code. The original text, the key and
   the swap spots never reach the browser.
 - **Forge storage:** text and keys go in the secret store. Each viewing record and label is its own
@@ -210,11 +214,12 @@ and number the app shows; the app never formats a number itself.
 
 **How we worked.** We are two people, each with our own AI coding agents. We split the work into
 GitHub issues, and the other person reviewed every pull request before it merged.
-- **Ibrahim Sadat (ibrhaimsadat123):** the decoder, the simulations and the kill test, the 90-day
-  deletion and personal data reporting, the Rovo agent, and the docs.
+- **Ibrahim Sadat (ibrhaimsadat123):** the decoder, the simulations and the kill test, the trace
+  screen's design and build, the 90-day deletion and personal data reporting, the Rovo agent, and
+  the docs.
 - **Abdullah Habib (abdullahhabibb):** the Forge app: the macro, real copies and Trace in
-  Confluence, the banner, Copy button, tick boxes, switches and Log tab, and the leak-route tests on
-  a real site.
+  Confluence, the banner, Copy button, tick boxes, switches and Log tab, putting the trace screen in
+  the Trace tab, and the leak-route tests on a real site.
 
 ## Challenges we ran into
 
@@ -265,15 +270,15 @@ GitHub issues, and the other person reviewed every pull request before it merged
   protect an empty block.
 - Let a page owner or site admin take over a section whose author has left.
 - A real rewrite check, to measure how much rewording a trace survives (#14).
-- A full trace screen with charts of the evidence.
+- Charts of the evidence on the trace screen.
 - Tracing two people who splice their copies together.
 - Heavier safeguards: blocked pay and HR pages, a whistleblower check, and a written reason plus a
   second approver before a trace.
 
 ## Built with
 
-atlassian-forge, confluence, forge-ui-kit, forge-storage, forge-scheduled-triggers, typescript,
-node.js, react, vitest. `[CHECK: add rovo only if it runs on the site.]`
+atlassian-forge, confluence, forge-ui-kit, forge-custom-ui, forge-storage, forge-scheduled-triggers,
+typescript, node.js, react, vite, vitest. `[CHECK: add rovo only if it runs on the site.]`
 
 ## Try it out
 
@@ -288,9 +293,9 @@ node.js, react, vitest. `[CHECK: add rovo only if it runs on the site.]`
 
 - `[TODO: screenshot of the Protect form, with the meter and the tick boxes.]`
 - `[TODO: screenshot of two viewers' copies side by side, with the banner.]`
-- `[TODO: screenshot of a Named trace ending with "Evidence, not proof."]`
+- `[TODO: screenshot of the trace screen with a Named verdict, "How we know" open, ending with "Evidence, not proof."]`
 - `[TODO: screenshot of the paused section, or of a refused short text.]`
-- `[TODO: screenshot of the Log tab, if #90 is on the site.]`
+- `[TODO: screenshot of the Log tab, once #93 is deployed.]`
 
 ## Testing instructions for judges
 
@@ -307,14 +312,15 @@ second reader's copy.
    **Protect this section**. The block should say "You are the author."
 5. **Per-viewer copies:** open the page as your second account. You see the banner and your own copy,
    which differs from the author's text in a few words.
-6. **Trace:** as the author, open **Trace**, paste the second account's copy and click **Trace**. It
-   names that account by account ID and ends with "Evidence, not proof."
+6. **Trace:** as the author, open **Trace**, paste the second account's copy and click **Trace**.
+   After a short scan (press Esc to skip it), it names that account by account ID and ends with
+   "Evidence, not proof." Open **How we know** to see the marks that matched.
 7. **Label copies:** open **Label copies**, type `Board member 3`, click **Make copy**, then **Copy**.
    Paste it into **Trace**: it names "Board member 3".
 8. **Not a copy:** paste the original text into **Trace**: "This is the original, unmarked text."
 9. **Pause:** untick **Leak Tracer on for this section** at the top of the Text tab. The second account now sees "This
    section is paused." Turn it back on: they get the same copy as before.
-10. **Log:** `[CHECK: only if #90 is on the site]` open **Log** to see who was shown which copy. Try
+10. **Log:** `[CHECK: only if #93 is deployed]` open **Log** to see who was shown which copy. Try
     **Delete everything** only on a test section; there is no undo.
 11. **Rovo:** `[CHECK: only if Rovo runs on the site]` open Rovo, pick **Leak investigator**, and ask
     "Explain my last trace."
@@ -332,12 +338,13 @@ second reader's copy.
 4. `[TODO]` Demo memo for judges: attach it, or link it if the repo is public.
 
 **Depends on merges and deploys**
-5. `[CHECK]` PR #90 (Log tab, Delete everything): merged and deployed? If not, delete block 6 in
-   "What it does", the Log gallery shot and testing step 10.
+5. `[CHECK]` #93: the merged app (146b185 or later, with #90 and #91) is deployed. If the Log tab
+   isn't on the site by 21 Dec, delete block 6 in "What it does", the Log gallery shot and testing
+   step 10. If the trace screen doesn't show in the Trace tab, change block 5 and step 6 back to
+   the plain Trace tab.
 6. `[CHECK]` Rovo: does it run on the site, and did the #40 conversations pass? If not, delete block
    8, the Rovo line in "On Forge", step 11 and the Best Agents bonus.
-7. `[CHECK]` Version 3.0.0 on the site includes #85, #86, #88 and #89 (banner, Copy, tick boxes,
-   switches). Abdullah said the site runs 3.0.0, but check each one on the site before recording.
+7. `[CHECK]` PRs #29 and #36 merged into `main`, so the repo shows the app that the text describes.
 
 **Settled**
 - Category: Apps for Business Teams.

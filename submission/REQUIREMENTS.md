@@ -94,10 +94,10 @@ One submission can win at most one grand prize and one bonus prize.
 
 **Best Agents** requires "a Forge app that uses the rovo:agent module, the rovo:agentConnector module,
 or apps with reusable rovo:skill rovo:action that other agents can invoke as tools". Our `rovo:agent`
-and four `action` modules (PRs #83 and #84) were merged into `abdullah/13-real-copies` on 16 Dec, but
-are **not deployed yet**. The app on the site today has only a macro and a function. After deploying,
-Abdullah will check whether Rovo runs on his site at all (it's a Confluence Standard trial). The video
-is planned to work without Rovo.
+and four `action` modules (PRs #83 and #84) were merged into `abdullah/13-real-copies` on 16 Dec, so
+they are in the manifest of the build on the site (4.3.0, 19 Dec). **Not checked yet:** whether Rovo
+runs on his site at all (it's a Confluence Standard trial), and the #40 test conversations. The
+video is planned to work without Rovo. (Updated 19 Dec.)
 
 We qualify for no other bonus: no `rovo:mcp` module, no Teamwork Graph, not on the Marketplace.
 

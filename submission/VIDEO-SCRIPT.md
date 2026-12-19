@@ -1,7 +1,8 @@
-# Video script: Leak Tracer for Codegeist 2026 (draft 3, 18 Dec 2026)
+# Video script: Leak Tracer for Codegeist 2026 (draft 4, 19 Dec 2026)
 
-Matches `submission/WRITEUP.md` (draft 3) and the app as it is now: version 3.0.0 on the development
-site, built from `abdullah/13-real-copies` with #85, #86, #88 and #89 merged in.
+Matches `submission/WRITEUP.md` (draft 4) and the merged app: `abdullah/13-real-copies` at 146b185,
+with #85, #86, #88, #89, #90 (Log tab) and #91 (the trace screen in the Trace tab). The site runs
+4.3.0 (9bc18a7, which has the trace screen but not the Log tab). The deploy of the merged app is #93.
 The shot-by-shot recording checklist is `submission/SHOT-LIST.md`.
 
 **Limit:** the rules say "less than five (5) minutes". Our target is **under 3:00**. The core cut is
@@ -12,7 +13,7 @@ copyrighted music without permission. So: no music, or music we own, and no Slac
 logos on screen.
 
 **[CHECK] marks** shots that depend on work not yet on the site:
-- **#90 (Log tab, Delete everything):** approved, not merged.
+- **#90 (Log tab, Delete everything):** merged 19 Dec, not deployed yet (#93).
 - **Rovo:** has to run on the site and pass the #40 test conversations.
 
 The core cut works without both. If either isn't on the site on recording day, leave its shot out;
@@ -29,10 +30,10 @@ editing except captions and the cards listed below.
 | Site switch and section switch | Shot 3 | 3.0.0 (#89) |
 | Always-shown banner, and each viewer's own copy | Shot 4 | 3.0.0 (#85) |
 | Label copies, with the Copy button and the notice kept apart | Shot 5 | 3.0.0 (#86) |
-| Trace naming a label and a viewer's account ID | Shots 7, 8 | 3.0.0 (#36) |
+| Trace naming a label and a viewer's account ID, on the trace screen | Shots 7, 8 | 4.3.0 (#36, #91) |
 | Short text refused | Shot 9 | 3.0.0 (#36, #76) |
 | Pause and turn back on, same copy | Shot 10 | 3.0.0 (#89) |
-| Log tab and Delete everything | Shot 11a `[CHECK]` | Only if #90 is deployed |
+| Log tab and Delete everything | Shot 11a `[CHECK]` | Only once #93 is deployed |
 | Rovo Leak investigator | Shot R `[CHECK]` | Only if Rovo runs and passes #40 |
 
 `[CHECK]` Before recording, run through shots 2 to 10 once on the site off camera, and cross out
@@ -71,7 +72,7 @@ Read speed is about 150 words a minute. Times are rough; fit the cuts to the rea
 | 4 | 0:43–1:01 | Split screen: **Viewer A** and **Viewer B**, same page. Hold on the banner. Editing adds highlights on the words that really differ. | "Every reader gets their own copy: same meaning, slightly different words. And a banner tells every reader their copy is marked. It's a visible deterrent that viewers are told about. It makes leaking risky, and catches the word-for-word leak." | 39 |
 | 5 | 1:01–1:13 | **Author**, **Label copies** tab: type "Board member 3", click **Make copy**, then **Copy**. Hold on the notice line shown apart from the text. | "For people outside Confluence, the author types a label and copies that person's own copy to send. The notice sits outside the text." | 23 |
 | 6 | 1:13–1:23 | Plain text editor: the Board member 3 copy pasted in, as if it leaked. Caption: the kill report's line, quoted exactly. | "Copying keeps the marks. We sent every swap through email, chat, online documents and a phone photo, and none of 248 sentences changed." | 23 |
-| 7 | 1:23–1:41 | **Author**, **Trace** tab: paste the leak, click **Trace**. Hold on the verdict line, the odds, the matched marks and "Evidence, not proof." | "Say that copy leaks. The author pastes it into Trace. Leak Tracer checks it against every copy ever issued, and names Board member 3, with the odds of a wrong match. Every result says: evidence, not proof." | 37 |
+| 7 | 1:23–1:41 | **Author**, **Trace** tab (the trace screen): paste the leak, click **Trace**, let the short scan run. Hold on the verdict line with its odds and "Evidence, not proof.", then click **[ How we know ]** for the marks that matched. | "Say that copy leaks. The author pastes it into Trace. Leak Tracer checks it against every copy ever issued, and names Board member 3, with the odds of a wrong match. Every result says: evidence, not proof." | 37 |
 | 8 | 1:41–1:50 | **Author**, **Trace** tab: paste Viewer A's copy, click **Trace**. It names Viewer A's account ID. | "Readers inside Confluence trace back to their account. We never look up names, only account IDs." | 16 |
 | 9 | 1:50–2:04 | **Author**, the spare block: paste one short paragraph, click **Check this text**. Hold on the refusal. Then a caption card: "Reworded? Inconclusive or a shortlist. Never a guess." | "It's honest about its limits. A short excerpt can't name anyone, so short text is refused. Rewording removes marks, and then the trace says inconclusive or gives a shortlist. It never guesses." | 32 |
 | 10 | 2:04–2:19 | **Author** unticks **Leak Tracer on for this section**. **Viewer A** reloads: "This section is paused". Author ticks it again; Viewer A reloads and gets the same copy. | "Switch it off and the section is paused for readers. Switch it back on and everyone gets the same copy as before, so nothing is lost." | 26 |
@@ -108,12 +109,12 @@ Add each one **only if it works on the site on recording day (20 Dec)**.
 
 ### Shot 11a. Log tab and Delete everything (after shot 10): about 0:16, 39 words
 
-`[CHECK: only if PR #90 is merged and deployed.]` Record it last, on a spare section, because it
+`[CHECK: only once #93 is deployed (#90 is merged).]` Record it last, on a spare section, because it
 destroys that section's data.
 
 | On screen | Voice-over |
 | --- | --- |
-| **Author**, **Log** tab: the list of copies handed out, by account ID and label. Then **Delete everything**, the confirmation, and the app's message afterwards. Then the **Trace** tab: "Everything in this section was deleted, so there is nothing to trace." | "Only the author sees the log. Viewing records and saved traces delete themselves after 90 days, and one button deletes everything. After that, nothing can be traced. It's a visible deterrent that viewers are told about, not hidden tracking." |
+| **Author**, **Log** tab: the list of copies handed out, by account ID and label, and "Viewing records and saved traces are deleted after 90 days." Then **Delete everything**, the warning, **Yes, delete everything**, and the section's message afterwards: "You deleted everything in this section on …. Paste a text to protect it again." (The tabs are gone after deleting, so there is no Trace to show.) | "Only the author sees the log. Viewing records and saved traces delete themselves after 90 days, and one button deletes everything. After that, nothing can be traced. It's a visible deterrent that viewers are told about, not hidden tracking." |
 
 ### Shot R. Rovo "Leak investigator" (after shot 8): about 0:14, 35 words
 

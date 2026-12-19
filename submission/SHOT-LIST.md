@@ -1,4 +1,4 @@
-# Shot list: Leak Tracer video (draft 3, 18 Dec 2026)
+# Shot list: Leak Tracer video (draft 4, 19 Dec 2026)
 
 For recording day, 20 Dec. It goes with `submission/VIDEO-SCRIPT.md` (draft 3): same shot numbers,
 same voice. It replaces `docs/video-shot-list.md` on PR #69, which follows the older script.
@@ -6,8 +6,16 @@ same voice. It replaces `docs/video-shot-list.md` on PR #69, which follows the o
 **Rule (#49):** everything in the "Read from the app" column must come from the screen, never typed.
 Editing adds only the title card, captions, the EchoMark card and the highlights in shot 4.
 
-**[CHECK]** marks a shot that depends on #90 (Log tab, Delete everything) or on Rovo. Record it only
-if that works on the site that day.
+**[CHECK]** marks a shot that depends on the deploy in #93 (the Log tab from #90, and the trace screen
+from #91, both merged 19 Dec) or on Rovo. Record it only if that works on the site that day.
+
+**The Trace tab is now the trace screen (#91).** It shows the banner with "Readers of this section see
+this banner.", then "Trace a leak" and the paste box. After **Trace** it runs a short scan of the real
+steps (Esc skips it), then the verdict. The per-copy marks and odds are under **[ How we know ]**,
+which is closed until clicked.
+
+"After #93" in the Needs column means the merged app (146b185 or later) is deployed. The site's 4.3.0
+(9bc18a7) has the trace screen but not the Log tab.
 
 ## Accounts
 
@@ -28,15 +36,15 @@ if that works on the site that day.
 | 4 | Same page; **Viewer A** and **Viewer B** side by side | Hold on the banner, then the text. | Banner: "This copy is marked for you. Each reader sees slightly different wording, and this app records that your account viewed this version so a leak can be traced." Both copies. Highlights only on words that really differ. | 3.0.0 (#85) |
 | 5 | **Label copies** tab; **Author** | Type "Board member 3", click **Make copy**, then **Copy**. | The copy, and the notice line shown apart from it: "This copy is individually marked for its recipient". | 3.0.0 (#86) |
 | 6 | Plain text editor, no brand visible | Paste the Board member 3 copy. | The pasted text. The "0 of 248" caption quotes `docs/kill-report.md` exactly. | None |
-| 7 | **Trace** tab; **Author** | Paste the leak, click **Trace**. | "Named: Board member 3." line, the odds, the matched marks, "Evidence, not proof." | 3.0.0 |
-| 8 | **Trace** tab; **Author** | Paste Viewer A's copy, click **Trace**. | The verdict naming Viewer A's account ID. | 3.0.0 |
+| 7 | **Trace** tab (trace screen); **Author** | Paste the leak, click **Trace**, let the scan run. Click **[ How we know ]**. | "Named: Board member 3. The odds of a wrong match are …" (the decoder's own odds), the table of copies with Marks and Odds of a wrong match, "Evidence, not proof." | 4.3.0 (#91) |
+| 8 | **Trace** tab (trace screen); **Author** | Paste Viewer A's copy, click **Trace**. | The verdict naming Viewer A's account ID. | 4.3.0 (#91) |
 | 9 | Spare block, Text tab; **Author** | Paste one short paragraph, click **Check this text**. | The refusal and its reason. The "Reworded?" caption is editing only. | 3.0.0 (#76) |
 | 10 | The block, **Author**; the page, **Viewer A** | Author unticks **Leak Tracer on for this section**; Viewer A reloads. Author ticks it again; Viewer A reloads. | "This section is paused" for Viewer A, then the same copy as before. Check one swapped sentence matches. | 3.0.0 (#89) |
 | 11 | Caption card | The EchoMark line. | Nothing from the app. | None |
 | 12 | The page, **Viewer A**; then the end card | Hold on the banner, cut to the end card. | The banner. | 3.0.0 |
-| 11a | **Log** tab on a spare section; **Author** | Show the log, click **Delete everything**, confirm, then trace anything in **Trace**. | The log rows, the confirmation, the app's message, and "Everything in this section was deleted, so there is nothing to trace." | `[CHECK: #90 merged and deployed]` |
+| 11a | **Log** tab on a spare section; **Author** | Show the log and the 90-day line, click **Delete everything**, read the warning, click **Yes, delete everything**. | The log rows, "Viewing records and saved traces are deleted after 90 days.", the warning ("… After that, no copy of any version can be traced. It cannot be undone."), then the section's message: "You deleted everything in this section on …. Paste a text to protect it again." The tabs are gone after this, so there is no Trace to film. | `[CHECK: after #93]` |
 | R | Rovo chat, "Leak investigator"; **Author** | Ask "Explain my last trace on the board pack." Cut the waiting. | The reply, which must quote shot 7's verdict line word for word. | `[CHECK: Rovo runs on the site and the #40 conversations pass]` |
-| P | PDF export, **Viewer A**; **Trace**, **Author** | Export the page to PDF, copy its text, trace it. | The verdict naming Viewer A's account ID. | 3.0.0 (#12 re-run) |
+| P | PDF export, **Viewer A**; **Trace**, **Author** | Export the page to PDF, copy its text, trace it. | The verdict naming Viewer A's account ID. | 4.3.0 (#12 re-run) |
 
 ## Recording order
 
