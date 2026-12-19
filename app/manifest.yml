@@ -99,6 +99,10 @@ resources:
     path: src/frontend/index.tsx
   - key: settings
     path: src/frontend/settings.tsx
+  # #46: the trace screen, a Custom UI shown in the Trace tab through a UI Kit Frame. Build it first:
+  # npm --prefix trace-screen-ui ci && npm --prefix trace-screen-ui run build
+  - key: trace-screen
+    path: trace-screen-ui/dist
 permissions:
   scopes:
     - storage:app

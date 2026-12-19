@@ -9,6 +9,7 @@
 
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { candidateIdForLabel, capacity, codeword, findSlots, render, trace, type Candidate, type CandidateId, type Slot, type TraceResult } from "../vendor/decoder/dist/index.js";
+import { normalize } from "../vendor/decoder/dist/normalize.js";
 import {
   AUTHOR_LEFT,
   BlockRecord,
@@ -597,6 +598,51 @@ export async function traceBlock(
   localId: string | undefined,
   payload: unknown,
 ): Promise<TraceResponse> {
+  const run = await runTrace(store, ctx, localId, (payload as { text?: unknown } | undefined)?.text);
+  if (!run.ok) return run;
+  if (!run.best) return { ok: true, traceId: run.traceId, result: null, message: run.message };
+  return { ok: true, traceId: run.traceId, message: null, result: await toTraceView(store, run.localId, run.best) };
+}
+
+/** What the trace screen (#46) gets: the decoder's own result, the copies compared and the paste's length. */
+export type TraceScreenResponse =
+  | { error: string }
+  | {
+      result: TraceResult;
+      /** The name of every copy the result was compared against: a label as typed, or an account ID. Never a looked-up name. */
+      copies: string[];
+      /** Characters in the paste after the decoder's normalise step. */
+      pastedCharacters: number;
+    };
+
+/**
+ * The trace screen's one call (#46): the same checks, trace and saved trace as traceBlock, but the
+ * decoder's TraceResult as it is. The payload is { pasted }.
+ */
+export async function traceForScreen(
+  store: Store,
+  ctx: CallerContext,
+  localId: string | undefined,
+  payload: unknown,
+): Promise<TraceScreenResponse> {
+  const pasted = (payload as { pasted?: unknown } | undefined)?.pasted;
+  const run = await runTrace(store, ctx, localId, pasted);
+  if (!run.ok) return { error: run.reason };
+  if (!run.best) return { error: run.message };
+  return { result: run.best.result, copies: run.best.copies, pastedCharacters: normalize(pasted as string).length };
+}
+
+/** Who may trace, the paste check, the trace itself and the saved trace: shared by traceBlock and traceForScreen. */
+async function runTrace(
+  store: Store,
+  ctx: CallerContext,
+  localId: string | undefined,
+  pasted: unknown,
+): Promise<
+  | { ok: false; reason: string }
+  | { ok: true; localId: string; traceId: string; best: TracedVersion; message: null }
+  | { ok: true; localId: string; traceId: string; best: null; message: string }
+> {
   if (!ctx.accountId) return { ok: false, reason: "Sign in to trace." };
   if (!localId) return { ok: false, reason: "This section has no id yet. Reload the page." };
   const block = await store.get<BlockRecord>(keys.record(localId));
@@ -606,7 +652,6 @@ export async function traceBlock(
   }
   if (decideRole(block, ctx) !== "author") return { ok: false, reason: "Only the author can trace this section." };
 
-  const pasted = (payload as { text?: unknown } | undefined)?.text;
   if (typeof pasted !== "string" || pasted.trim() === "") return { ok: false, reason: "Paste the leaked text to trace." };
   if (pasted.length > MAX_PASTE_LENGTH) {
     return { ok: false, reason: `Keep the pasted text to ${MAX_PASTE_LENGTH.toLocaleString("en-US")} characters or fewer.` };
@@ -626,9 +671,16 @@ export async function traceBlock(
       candidatesUsed.length === 0
         ? "No copies of this section have been shown to anyone yet, so there is nobody to trace against."
         : "This text could not be traced.";
-    return { ok: true, traceId, result: null, message };
+    return { ok: true, localId, traceId, best: null, message };
   }
-  return { ok: true, traceId, message: null, result: await toTraceView(store, localId, best) };
+  return { ok: true, localId, traceId, best, message: null };
+}
+
+/** The strongest version's result, and the names of the copies of that version it was compared against. */
+export interface TracedVersion {
+  version: number;
+  result: TraceResult;
+  copies: string[];
 }
 
 export async function traceVersions(
@@ -637,12 +689,12 @@ export async function traceVersions(
   currentVersion: number,
   pasted: string,
   only?: SavedTrace["candidates"],
-): Promise<{ best: { version: number; result: TraceResult } | null; candidatesUsed: SavedTrace["candidates"] }> {
+): Promise<{ best: TracedVersion | null; candidatesUsed: SavedTrace["candidates"] }> {
   const viewers = only ? [] : await listViewers(store, localId);
   const block = await store.get<BlockRecord>(keys.record(localId));
   const expectedAudience = block?.expectedAudience ?? DEFAULT_EXPECTED_AUDIENCE;
   const candidatesUsed: SavedTrace["candidates"] = [];
-  let best: { version: number; result: TraceResult } | null = null;
+  let best: TracedVersion | null = null;
 
   for (let n = 1; n <= currentVersion; n++) {
     const saved = only?.find((entry) => entry.version === n);
@@ -676,7 +728,9 @@ export async function traceVersions(
     try {
       const key = new Uint8Array(Buffer.from(key64, "base64"));
       const result = trace(text, slots, pasted, key, blockVersionId(localId, n), candidates, { candidateCount });
-      if (!best || stronger(result, best.result)) best = { version: n, result };
+      // Versions go oldest to newest, and a later version wins a tie. So when no version does better
+      // than another (a paste that matches nothing), the result and copies are the newest version's.
+      if (!best || !stronger(best.result, result)) best = { version: n, result, copies: [...names.values()] };
     } catch (e) {
       // A re-run skips a failing version quietly, as the first run did, so a saved trace stays readable.
       if (only) continue;
