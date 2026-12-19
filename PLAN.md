@@ -163,7 +163,8 @@ Teamwork Graph "viewed page" data.
   - Off by default: a site admin turns it on, then each author turns it on per section. Nothing is
     marked or logged until both are on.
   - The banner above every marked section is always shown (see "Screens").
-  - Per view, we store only the account ID, the block version and the time. Nothing else about the viewer.
+  - We store one record per viewer and block version: the account ID, the version and the time of the
+    latest view (#54). Nothing else about the viewer.
   - Viewing records (from the view) and saved traces (from when saved) delete themselves after 90
     days, plus "Delete everything".
   - Stored account IDs are reported through Forge's personal data reporting and deleted when an
