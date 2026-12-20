@@ -26,43 +26,49 @@ figure before anything is marked.
 ## What is built and what is planned
 
 This is a hackathon project in progress. "Planned" means not built yet; the issue number says where
-the work is.
+the work is. "Merged into PR #36's branch" means merged into `abdullah/13-real-copies`, the app
+branch. PR #36 is approved and is how the app reaches `main`. The development site runs that branch
+as version 3.0.0.
 
 | Part | State |
 | --- | --- |
 | Decoder: swap spots, one copy per reader, trace with odds, capacity meter (`decoder/`) | Built and tested. |
 | Kill simulations and the 4-channel copy test (`sim/`, `docs/kill-report.md`) | Built. Report merged (#16, PR #35). |
 | Trace wording: the "original" verdict, the "can't be judged" line, one sentence count with the meter | Merged (#37, PR #38). |
-| Real per-viewer copies, label copies, a first Trace tab and the meter, on a Confluence development site | Working, in review (#13, PR #36). The author sees account IDs, not names. |
+| Real per-viewer copies, label copies, the Trace tab and the meter, on a Confluence development site | Working (#13, PR #36, approved). The author sees account IDs, not names. |
 | Leak-route tests with real copies | Done (#12): no leak on any of the 7 routes; routes 3 to 5 re-run with real copies. |
-| Swaps & capacity tab with a tick box per swap | Planned (#41). |
-| Label copies tab: a Copy button and the notice line kept apart | Planned (#42). The tab itself works (PR #36). |
-| Log tab and "Delete everything" | Planned (#43). |
-| Banner above every marked section | Planned (#44). |
-| Site admin switch and author switch | Planned (#45). |
+| A tick box per swap spot in the Protect form | Built; merged into PR #36's branch (#41, PR #88). |
+| Label copies tab: a Copy button and the notice line kept apart | Built; merged into PR #36's branch (#42, PR #86). |
+| Log tab and "Delete everything" | Built and approved (#43, PR #90), not merged yet. |
+| Banner above every marked section | Built; merged into PR #36's branch (#44, PR #85). |
+| Site admin switch and author switch | Built; merged into PR #36's branch (#45, PR #89). |
 | Trace screen with the verdict card and evidence table | Planned (#46, #15). |
-| One viewing record per viewer and version: account ID, version, time of the latest view | Built and merged (#53, #54; PR #81). |
-| Viewing records and saved traces deleted after 90 days | Built and merged (#54, PR #81). |
-| Forge personal data reporting for stored account IDs | Built and merged (#55, PR #82). |
-| Rovo agent "Leak investigator": four actions | Built and merged (#39, PR #83). |
-| Rovo agent instructions and test conversations | Merged (#40, PR #84). Waiting on the check against the live agent. |
+| One viewing record per viewer and version: account ID, version, time of the latest view | Built; merged into PR #36's branch (#53, #54; PR #81). |
+| Viewing records and saved traces deleted after 90 days | Built; merged into PR #36's branch (#54, PR #81). |
+| Forge personal data reporting for stored account IDs | Built; merged into PR #36's branch (#55, PR #82). |
+| Rovo agent "Leak investigator": four actions | Built; merged into PR #36's branch (#39, PR #83). |
+| Rovo agent instructions and test conversations | Merged into PR #36's branch (#40, PR #84). Waiting on the check against the live agent. |
 | Real copy tests and the rewrite check | Pending (#14). |
 
 ## Two paths
 
 **Label copies for outsiders (this one leads).** The author types a label, such as "Board member 3",
-and gets that label's copy as plain text to send by email or print. The line "This copy is
-individually marked for its recipient" is shown apart from the marked text, so deleting it removes no
-marks (planned, #42). Use it for board members, outside lawyers or a deal counterparty. Label copies are working on
-a development site (PR #36), in the Label copies tab; its Copy button and separate notice line are planned (#42).
+and gets that label's copy as plain text to send by email or print. A **Copy** button copies only the
+marked text. The line "This copy is individually marked for its recipient" is shown apart from it, so
+deleting it removes no marks. Use it for board members, outside lawyers or a deal counterparty. It
+works on the development site, in the Label copies tab.
 
 **Per-viewer copies inside Confluence.** Each signed-in viewer of the section gets their own copy,
 made in server code for their account. The original text is never sent to the browser. A banner above
-the section tells every viewer that their copy is marked (planned, #44). This path is working on a
-development site (PR #36).
+the section, always shown, tells every viewer that their copy is marked. This path works on the
+development site.
 
-Both paths are off until a site admin turns Leak Tracer on and the author turns it on for the section
-(planned, #45). Switching it off pauses the section: readers see no text until it's turned back on.
+Both paths are off until a site admin turns Leak Tracer on and the author turns it on for the section.
+Switching it off pauses the section: readers see no text until it's turned back on.
+
+**Choosing the swaps.** Before protecting, the author sees every swap spot with a tick box. Unticking
+one keeps the author's own wording there in every copy. The meter recounts straight away, and Protect
+is turned off if too few spots stay ticked to tell readers apart.
 
 ## How a trace reads
 
@@ -104,6 +110,12 @@ shortlist of up to 5 copies, or says inconclusive, never one wrong name.
   it for each section.
 - English only.
 - A result is evidence, not proof. It says which copy the text matches, not who sent it on.
+- **Known gap: whoever protects an empty block first becomes its author.** After the macro is added
+  to a page, the block stays empty until someone protects it. Until then, any signed-in person who
+  opens the page sees the Protect form, and if they protect it first, they are its author: only they
+  can trace it, see its Log and turn it on or off. The switches don't change this. Until it's fixed,
+  protect the section straight after adding the macro, and check that the block says "You are the
+  author." (After "Delete everything" the section keeps its author, so this gap doesn't reopen.)
 - **Known gap: a section whose author has left can't be traced.** Only the author sees the Trace
   tab, so once the author's account is closed nobody can trace that section. Letting a page owner
   or site admin take it over is future work.
@@ -142,7 +154,7 @@ Limits, in plain words:
 EchoMark does this for email. We do it inside Confluence, rendered per reader at view time, with odds
 attached and an AI helper that explains the evidence.
 
-## Rovo agent: "Leak investigator" (built and merged, #39 and #40; live check pending)
+## Rovo agent: "Leak investigator" (built, merged into PR #36's branch; live check pending)
 
 The agent explains traces that the author already saved from the Trace tab. It never sees pasted
 text and never starts a trace. It has four read-only actions:
@@ -181,7 +193,8 @@ Every marked section has a banner above it, which is always shown and can't be h
 | **Viewing records:** one record per viewer and version: the account ID, the version and the time of the latest view. Nothing else about the viewer: no name, email, IP address or device. | So a leaked copy can be matched to a reader. | 90 days after the latest view, then deleted automatically. |
 | **Labels** the author types when issuing a copy to an outsider (for example "Board member 3"). | So a label copy can be traced. | Until "Delete everything". |
 | **Saved traces:** trace id, time, the pasted text, and the account IDs and labels it was checked against. | So the author or the Rovo agent can look at a past trace again. | 90 days after the trace was saved, then deleted automatically. |
-| **The section's original text and its secret key.** The key is kept in Forge's secret store. | Every copy is rebuilt from the key when needed. | Until "Delete everything". |
+| **The section's original text and its secret key**, both in Forge's secret store. | Every copy is rebuilt from the key when needed. | Until "Delete everything". |
+| **Unticked swap spots:** a SHA-256 hash of the words around each spot the author unticked, never the words themselves. | So the same spots start unticked when the author edits the text. | Until "Delete everything". |
 
 Names are never stored. The author sees account IDs. Copies are never stored either; they are
 rebuilt from the key.
@@ -199,9 +212,12 @@ Site admins see the site switch, on a Leak Tracer settings page in Confluence ad
 
 - **Automatically:** viewing records are deleted 90 days after the latest view, and saved traces 90
   days after they were saved.
-- **"Delete everything"** (author, Log tab): removes the keys of every version of the section, the
-  original text, the labels, the viewing records and the saved traces. After that, no copy can be
-  rebuilt or traced. There is no undo.
+- **"Delete everything"** (author, Log tab; PR #90, approved, not merged yet): asks first, then
+  removes the keys of every version of the section (keys first), the original text, the swap spots,
+  the labels, the viewing records and the saved traces with their pasted text. Only a bare record
+  is kept (the page, the author and when it was deleted), so the author can protect the section again
+  and nobody else can take it over. After that, no copy can be rebuilt or traced: a trace says
+  "Everything in this section was deleted, so there is nothing to trace." There is no undo.
 - **Closed accounts:** the app reports the account IDs it stores through Forge's personal data
   reporting. When Atlassian says an account is closed, the app deletes that account's viewing
   records and removes its ID from saved traces. If the closed account is a section's author, the
@@ -221,8 +237,8 @@ section. It only knows who was shown which copy. A trace result is labelled "evi
 ## Install and try it
 
 Steps marked TODO are not yet checked against the finished app. The `app/` folder is on `main`
-as the placeholder from #11 (PR #22). Real copies arrive with PR #36, and the decoder and simulations
-reach `main` through PR #29.
+as the placeholder from #11 (PR #22). The working app arrives with PR #36 (approved), and the decoder
+and simulations reach `main` through PR #29. Until then, use the `abdullah/13-real-copies` branch.
 
 To deploy your own copy, you register it under your own Forge account (`forge register` below),
 because only our developer account can deploy to the app id in `app/manifest.yml`.
@@ -244,19 +260,27 @@ second reader's copy.
    ```
 
 3. **Site admin switch:** as a site admin, open the Leak Tracer settings page in Confluence admin and
-   turn Leak Tracer on for the site. (Planned, #45.)
+   turn Leak Tracer on for the site. Until you do, readers get no copy.
 4. **Add the macro:** edit a Confluence page and insert the "Leak Tracer block" macro. Paste the text
    to protect (for example `sim/fixtures/demo-memo.txt`), click **Check this text** to see the meter
-   and the swap spots, then **Protect this section**. A short test paragraph will be refused: as a
+   and the swap spots, with a tick box each (untick any you don't want), then **Protect this
+   section**. Protect it straight away (see the known gap above). A short test paragraph will be
+   refused: as a
    rough guide, use about 40 sentences of ordinary business prose or longer (the meter gives the exact
    figure for the text you paste).
-5. **Author switch:** tick the checkbox in the block's Protect form to turn Leak Tracer on for this
-   section. (Planned, #45.)
-6. **Try the label path:** in the **Label copies** tab, type "Board member 3" and click **Make copy**.
-   Paste that copy into **Trace**. It should name "Board member 3" and end with "Evidence, not proof."
-7. **Try the per-viewer path:** open the page as your second account. You see your own copy. As the
-   author, paste that copy into **Trace**. It names that account.
-8. **Try a rewrite:** reword a few sentences of a copy and trace it. Expect a shortlist or
+5. **Author switch:** turn Leak Tracer on for this section, with the tick box in the block's Protect
+   form or later with the toggle at the top of the **Text** tab.
+6. **Try the label path:** in the **Label copies** tab, type "Board member 3", click **Make copy**,
+   then **Copy**. Paste that copy into **Trace**. It should name "Board member 3" and end with
+   "Evidence, not proof."
+7. **Try the per-viewer path:** open the page as your second account. You see the banner and your own
+   copy. As the author, paste that copy into **Trace**. It names that account, shown as its account
+   ID.
+8. **Try pausing:** as the author, turn the section off. Your second account sees "This section is
+   paused." and no text. Turn it back on: the same copy comes back.
+9. **Look at the Log:** as the author, open the **Log** tab to see every label copy, viewer and saved
+   trace, with the 90-day line. (Needs PR #90.) Try **Delete everything** only on a test section.
+10. **Try a rewrite:** reword a few sentences of a copy and trace it. Expect a shortlist or
    "Inconclusive". (TODO: the rewrite check, #14, is still pending.)
 
 ## Run the decoder tests and the kill simulation
