@@ -344,7 +344,8 @@ second reader's copy.
 **Depends on Rovo running live**
 5. `[CHECK]` Rovo on the demo site (#93): does Leak investigator run, and did the #40 conversations
    pass? **If yes:** delete the `[CHECK]` notes and keep block 8, step 11 and the Rovo screenshot.
-   **If not by 21 Dec:** we can still enter Best Agents with the module built, but replace block 8's
+   **If not by 21 Dec, 4 PM PKT** (#93): paste `WRITEUP-NO-ROVO.md` instead. It is this file with
+   the changes below already made. We can still enter Best Agents with the module built, but replace block 8's
    bullets with "Built and unit-tested, but not yet run on a live site", drop step 11 and the Rovo
    screenshot, and keep the Rovo line in "On Forge" (it describes the manifest, which is true).
 

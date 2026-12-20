@@ -1,6 +1,68 @@
 # Shot list: Leak Tracer video (draft 5, 20 Dec 2026)
 
-For recording day, 20 Dec. It goes with `submission/VIDEO-SCRIPT.md` (draft 3): same shot numbers,
+# Recording plan
+
+Two parts. **Part A** is everything on the dev site and can be filmed as soon as Ibrahim's invite and
+the recording page are ready. **Part B** is Rovo on the demo site, filmed separately, and only if
+the agent runs there by **21 Dec, 4 PM PKT** (#93). If it doesn't, skip Part B and submit
+`WRITEUP-NO-ROVO.md`. The full wording for each shot is in "Shots" further down.
+
+**Who is at the keyboard.** Each account can only be filmed by the person who can log in to it:
+- **Ibrahim:** Admin and Viewer B.
+- **Abdullah:** Author (his own account) and Viewer A (his second account).
+
+So Abdullah records the Author and Viewer A shots, or shares his screen while Ibrahim records. Shots
+6 and 11 are editing only.
+
+## Part A: dev site (development 4.4.0)
+
+**Pages** (all in one space on the dev site):
+- **Board pack:** "Board pack: Project Harbor", the recording page Abdullah sets up. It holds the
+  block, protected by Author with the demo memo (`sim/fixtures/demo-memo.txt`), and the five label
+  copies, including "Board member 3".
+- **Protect page:** a page with a new, empty Leak Tracer block, for filming the protect steps. It is
+  also the spare section that gets deleted in 11a.
+- **Short-text page:** a page with a second empty block, for the refusal in shot 9.
+
+**Before filming:**
+1. Abdullah invites Ibrahim and makes him a site admin.
+2. **Leak Tracer on for this site** is ticked.
+3. Viewer A and Viewer B have each opened Board pack once, so both are on record.
+4. The memo is ready to paste.
+
+| Order | Shot | Page | At the keyboard (account) | Action |
+| --- | --- | --- | --- | --- |
+| A1 | 3 (first half) | Confluence settings → **Leak Tracer** | Ibrahim (Admin) | Show **Leak Tracer on for this site** ticked. |
+| A2 | 2 | Protect page, **Text** tab | Abdullah (Author) | Paste the memo, click **Check this text**. Untick one swap spot, wait for the meter to recount, tick it again. |
+| A3 | 3 (second half) | Protect page, same block | Abdullah (Author) | Tick **Leak Tracer on for this section**, click **Protect this section**. Hold on "You are the author." |
+| A4 | 1 | Board pack | Abdullah (Viewer A) | Open the page and scroll slowly over the banner and the text. |
+| A5 | 4 | Board pack, two windows side by side | Abdullah (Viewer A) and Ibrahim (Viewer B), one screen each, put side by side in editing | Hold on the banner, then the text. |
+| A6 | 12 | Board pack | Abdullah (Viewer A) | Hold on the banner (for the ending). |
+| A7 | 5 | Board pack, **Label copies** tab | Abdullah (Author) | Type "Board member 3", click **Make copy**, then **Copy**. |
+| A8 | 6 | A plain text editor, no brand visible | Abdullah (from A7's clipboard) | Paste the Board member 3 copy. |
+| A9 | 7 | Board pack, **Trace** tab | Abdullah (Author) | Paste the Board member 3 copy, click **Trace**, let the scan run, click **[ How we know ]**. |
+| A10 | 8 | Board pack, **Trace** tab | Abdullah (Viewer A, then Author) | Off camera: as Viewer A, select the block's text and copy it. On camera, as Author: paste it, click **Trace**, let the scan run. |
+| A11 | P | Board pack, then **Trace** | Abdullah (Viewer A, then Author) | As Viewer A: export the page to PDF, copy the PDF's text. As Author: paste it into **Trace**, click **Trace**. |
+| A12 | 9 | Short-text page, **Text** tab | Abdullah (Author) | Paste one short paragraph, click **Check this text**. Hold on the refusal. |
+| A13 | 10 | Board pack: block as Author, page as Viewer A | Abdullah (both windows) | Author unticks **Leak Tracer on for this section**; Viewer A reloads ("This section is paused"). Author ticks it again; Viewer A reloads (same copy). |
+| A14 | 11a | Protect page, **Log** tab | Abdullah (Author) | Off camera first: make one label copy and trace it once, so the Log has rows. On camera: show the Log and the 90-day line, click **Delete everything**, read the warning, click **Yes, delete everything**, hold on "You deleted everything in this section on …". **Always last**: it can't be undone. |
+
+Shot 11 (the EchoMark card) and the shot 6 caption are added in editing.
+
+## Part B: demo site (Rovo), by 21 Dec, 4 PM PKT
+
+Only if Leak investigator runs on the demo site (steps on #93). Abdullah is at the keyboard as the
+demo-site author, unless Ibrahim can be invited there.
+
+| Order | Shot | Page | At the keyboard (account) | Action |
+| --- | --- | --- | --- | --- |
+| B1 | R0 | Demo site: Confluence settings → **Leak Tracer**, then a page "Board pack: Project Harbor" | Abdullah (demo-site author) | Tick **Leak Tracer on for this site**. Add the block, paste the memo, protect it. On **Label copies** make "Board member 3". Paste that copy into **Trace** and click **Trace**. Write down the verdict's first line. Can be off camera. |
+| B2 | R | Demo site, **Chat** → Leak investigator | Abdullah (demo-site author) | Off camera: agent selector → **Browse agents** → **Leak investigator** → **Enable**. On camera: ask "Explain my last trace on the board pack." Keep the take only if the reply quotes B1's verdict line word for word. |
+| B3 | R2 | Same chat | Abdullah (demo-site author) | Ask "Who received a copy of the board pack?" Optional. Keep only if it calls them people who received a copy, not suspects. |
+
+# Shot details
+
+It goes with `submission/VIDEO-SCRIPT.md` (draft 5): same shot numbers,
 same voice. It replaces `docs/video-shot-list.md` on PR #69, which follows the older script.
 
 **Rule (#49):** everything in the "Read from the app" column must come from the screen, never typed.
