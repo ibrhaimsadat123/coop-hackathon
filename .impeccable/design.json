@@ -1,0 +1,864 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-14T22:15:05.800Z",
+  "title": "Design System: Leak Tracer",
+  "extensions": {
+    "colorMeta": {
+      "page": {
+        "role": "neutral",
+        "displayName": "Page",
+        "canonical": "var(--lt-page) = var(--ds-surface, #ffffff)",
+        "cssVariable": "--lt-page",
+        "dsToken": "--ds-surface",
+        "light": "#ffffff",
+        "dark": "#1f1f21",
+        "tonalRamp": [
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.4% 0.000 0)",
+          "oklch(37.9% 0.000 0)",
+          "oklch(49.3% 0.000 0)",
+          "oklch(60.7% 0.000 0)",
+          "oklch(72.1% 0.000 0)",
+          "oklch(83.6% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
+        ]
+      },
+      "stage-sunken": {
+        "role": "neutral",
+        "displayName": "Stage Sunken",
+        "canonical": "var(--lt-stage) = var(--ds-surface-sunken, #f8f8f8)",
+        "cssVariable": "--lt-stage",
+        "dsToken": "--ds-surface-sunken",
+        "light": "#f8f8f8",
+        "dark": "#18191a",
+        "tonalRamp": [
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.4% 0.000 0)",
+          "oklch(37.9% 0.000 0)",
+          "oklch(49.3% 0.000 0)",
+          "oklch(60.7% 0.000 0)",
+          "oklch(72.1% 0.000 0)",
+          "oklch(83.6% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
+        ]
+      },
+      "card-raised": {
+        "role": "neutral",
+        "displayName": "Card Raised",
+        "canonical": "var(--lt-card) = var(--ds-surface-raised, #ffffff)",
+        "cssVariable": "--lt-card",
+        "dsToken": "--ds-surface-raised",
+        "light": "#ffffff",
+        "dark": "#242528",
+        "tonalRamp": [
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.4% 0.000 0)",
+          "oklch(37.9% 0.000 0)",
+          "oklch(49.3% 0.000 0)",
+          "oklch(60.7% 0.000 0)",
+          "oklch(72.1% 0.000 0)",
+          "oklch(83.6% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
+        ]
+      },
+      "overlay": {
+        "role": "neutral",
+        "displayName": "Overlay",
+        "canonical": "var(--lt-overlay) = var(--ds-surface-overlay, #ffffff)",
+        "cssVariable": "--lt-overlay",
+        "dsToken": "--ds-surface-overlay",
+        "light": "#ffffff",
+        "dark": "#2b2c2f",
+        "tonalRamp": [
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.4% 0.000 0)",
+          "oklch(37.9% 0.000 0)",
+          "oklch(49.3% 0.000 0)",
+          "oklch(60.7% 0.000 0)",
+          "oklch(72.1% 0.000 0)",
+          "oklch(83.6% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
+        ]
+      },
+      "blanket": {
+        "role": "neutral",
+        "displayName": "Blanket",
+        "canonical": "var(--lt-blanket) = var(--ds-blanket, #050c1f75)",
+        "cssVariable": "--lt-blanket",
+        "dsToken": "--ds-blanket",
+        "light": "#050c1f75",
+        "dark": "#10121499",
+        "tonalRamp": [
+          "oklch(15.0% 0.019 264.8)",
+          "oklch(26.4% 0.030 264.8)",
+          "oklch(37.9% 0.038 264.8)",
+          "oklch(49.3% 0.042 264.8)",
+          "oklch(60.7% 0.042 264.8)",
+          "oklch(72.1% 0.038 264.8)",
+          "oklch(83.6% 0.030 264.8)",
+          "oklch(95.0% 0.019 264.8)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "var(--lt-text) = var(--ds-text, #292a2e)",
+        "cssVariable": "--lt-text",
+        "dsToken": "--ds-text",
+        "light": "#292a2e",
+        "dark": "#cecfd2",
+        "tonalRamp": [
+          "oklch(15.0% 0.003 0)",
+          "oklch(26.4% 0.005 0)",
+          "oklch(37.9% 0.007 0)",
+          "oklch(49.3% 0.007 0)",
+          "oklch(60.7% 0.007 0)",
+          "oklch(72.1% 0.007 0)",
+          "oklch(83.6% 0.005 0)",
+          "oklch(95.0% 0.003 0)"
+        ]
+      },
+      "ink-subtle": {
+        "role": "neutral",
+        "displayName": "Ink Subtle",
+        "canonical": "var(--lt-text-subtle) = var(--ds-text-subtle, #505258)",
+        "cssVariable": "--lt-text-subtle",
+        "dsToken": "--ds-text-subtle",
+        "light": "#505258",
+        "dark": "#a9abaf",
+        "tonalRamp": [
+          "oklch(15.0% 0.005 271.2)",
+          "oklch(26.4% 0.007 271.2)",
+          "oklch(37.9% 0.009 271.2)",
+          "oklch(49.3% 0.010 271.2)",
+          "oklch(60.7% 0.010 271.2)",
+          "oklch(72.1% 0.009 271.2)",
+          "oklch(83.6% 0.007 271.2)",
+          "oklch(95.0% 0.005 271.2)"
+        ]
+      },
+      "ink-faint": {
+        "role": "neutral",
+        "displayName": "Ink Faint",
+        "canonical": "var(--lt-text-faint) = var(--ds-text-subtlest, #6b6e76)",
+        "cssVariable": "--lt-text-faint",
+        "dsToken": "--ds-text-subtlest",
+        "light": "#6b6e76",
+        "dark": "#96999e",
+        "tonalRamp": [
+          "oklch(15.0% 0.006 269.4)",
+          "oklch(26.4% 0.009 269.4)",
+          "oklch(37.9% 0.012 269.4)",
+          "oklch(49.3% 0.013 269.4)",
+          "oklch(60.7% 0.013 269.4)",
+          "oklch(72.1% 0.012 269.4)",
+          "oklch(83.6% 0.009 269.4)",
+          "oklch(95.0% 0.006 269.4)"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "var(--lt-hairline) = var(--ds-border, #0b120e24)",
+        "cssVariable": "--lt-hairline",
+        "dsToken": "--ds-border",
+        "light": "#0b120e24",
+        "dark": "#e3e4f21f",
+        "tonalRamp": [
+          "oklch(15.0% 0.006 159.5)",
+          "oklch(26.4% 0.010 159.5)",
+          "oklch(37.9% 0.012 159.5)",
+          "oklch(49.3% 0.013 159.5)",
+          "oklch(60.7% 0.013 159.5)",
+          "oklch(72.1% 0.012 159.5)",
+          "oklch(83.6% 0.010 159.5)",
+          "oklch(95.0% 0.006 159.5)"
+        ]
+      },
+      "hairline-bold": {
+        "role": "neutral",
+        "displayName": "Hairline Bold",
+        "canonical": "var(--lt-hairline-bold) = var(--ds-border-bold, #7d818a)",
+        "cssVariable": "--lt-hairline-bold",
+        "dsToken": "--ds-border-bold",
+        "light": "#7d818a",
+        "dark": "#7e8188",
+        "tonalRamp": [
+          "oklch(15.0% 0.007 266.6)",
+          "oklch(26.4% 0.010 266.6)",
+          "oklch(37.9% 0.013 266.6)",
+          "oklch(49.3% 0.014 266.6)",
+          "oklch(60.7% 0.014 266.6)",
+          "oklch(72.1% 0.013 266.6)",
+          "oklch(83.6% 0.010 266.6)",
+          "oklch(95.0% 0.007 266.6)"
+        ]
+      },
+      "focus-ring": {
+        "role": "neutral",
+        "displayName": "Focus Ring",
+        "canonical": "var(--lt-focus) = var(--ds-border-focused, #4688ec)",
+        "cssVariable": "--lt-focus",
+        "dsToken": "--ds-border-focused",
+        "light": "#4688ec",
+        "dark": "#8fb8f6",
+        "tonalRamp": [
+          "oklch(15.0% 0.075 258.6)",
+          "oklch(26.4% 0.117 258.6)",
+          "oklch(37.9% 0.147 258.6)",
+          "oklch(49.3% 0.163 258.6)",
+          "oklch(60.7% 0.163 258.6)",
+          "oklch(72.1% 0.147 258.6)",
+          "oklch(83.6% 0.117 258.6)",
+          "oklch(95.0% 0.075 258.6)"
+        ]
+      },
+      "input": {
+        "role": "neutral",
+        "displayName": "Input",
+        "canonical": "var(--lt-input) = var(--ds-background-input, #ffffff)",
+        "cssVariable": "--lt-input",
+        "dsToken": "--ds-background-input",
+        "light": "#ffffff",
+        "dark": "#242528",
+        "tonalRamp": [
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.4% 0.000 0)",
+          "oklch(37.9% 0.000 0)",
+          "oklch(49.3% 0.000 0)",
+          "oklch(60.7% 0.000 0)",
+          "oklch(72.1% 0.000 0)",
+          "oklch(83.6% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
+        ]
+      },
+      "neutral-hover": {
+        "role": "neutral",
+        "displayName": "Neutral Hover",
+        "canonical": "var(--lt-neutral-hover) = var(--ds-background-neutral-subtle-hovered, #0515240f)",
+        "cssVariable": "--lt-neutral-hover",
+        "dsToken": "--ds-background-neutral-subtle-hovered",
+        "light": "#0515240f",
+        "dark": "#ceced912",
+        "tonalRamp": [
+          "oklch(15.0% 0.017 247.9)",
+          "oklch(26.4% 0.027 247.9)",
+          "oklch(37.9% 0.034 247.9)",
+          "oklch(49.3% 0.038 247.9)",
+          "oklch(60.7% 0.038 247.9)",
+          "oklch(72.1% 0.034 247.9)",
+          "oklch(83.6% 0.027 247.9)",
+          "oklch(95.0% 0.017 247.9)"
+        ]
+      },
+      "neutral-press": {
+        "role": "neutral",
+        "displayName": "Neutral Press",
+        "canonical": "var(--lt-neutral-press) = var(--ds-background-neutral-subtle-pressed, #0b120e24)",
+        "cssVariable": "--lt-neutral-press",
+        "dsToken": "--ds-background-neutral-subtle-pressed",
+        "light": "#0b120e24",
+        "dark": "#e3e4f21f",
+        "tonalRamp": [
+          "oklch(15.0% 0.006 159.5)",
+          "oklch(26.4% 0.010 159.5)",
+          "oklch(37.9% 0.012 159.5)",
+          "oklch(49.3% 0.013 159.5)",
+          "oklch(60.7% 0.013 159.5)",
+          "oklch(72.1% 0.012 159.5)",
+          "oklch(83.6% 0.010 159.5)",
+          "oklch(95.0% 0.006 159.5)"
+        ]
+      },
+      "action-ink": {
+        "role": "primary",
+        "displayName": "Action Ink",
+        "canonical": "var(--lt-action) = var(--ds-background-neutral-bold, #292a2e)",
+        "cssVariable": "--lt-action",
+        "dsToken": "--ds-background-neutral-bold",
+        "light": "#292a2e",
+        "dark": "#cecfd2",
+        "tonalRamp": [
+          "oklch(15.0% 0.003 0)",
+          "oklch(26.4% 0.005 0)",
+          "oklch(37.9% 0.007 0)",
+          "oklch(49.3% 0.007 0)",
+          "oklch(60.7% 0.007 0)",
+          "oklch(72.1% 0.007 0)",
+          "oklch(83.6% 0.005 0)",
+          "oklch(95.0% 0.003 0)"
+        ]
+      },
+      "action-ink-hover": {
+        "role": "primary",
+        "displayName": "Action Ink Hover",
+        "canonical": "var(--lt-action-hover) = var(--ds-background-neutral-bold-hovered, #3b3d42)",
+        "cssVariable": "--lt-action-hover",
+        "dsToken": "--ds-background-neutral-bold-hovered",
+        "light": "#3b3d42",
+        "dark": "#b7b9be",
+        "tonalRamp": [
+          "oklch(15.0% 0.004 0)",
+          "oklch(26.4% 0.006 0)",
+          "oklch(37.9% 0.008 0)",
+          "oklch(49.3% 0.009 0)",
+          "oklch(60.7% 0.009 0)",
+          "oklch(72.1% 0.008 0)",
+          "oklch(83.6% 0.006 0)",
+          "oklch(95.0% 0.004 0)"
+        ]
+      },
+      "on-action": {
+        "role": "primary",
+        "displayName": "On Action",
+        "canonical": "var(--lt-on-action) = var(--ds-text-inverse, #ffffff)",
+        "cssVariable": "--lt-on-action",
+        "dsToken": "--ds-text-inverse",
+        "light": "#ffffff",
+        "dark": "#1f1f21",
+        "tonalRamp": [
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.4% 0.000 0)",
+          "oklch(37.9% 0.000 0)",
+          "oklch(49.3% 0.000 0)",
+          "oklch(60.7% 0.000 0)",
+          "oklch(72.1% 0.000 0)",
+          "oklch(83.6% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
+        ]
+      },
+      "info-wash": {
+        "role": "neutral",
+        "displayName": "Info Wash",
+        "canonical": "var(--lt-info-bg) = var(--ds-background-information, #e9f2fe)",
+        "cssVariable": "--lt-info-bg",
+        "dsToken": "--ds-background-information",
+        "light": "#e9f2fe",
+        "dark": "#1c2b42",
+        "tonalRamp": [
+          "oklch(15.0% 0.009 255.5)",
+          "oklch(26.4% 0.013 255.5)",
+          "oklch(37.9% 0.017 255.5)",
+          "oklch(49.3% 0.019 255.5)",
+          "oklch(60.7% 0.019 255.5)",
+          "oklch(72.1% 0.017 255.5)",
+          "oklch(83.6% 0.013 255.5)",
+          "oklch(95.0% 0.009 255.5)"
+        ]
+      },
+      "info-edge": {
+        "role": "neutral",
+        "displayName": "Info Edge",
+        "canonical": "var(--lt-info-border) = var(--ds-border-information, #357de8)",
+        "cssVariable": "--lt-info-border",
+        "dsToken": "--ds-border-information",
+        "light": "#357de8",
+        "dark": "#4688ec",
+        "tonalRamp": [
+          "oklch(15.0% 0.080 258.5)",
+          "oklch(26.4% 0.125 258.5)",
+          "oklch(37.9% 0.158 258.5)",
+          "oklch(49.3% 0.175 258.5)",
+          "oklch(60.7% 0.175 258.5)",
+          "oklch(72.1% 0.158 258.5)",
+          "oklch(83.6% 0.125 258.5)",
+          "oklch(95.0% 0.080 258.5)"
+        ]
+      },
+      "scan-violet": {
+        "role": "state",
+        "displayName": "Scan Violet",
+        "canonical": "var(--lt-scan) = var(--ds-text-discovery, #803fa5)",
+        "cssVariable": "--lt-scan",
+        "dsToken": "--ds-text-discovery",
+        "light": "#803fa5",
+        "dark": "#d8a0f7",
+        "tonalRamp": [
+          "oklch(15.0% 0.074 311.2)",
+          "oklch(26.4% 0.116 311.2)",
+          "oklch(37.9% 0.146 311.2)",
+          "oklch(49.3% 0.162 311.2)",
+          "oklch(60.7% 0.162 311.2)",
+          "oklch(72.1% 0.146 311.2)",
+          "oklch(83.6% 0.116 311.2)",
+          "oklch(95.0% 0.074 311.2)"
+        ]
+      },
+      "scan-violet-fill": {
+        "role": "state",
+        "displayName": "Scan Violet Fill",
+        "canonical": "var(--lt-scan-fill) = var(--ds-background-discovery-bold, #964ac0)",
+        "cssVariable": "--lt-scan-fill",
+        "dsToken": "--ds-background-discovery-bold",
+        "light": "#964ac0",
+        "dark": "#c97cf4",
+        "tonalRamp": [
+          "oklch(15.0% 0.084 311.6)",
+          "oklch(26.4% 0.131 311.6)",
+          "oklch(37.9% 0.165 311.6)",
+          "oklch(49.3% 0.182 311.6)",
+          "oklch(60.7% 0.182 311.6)",
+          "oklch(72.1% 0.165 311.6)",
+          "oklch(83.6% 0.131 311.6)",
+          "oklch(95.0% 0.084 311.6)"
+        ]
+      },
+      "named-red": {
+        "role": "state",
+        "displayName": "Named Red",
+        "canonical": "var(--lt-named) = var(--ds-text-danger, #ae2e24)",
+        "cssVariable": "--lt-named",
+        "dsToken": "--ds-text-danger",
+        "light": "#ae2e24",
+        "dark": "#fd9891",
+        "tonalRamp": [
+          "oklch(15.0% 0.075 28.9)",
+          "oklch(26.4% 0.118 28.9)",
+          "oklch(37.9% 0.148 28.9)",
+          "oklch(49.3% 0.164 28.9)",
+          "oklch(60.7% 0.164 28.9)",
+          "oklch(72.1% 0.148 28.9)",
+          "oklch(83.6% 0.118 28.9)",
+          "oklch(95.0% 0.075 28.9)"
+        ]
+      },
+      "named-red-fill": {
+        "role": "state",
+        "displayName": "Named Red Fill",
+        "canonical": "var(--lt-named-fill) = var(--ds-background-danger-bold, #c9372c)",
+        "cssVariable": "--lt-named-fill",
+        "dsToken": "--ds-background-danger-bold",
+        "light": "#c9372c",
+        "dark": "#f87168",
+        "tonalRamp": [
+          "oklch(15.0% 0.084 28.8)",
+          "oklch(26.4% 0.131 28.8)",
+          "oklch(37.9% 0.165 28.8)",
+          "oklch(49.3% 0.182 28.8)",
+          "oklch(60.7% 0.182 28.8)",
+          "oklch(72.1% 0.165 28.8)",
+          "oklch(83.6% 0.131 28.8)",
+          "oklch(95.0% 0.084 28.8)"
+        ]
+      },
+      "named-red-edge": {
+        "role": "state",
+        "displayName": "Named Red Edge",
+        "canonical": "var(--lt-named-border) = var(--ds-border-danger, #e2483d)",
+        "cssVariable": "--lt-named-border",
+        "dsToken": "--ds-border-danger",
+        "light": "#e2483d",
+        "dark": "#f15b50",
+        "tonalRamp": [
+          "oklch(15.0% 0.087 28.1)",
+          "oklch(26.4% 0.136 28.1)",
+          "oklch(37.9% 0.171 28.1)",
+          "oklch(49.3% 0.190 28.1)",
+          "oklch(60.7% 0.190 28.1)",
+          "oklch(72.1% 0.171 28.1)",
+          "oklch(83.6% 0.136 28.1)",
+          "oklch(95.0% 0.087 28.1)"
+        ]
+      },
+      "shortlist-amber": {
+        "role": "state",
+        "displayName": "Shortlist Amber",
+        "canonical": "var(--lt-shortlist) = var(--ds-text-warning, #9e4c00)",
+        "cssVariable": "--lt-shortlist",
+        "dsToken": "--ds-text-warning",
+        "light": "#9e4c00",
+        "dark": "#fbc828",
+        "tonalRamp": [
+          "oklch(15.0% 0.059 52.5)",
+          "oklch(26.4% 0.092 52.5)",
+          "oklch(37.9% 0.116 52.5)",
+          "oklch(49.3% 0.129 52.5)",
+          "oklch(60.7% 0.129 52.5)",
+          "oklch(72.1% 0.116 52.5)",
+          "oklch(83.6% 0.092 52.5)",
+          "oklch(95.0% 0.059 52.5)"
+        ]
+      },
+      "shortlist-amber-fill": {
+        "role": "state",
+        "displayName": "Shortlist Amber Fill",
+        "canonical": "var(--lt-shortlist-fill) = var(--ds-border-warning, #e06c00)",
+        "cssVariable": "--lt-shortlist-fill",
+        "dsToken": "--ds-border-warning",
+        "light": "#e06c00",
+        "dark": "#f68909",
+        "tonalRamp": [
+          "oklch(15.0% 0.078 51.3)",
+          "oklch(26.4% 0.121 51.3)",
+          "oklch(37.9% 0.152 51.3)",
+          "oklch(49.3% 0.169 51.3)",
+          "oklch(60.7% 0.169 51.3)",
+          "oklch(72.1% 0.152 51.3)",
+          "oklch(83.6% 0.121 51.3)",
+          "oklch(95.0% 0.078 51.3)"
+        ]
+      },
+      "unclear-grey": {
+        "role": "state",
+        "displayName": "Unclear Grey",
+        "canonical": "var(--lt-unclear) = var(--ds-text-subtle, #505258)",
+        "cssVariable": "--lt-unclear",
+        "dsToken": "--ds-text-subtle",
+        "light": "#505258",
+        "dark": "#a9abaf",
+        "tonalRamp": [
+          "oklch(15.0% 0.005 271.2)",
+          "oklch(26.4% 0.007 271.2)",
+          "oklch(37.9% 0.009 271.2)",
+          "oklch(49.3% 0.010 271.2)",
+          "oklch(60.7% 0.010 271.2)",
+          "oklch(72.1% 0.009 271.2)",
+          "oklch(83.6% 0.007 271.2)",
+          "oklch(95.0% 0.005 271.2)"
+        ]
+      },
+      "unclear-grey-fill": {
+        "role": "state",
+        "displayName": "Unclear Grey Fill",
+        "canonical": "var(--lt-unclear-fill) = var(--ds-border-bold, #7d818a)",
+        "cssVariable": "--lt-unclear-fill",
+        "dsToken": "--ds-border-bold",
+        "light": "#7d818a",
+        "dark": "#7e8188",
+        "tonalRamp": [
+          "oklch(15.0% 0.007 266.6)",
+          "oklch(26.4% 0.010 266.6)",
+          "oklch(37.9% 0.013 266.6)",
+          "oklch(49.3% 0.014 266.6)",
+          "oklch(60.7% 0.014 266.6)",
+          "oklch(72.1% 0.013 266.6)",
+          "oklch(83.6% 0.010 266.6)",
+          "oklch(95.0% 0.007 266.6)"
+        ]
+      },
+      "original-green": {
+        "role": "state",
+        "displayName": "Original Green",
+        "canonical": "var(--lt-original) = var(--ds-text-success, #4c6b1f)",
+        "cssVariable": "--lt-original",
+        "dsToken": "--ds-text-success",
+        "light": "#4c6b1f",
+        "dark": "#b3df72",
+        "tonalRamp": [
+          "oklch(15.0% 0.050 129.0)",
+          "oklch(26.4% 0.077 129.0)",
+          "oklch(37.9% 0.097 129.0)",
+          "oklch(49.3% 0.108 129.0)",
+          "oklch(60.7% 0.108 129.0)",
+          "oklch(72.1% 0.097 129.0)",
+          "oklch(83.6% 0.077 129.0)",
+          "oklch(95.0% 0.050 129.0)"
+        ]
+      },
+      "original-green-fill": {
+        "role": "state",
+        "displayName": "Original Green Fill",
+        "canonical": "var(--lt-original-fill) = var(--ds-background-success-bold, #5b7f24)",
+        "cssVariable": "--lt-original-fill",
+        "dsToken": "--ds-background-success-bold",
+        "light": "#5b7f24",
+        "dark": "#94c748",
+        "tonalRamp": [
+          "oklch(15.0% 0.057 128.7)",
+          "oklch(26.4% 0.088 128.7)",
+          "oklch(37.9% 0.112 128.7)",
+          "oklch(49.3% 0.124 128.7)",
+          "oklch(60.7% 0.124 128.7)",
+          "oklch(72.1% 0.112 128.7)",
+          "oklch(83.6% 0.088 128.7)",
+          "oklch(95.0% 0.057 128.7)"
+        ]
+      },
+      "on-fill": {
+        "role": "state",
+        "displayName": "On Fill",
+        "canonical": "var(--lt-on-fill) = var(--ds-text-inverse, #ffffff)",
+        "cssVariable": "--lt-on-fill",
+        "dsToken": "--ds-text-inverse",
+        "light": "#ffffff",
+        "dark": "#1f1f21",
+        "tonalRamp": [
+          "oklch(15.0% 0.000 0)",
+          "oklch(26.4% 0.000 0)",
+          "oklch(37.9% 0.000 0)",
+          "oklch(49.3% 0.000 0)",
+          "oklch(60.7% 0.000 0)",
+          "oklch(72.1% 0.000 0)",
+          "oklch(83.6% 0.000 0)",
+          "oklch(95.0% 0.000 0)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "verdict": {
+        "displayName": "Verdict",
+        "purpose": "The decoder's verdict sentence in the stage, verbatim, balanced (three lines for named and shortlist at 1920); the named copy's name inside it is 653. 1.5rem/1.875rem below 680px."
+      },
+      "readout-figure": {
+        "displayName": "Readout Figure",
+        "purpose": "The marks-read count inside the ratio ring. 2rem/2.25rem below 680px."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "The page title, \"Trace a leak\"."
+      },
+      "heading": {
+        "displayName": "Heading",
+        "purpose": "Controls card heading; dialog heading uses 1.25rem/1.5rem."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Banner, lede, notes, evidence lines, tables, buttons. 75ch max for running text."
+      },
+      "field-label": {
+        "displayName": "Field Label",
+        "purpose": "Form labels above the paste box and the confirm input."
+      },
+      "readout": {
+        "displayName": "Readout (Mono)",
+        "purpose": "Machine readouts, uppercase: steps, outcomes, counts, captions, hints and bracketed labels. View-log identifiers keep their own case."
+      }
+    },
+    "shadows": [
+      {
+        "name": "raised",
+        "value": "var(--ds-shadow-raised, 0px 1px 1px #1e1f2140, 0px 0px 1px #1e1f214f)",
+        "dark": "0px 0px 0px 1px #bdbdbd0a, 0px 1px 1px #01040475, 0px 0px 1px #01040480",
+        "purpose": "The stage only."
+      },
+      {
+        "name": "overlay",
+        "value": "var(--ds-shadow-overlay, 0px 8px 12px #1e1f2126, 0px 0px 1px #1e1f214f)",
+        "dark": "0px 0px 0px 1px #bdbdbd0a, 0px 8px 12px #0104045c, 0px 0px 1px #01040480",
+        "purpose": "The confirm dialog only."
+      },
+      {
+        "name": "focus-ring",
+        "value": "outline: 2px solid var(--lt-focus); outline-offset: 2px (fields -1px)",
+        "purpose": "Keyboard focus. Never a glow."
+      }
+    ],
+    "motion": [
+      {
+        "name": "dur-tick",
+        "value": "var(--ds-duration-short, 150ms)",
+        "purpose": "Step outcome fade, tick stroke draw, button hover fill, chevron turn, late notes fade."
+      },
+      {
+        "name": "dur-step",
+        "value": "var(--ds-duration-long, 250ms)",
+        "purpose": "Step opacity on activation; paste area dimming while a trace runs."
+      },
+      {
+        "name": "dur-dim",
+        "value": "var(--ds-duration-xlong, 400ms)",
+        "purpose": "The subtraction: copies that don't match dim away."
+      },
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Out-expo arrivals: steps, ticks, verdict lines; the ring fill and counter share it in JS."
+      },
+      {
+        "name": "ease-inout",
+        "value": "cubic-bezier(0.4, 0, 0, 1)",
+        "purpose": "Dims, the tone colour arriving, the waiting pulse."
+      },
+      {
+        "name": "ease-settle",
+        "value": "cubic-bezier(0.25, 1, 0.5, 1)",
+        "purpose": "The named copy's name rising from dim italic to full roman."
+      },
+      {
+        "name": "tone-arrive",
+        "value": "200ms ease-inout",
+        "purpose": "Tone arc and state label fading in at the reveal."
+      },
+      {
+        "name": "name-lit",
+        "value": "300ms ease-settle",
+        "purpose": "Named copy's name lighting, last."
+      },
+      {
+        "name": "verdict-line",
+        "value": "500ms ease-out, 120ms stagger",
+        "purpose": "Verdict lines rising from translateY(115%) through an overflow mask."
+      },
+      {
+        "name": "waiting-pulse",
+        "value": "900ms ease-inout infinite alternate, opacity 1 to 0.3",
+        "purpose": "Active step dot only while waiting for the decoder's first answer."
+      },
+      {
+        "name": "reveal-script",
+        "value": "steps from 80ms every 220ms; ring 200ms for 1000ms; dim at 1180ms for 400ms; reveal 1780ms; lines 1830ms; name 2380ms; actions 2600ms; end 2750ms",
+        "purpose": "The staged reveal (src/timeline.ts); the clock holds at the first step until the decoder answers."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "all transitions 0ms, animations none; settled stage body fades in over 150ms linear",
+        "purpose": "prefers-reduced-motion: reduce, or html[data-motion=\"reduce\"]. The result shows at once."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow",
+        "value": "max-width: 680px",
+        "purpose": "Confluence macro frames (test at 640px): one column, current-step line, 112px ring."
+      }
+    ],
+    "stageGrid": {
+      "columns": "minmax(0, 36fr) minmax(0, 64fr)",
+      "rows": "auto 1fr",
+      "gap": "0 32px",
+      "pageMaxWidth": "960px at every width",
+      "narrowVerdictGap": "16px between the verdict and what follows (below 680px)",
+      "background": "24px hairline grid at 40% of --lt-hairline"
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one filled action: Trace.",
+      "html": "<div class=\"ds-scope\"><button class=\"ds-btn ds-btn-primary\">Trace</button></div>",
+      "css": ".ds-scope{--lt-page:var(--ds-surface,#1f1f21);--lt-stage:var(--ds-surface-sunken,#18191a);--lt-card:var(--ds-surface-raised,#242528);--lt-text:var(--ds-text,#cecfd2);--lt-text-subtle:var(--ds-text-subtle,#a9abaf);--lt-text-faint:var(--ds-text-subtlest,#96999e);--lt-hairline:var(--ds-border,#e3e4f21f);--lt-hairline-bold:var(--ds-border-bold,#7e8188);--lt-focus:var(--ds-border-focused,#8fb8f6);--lt-input:var(--ds-background-input,#242528);--lt-neutral-hover:var(--ds-background-neutral-subtle-hovered,#ceced912);--lt-neutral-press:var(--ds-background-neutral-subtle-pressed,#e3e4f21f);--lt-action:var(--ds-background-neutral-bold,#cecfd2);--lt-action-hover:var(--ds-background-neutral-bold-hovered,#b7b9be);--lt-on-action:var(--ds-text-inverse,#1f1f21);--lt-info-bg:var(--ds-background-information,#1c2b42);--lt-info-border:var(--ds-border-information,#4688ec);--lt-info-icon:var(--ds-icon-information,#4688ec);--lt-named:var(--ds-text-danger,#fd9891);--lt-named-fill:var(--ds-background-danger-bold,#f87168);--lt-named-border:var(--ds-border-danger,#f15b50);--lt-scan:var(--ds-text-discovery,#d8a0f7);--lt-scan-fill:var(--ds-background-discovery-bold,#c97cf4);--lt-switch-on:var(--ds-background-success-bold,#94c748);--lt-on-fill:var(--ds-text-inverse,#1f1f21);--lt-shadow-raised:var(--ds-shadow-raised,0px 0px 0px 1px #bdbdbd0a,0px 1px 1px #01040475,0px 0px 1px #01040480);--lt-font-sans:var(--ds-font-family-body,\"Atlassian Sans\",ui-sans-serif,-apple-system,BlinkMacSystemFont,\"Segoe UI Variable Text\",\"Segoe UI\",Roboto,Ubuntu,\"Helvetica Neue\",sans-serif);--lt-font-mono:var(--ds-font-family-code,\"Atlassian Mono\",ui-monospace,\"SF Mono\",SFMono-Regular,\"Cascadia Mono\",\"Roboto Mono\",Menlo,Consolas,monospace);font-family:var(--lt-font-sans);color:var(--lt-text);background:var(--lt-page);padding:16px;}.ds-btn{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:6px 14px;border-radius:4px;border:1px solid transparent;font:inherit;font-size:.875rem;line-height:1.25rem;font-weight:500;cursor:pointer;transition:background-color 150ms linear;}.ds-btn:focus-visible{outline:2px solid var(--lt-focus);outline-offset:2px;}.ds-btn:disabled{opacity:.5;cursor:not-allowed;}.ds-btn-primary{background:var(--lt-action);color:var(--lt-on-action);}.ds-btn-primary:hover{background:var(--lt-action-hover);}.ds-btn-primary:active{background:var(--lt-action-hover);}"
+    },
+    {
+      "name": "Quiet Button",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Secondary actions: Copy result, Trace another, Cancel.",
+      "html": "<div class=\"ds-scope\"><button class=\"ds-btn ds-btn-quiet\">Copy result</button></div>",
+      "css": ".ds-scope{--lt-page:var(--ds-surface,#1f1f21);--lt-stage:var(--ds-surface-sunken,#18191a);--lt-card:var(--ds-surface-raised,#242528);--lt-text:var(--ds-text,#cecfd2);--lt-text-subtle:var(--ds-text-subtle,#a9abaf);--lt-text-faint:var(--ds-text-subtlest,#96999e);--lt-hairline:var(--ds-border,#e3e4f21f);--lt-hairline-bold:var(--ds-border-bold,#7e8188);--lt-focus:var(--ds-border-focused,#8fb8f6);--lt-input:var(--ds-background-input,#242528);--lt-neutral-hover:var(--ds-background-neutral-subtle-hovered,#ceced912);--lt-neutral-press:var(--ds-background-neutral-subtle-pressed,#e3e4f21f);--lt-action:var(--ds-background-neutral-bold,#cecfd2);--lt-action-hover:var(--ds-background-neutral-bold-hovered,#b7b9be);--lt-on-action:var(--ds-text-inverse,#1f1f21);--lt-info-bg:var(--ds-background-information,#1c2b42);--lt-info-border:var(--ds-border-information,#4688ec);--lt-info-icon:var(--ds-icon-information,#4688ec);--lt-named:var(--ds-text-danger,#fd9891);--lt-named-fill:var(--ds-background-danger-bold,#f87168);--lt-named-border:var(--ds-border-danger,#f15b50);--lt-scan:var(--ds-text-discovery,#d8a0f7);--lt-scan-fill:var(--ds-background-discovery-bold,#c97cf4);--lt-switch-on:var(--ds-background-success-bold,#94c748);--lt-on-fill:var(--ds-text-inverse,#1f1f21);--lt-shadow-raised:var(--ds-shadow-raised,0px 0px 0px 1px #bdbdbd0a,0px 1px 1px #01040475,0px 0px 1px #01040480);--lt-font-sans:var(--ds-font-family-body,\"Atlassian Sans\",ui-sans-serif,-apple-system,BlinkMacSystemFont,\"Segoe UI Variable Text\",\"Segoe UI\",Roboto,Ubuntu,\"Helvetica Neue\",sans-serif);--lt-font-mono:var(--ds-font-family-code,\"Atlassian Mono\",ui-monospace,\"SF Mono\",SFMono-Regular,\"Cascadia Mono\",\"Roboto Mono\",Menlo,Consolas,monospace);font-family:var(--lt-font-sans);color:var(--lt-text);background:var(--lt-page);padding:16px;}.ds-btn{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:6px 14px;border-radius:4px;border:1px solid transparent;font:inherit;font-size:.875rem;line-height:1.25rem;font-weight:500;cursor:pointer;transition:background-color 150ms linear;}.ds-btn:focus-visible{outline:2px solid var(--lt-focus);outline-offset:2px;}.ds-btn:disabled{opacity:.5;cursor:not-allowed;}.ds-btn-quiet{background:transparent;color:var(--lt-text);border-color:var(--lt-hairline-bold);}.ds-btn-quiet:hover{background:var(--lt-neutral-hover);}.ds-btn-quiet:active{background:var(--lt-neutral-press);}"
+    },
+    {
+      "name": "Danger Buttons",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Delete everything (outlined) and its dialog confirmation (filled). The only red outside the stage.",
+      "html": "<div class=\"ds-scope\"><button class=\"ds-btn ds-btn-danger\">Delete everything</button> <button class=\"ds-btn ds-btn-danger-bold\">Delete</button></div>",
+      "css": ".ds-scope{--lt-page:var(--ds-surface,#1f1f21);--lt-stage:var(--ds-surface-sunken,#18191a);--lt-card:var(--ds-surface-raised,#242528);--lt-text:var(--ds-text,#cecfd2);--lt-text-subtle:var(--ds-text-subtle,#a9abaf);--lt-text-faint:var(--ds-text-subtlest,#96999e);--lt-hairline:var(--ds-border,#e3e4f21f);--lt-hairline-bold:var(--ds-border-bold,#7e8188);--lt-focus:var(--ds-border-focused,#8fb8f6);--lt-input:var(--ds-background-input,#242528);--lt-neutral-hover:var(--ds-background-neutral-subtle-hovered,#ceced912);--lt-neutral-press:var(--ds-background-neutral-subtle-pressed,#e3e4f21f);--lt-action:var(--ds-background-neutral-bold,#cecfd2);--lt-action-hover:var(--ds-background-neutral-bold-hovered,#b7b9be);--lt-on-action:var(--ds-text-inverse,#1f1f21);--lt-info-bg:var(--ds-background-information,#1c2b42);--lt-info-border:var(--ds-border-information,#4688ec);--lt-info-icon:var(--ds-icon-information,#4688ec);--lt-named:var(--ds-text-danger,#fd9891);--lt-named-fill:var(--ds-background-danger-bold,#f87168);--lt-named-border:var(--ds-border-danger,#f15b50);--lt-scan:var(--ds-text-discovery,#d8a0f7);--lt-scan-fill:var(--ds-background-discovery-bold,#c97cf4);--lt-switch-on:var(--ds-background-success-bold,#94c748);--lt-on-fill:var(--ds-text-inverse,#1f1f21);--lt-shadow-raised:var(--ds-shadow-raised,0px 0px 0px 1px #bdbdbd0a,0px 1px 1px #01040475,0px 0px 1px #01040480);--lt-font-sans:var(--ds-font-family-body,\"Atlassian Sans\",ui-sans-serif,-apple-system,BlinkMacSystemFont,\"Segoe UI Variable Text\",\"Segoe UI\",Roboto,Ubuntu,\"Helvetica Neue\",sans-serif);--lt-font-mono:var(--ds-font-family-code,\"Atlassian Mono\",ui-monospace,\"SF Mono\",SFMono-Regular,\"Cascadia Mono\",\"Roboto Mono\",Menlo,Consolas,monospace);font-family:var(--lt-font-sans);color:var(--lt-text);background:var(--lt-page);padding:16px;}.ds-btn{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:6px 14px;border-radius:4px;border:1px solid transparent;font:inherit;font-size:.875rem;line-height:1.25rem;font-weight:500;cursor:pointer;transition:background-color 150ms linear;}.ds-btn:focus-visible{outline:2px solid var(--lt-focus);outline-offset:2px;}.ds-btn:disabled{opacity:.5;cursor:not-allowed;}.ds-btn-danger{background:transparent;color:var(--lt-named);border-color:var(--lt-named-border);}.ds-btn-danger:hover{background:var(--lt-neutral-hover);}.ds-btn-danger:active{background:var(--lt-neutral-press);}.ds-btn-danger-bold{background:var(--lt-named-fill);color:var(--lt-on-fill);}"
+    },
+    {
+      "name": "Bracketed Mono Label",
+      "kind": "custom",
+      "refersTo": "button-text",
+      "description": "The signature device: running label, section labels and key hints in Mono uppercase inside spaced brackets; Skip is a text button in the same voice.",
+      "html": "<div class=\"ds-scope\"><div class=\"ds-head\"><span class=\"ds-mono ds-running\">[ SCANNING ]</span><button class=\"ds-btn-text ds-mono\">[ Esc ] Skip</button></div></div>",
+      "css": ".ds-scope{--lt-page:var(--ds-surface,#1f1f21);--lt-stage:var(--ds-surface-sunken,#18191a);--lt-card:var(--ds-surface-raised,#242528);--lt-text:var(--ds-text,#cecfd2);--lt-text-subtle:var(--ds-text-subtle,#a9abaf);--lt-text-faint:var(--ds-text-subtlest,#96999e);--lt-hairline:var(--ds-border,#e3e4f21f);--lt-hairline-bold:var(--ds-border-bold,#7e8188);--lt-focus:var(--ds-border-focused,#8fb8f6);--lt-input:var(--ds-background-input,#242528);--lt-neutral-hover:var(--ds-background-neutral-subtle-hovered,#ceced912);--lt-neutral-press:var(--ds-background-neutral-subtle-pressed,#e3e4f21f);--lt-action:var(--ds-background-neutral-bold,#cecfd2);--lt-action-hover:var(--ds-background-neutral-bold-hovered,#b7b9be);--lt-on-action:var(--ds-text-inverse,#1f1f21);--lt-info-bg:var(--ds-background-information,#1c2b42);--lt-info-border:var(--ds-border-information,#4688ec);--lt-info-icon:var(--ds-icon-information,#4688ec);--lt-named:var(--ds-text-danger,#fd9891);--lt-named-fill:var(--ds-background-danger-bold,#f87168);--lt-named-border:var(--ds-border-danger,#f15b50);--lt-scan:var(--ds-text-discovery,#d8a0f7);--lt-scan-fill:var(--ds-background-discovery-bold,#c97cf4);--lt-switch-on:var(--ds-background-success-bold,#94c748);--lt-on-fill:var(--ds-text-inverse,#1f1f21);--lt-shadow-raised:var(--ds-shadow-raised,0px 0px 0px 1px #bdbdbd0a,0px 1px 1px #01040475,0px 0px 1px #01040480);--lt-font-sans:var(--ds-font-family-body,\"Atlassian Sans\",ui-sans-serif,-apple-system,BlinkMacSystemFont,\"Segoe UI Variable Text\",\"Segoe UI\",Roboto,Ubuntu,\"Helvetica Neue\",sans-serif);--lt-font-mono:var(--ds-font-family-code,\"Atlassian Mono\",ui-monospace,\"SF Mono\",SFMono-Regular,\"Cascadia Mono\",\"Roboto Mono\",Menlo,Consolas,monospace);font-family:var(--lt-font-sans);color:var(--lt-text);background:var(--lt-page);padding:16px;}.ds-mono{font-family:var(--lt-font-mono);font-size:.75rem;line-height:1rem;letter-spacing:.04em;text-transform:uppercase;font-variant-numeric:tabular-nums;}.ds-head{display:flex;justify-content:space-between;align-items:center;gap:16px;}.ds-running{color:var(--lt-scan);margin:0;}.ds-btn-text{background:none;border:0;padding:4px 6px;border-radius:4px;color:var(--lt-text-subtle);cursor:pointer;}.ds-btn-text:hover{color:var(--lt-text);background:var(--lt-neutral-hover);}.ds-btn-text:focus-visible{outline:2px solid var(--lt-focus);outline-offset:2px;}.ds-btn-text:active{background:var(--lt-neutral-press);}"
+    },
+    {
+      "name": "Stage with Verdict",
+      "kind": "card",
+      "refersTo": "stage",
+      "description": "The sunken instrument: 24px hairline grid, steps on a rail, ratio ring and the verdict sentence, shown here revealed as named.",
+      "html": "<div class=\"ds-scope\"><section class=\"ds-stage\"><p class=\"ds-mono ds-tone\">[ VERDICT ]</p><div class=\"ds-grid\"><ol class=\"ds-steps\"><li class=\"ds-mono\"><span class=\"ds-n\">02</span> Read the marks<br><span class=\"ds-out\">54 / 55 read</span></li><li class=\"ds-mono\"><span class=\"ds-n\">05</span> Check the naming line<br><span class=\"ds-out\">Met</span></li></ol><div><div class=\"ds-ring-row\"><svg width=\"96\" height=\"96\" viewBox=\"0 0 136 136\" style=\"transform:rotate(-90deg)\"><circle cx=\"68\" cy=\"68\" r=\"60\" fill=\"none\" stroke-width=\"6\" style=\"stroke:var(--lt-hairline)\"/><circle cx=\"68\" cy=\"68\" r=\"60\" fill=\"none\" stroke-width=\"6\" stroke-dasharray=\"377\" stroke-dashoffset=\"7\" style=\"stroke:var(--lt-named-fill)\"/></svg><span class=\"ds-mono\">Marks read<br><span class=\"ds-tone\">Named</span></span></div><p class=\"ds-verdict\">Named: <b>Board member 3.</b> The odds of a wrong match are less than 1 in 1,000,000,000.</p><p class=\"ds-disc\">Evidence, not proof.</p></div></div></section></div>",
+      "css": ".ds-scope{--lt-page:var(--ds-surface,#1f1f21);--lt-stage:var(--ds-surface-sunken,#18191a);--lt-card:var(--ds-surface-raised,#242528);--lt-text:var(--ds-text,#cecfd2);--lt-text-subtle:var(--ds-text-subtle,#a9abaf);--lt-text-faint:var(--ds-text-subtlest,#96999e);--lt-hairline:var(--ds-border,#e3e4f21f);--lt-hairline-bold:var(--ds-border-bold,#7e8188);--lt-focus:var(--ds-border-focused,#8fb8f6);--lt-input:var(--ds-background-input,#242528);--lt-neutral-hover:var(--ds-background-neutral-subtle-hovered,#ceced912);--lt-neutral-press:var(--ds-background-neutral-subtle-pressed,#e3e4f21f);--lt-action:var(--ds-background-neutral-bold,#cecfd2);--lt-action-hover:var(--ds-background-neutral-bold-hovered,#b7b9be);--lt-on-action:var(--ds-text-inverse,#1f1f21);--lt-info-bg:var(--ds-background-information,#1c2b42);--lt-info-border:var(--ds-border-information,#4688ec);--lt-info-icon:var(--ds-icon-information,#4688ec);--lt-named:var(--ds-text-danger,#fd9891);--lt-named-fill:var(--ds-background-danger-bold,#f87168);--lt-named-border:var(--ds-border-danger,#f15b50);--lt-scan:var(--ds-text-discovery,#d8a0f7);--lt-scan-fill:var(--ds-background-discovery-bold,#c97cf4);--lt-switch-on:var(--ds-background-success-bold,#94c748);--lt-on-fill:var(--ds-text-inverse,#1f1f21);--lt-shadow-raised:var(--ds-shadow-raised,0px 0px 0px 1px #bdbdbd0a,0px 1px 1px #01040475,0px 0px 1px #01040480);--lt-font-sans:var(--ds-font-family-body,\"Atlassian Sans\",ui-sans-serif,-apple-system,BlinkMacSystemFont,\"Segoe UI Variable Text\",\"Segoe UI\",Roboto,Ubuntu,\"Helvetica Neue\",sans-serif);--lt-font-mono:var(--ds-font-family-code,\"Atlassian Mono\",ui-monospace,\"SF Mono\",SFMono-Regular,\"Cascadia Mono\",\"Roboto Mono\",Menlo,Consolas,monospace);font-family:var(--lt-font-sans);color:var(--lt-text);background:var(--lt-page);padding:16px;}.ds-mono{font-family:var(--lt-font-mono);font-size:.75rem;line-height:1rem;letter-spacing:.04em;text-transform:uppercase;font-variant-numeric:tabular-nums;}.ds-stage{padding:20px 32px 28px;background-color:var(--lt-stage);background-image:linear-gradient(to right,color-mix(in srgb,var(--lt-hairline) 40%,transparent) 1px,transparent 1px),linear-gradient(to bottom,color-mix(in srgb,var(--lt-hairline) 40%,transparent) 1px,transparent 1px);background-size:24px 24px;border:1px solid var(--lt-hairline);border-radius:12px;box-shadow:var(--lt-shadow-raised);}.ds-tone{color:var(--lt-named);margin:0 0 16px;}.ds-grid{display:grid;grid-template-columns:minmax(0,36fr) minmax(0,64fr);gap:0 32px;}.ds-steps{list-style:none;margin:0;padding:0 0 0 20px;border-left:1px solid var(--lt-hairline-bold);}.ds-steps li{padding-bottom:12px;}.ds-n{color:var(--lt-text-faint);}.ds-out{color:var(--lt-text-subtle);}.ds-ring-row{display:flex;align-items:center;gap:24px;margin-bottom:20px;}.ds-verdict{margin:0;font-size:1.75rem;line-height:2.125rem;font-weight:500;letter-spacing:-.012em;text-wrap:balance;}.ds-verdict b{font-weight:653;}.ds-disc{margin:16px 0 0;font-size:.875rem;line-height:1.25rem;font-weight:653;}"
+    },
+    {
+      "name": "Privacy Banner",
+      "kind": "custom",
+      "refersTo": "banner",
+      "description": "The always-shown reader notice in the information register. Never animates.",
+      "html": "<div class=\"ds-scope\"><div class=\"ds-banner\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M4 1.75h5.5L12.25 4.5v9.75H4zM9.25 1.75V4.75h3M6 8h4.5M6 10.5h2.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linejoin=\"round\"/></svg><span>This copy is marked for you. Each reader sees slightly different wording, and this app records that your account viewed this version so a leak can be traced.</span></div></div>",
+      "css": ".ds-scope{--lt-page:var(--ds-surface,#1f1f21);--lt-stage:var(--ds-surface-sunken,#18191a);--lt-card:var(--ds-surface-raised,#242528);--lt-text:var(--ds-text,#cecfd2);--lt-text-subtle:var(--ds-text-subtle,#a9abaf);--lt-text-faint:var(--ds-text-subtlest,#96999e);--lt-hairline:var(--ds-border,#e3e4f21f);--lt-hairline-bold:var(--ds-border-bold,#7e8188);--lt-focus:var(--ds-border-focused,#8fb8f6);--lt-input:var(--ds-background-input,#242528);--lt-neutral-hover:var(--ds-background-neutral-subtle-hovered,#ceced912);--lt-neutral-press:var(--ds-background-neutral-subtle-pressed,#e3e4f21f);--lt-action:var(--ds-background-neutral-bold,#cecfd2);--lt-action-hover:var(--ds-background-neutral-bold-hovered,#b7b9be);--lt-on-action:var(--ds-text-inverse,#1f1f21);--lt-info-bg:var(--ds-background-information,#1c2b42);--lt-info-border:var(--ds-border-information,#4688ec);--lt-info-icon:var(--ds-icon-information,#4688ec);--lt-named:var(--ds-text-danger,#fd9891);--lt-named-fill:var(--ds-background-danger-bold,#f87168);--lt-named-border:var(--ds-border-danger,#f15b50);--lt-scan:var(--ds-text-discovery,#d8a0f7);--lt-scan-fill:var(--ds-background-discovery-bold,#c97cf4);--lt-switch-on:var(--ds-background-success-bold,#94c748);--lt-on-fill:var(--ds-text-inverse,#1f1f21);--lt-shadow-raised:var(--ds-shadow-raised,0px 0px 0px 1px #bdbdbd0a,0px 1px 1px #01040475,0px 0px 1px #01040480);--lt-font-sans:var(--ds-font-family-body,\"Atlassian Sans\",ui-sans-serif,-apple-system,BlinkMacSystemFont,\"Segoe UI Variable Text\",\"Segoe UI\",Roboto,Ubuntu,\"Helvetica Neue\",sans-serif);--lt-font-mono:var(--ds-font-family-code,\"Atlassian Mono\",ui-monospace,\"SF Mono\",SFMono-Regular,\"Cascadia Mono\",\"Roboto Mono\",Menlo,Consolas,monospace);font-family:var(--lt-font-sans);color:var(--lt-text);background:var(--lt-page);padding:16px;}.ds-banner{display:flex;gap:12px;align-items:flex-start;padding:12px 16px;background:var(--lt-info-bg);border:1px solid color-mix(in srgb,var(--lt-info-border) 40%,transparent);border-radius:8px;font-size:.875rem;line-height:1.25rem;}.ds-banner svg{flex:none;margin-top:2px;color:var(--lt-info-icon);}"
+    },
+    {
+      "name": "Paste Box",
+      "kind": "input",
+      "refersTo": "paste-box",
+      "description": "The leaked-text field: whole 20px lines, focus ring replaces the border.",
+      "html": "<div class=\"ds-scope\"><label class=\"ds-label\" for=\"ds-paste\">Leaked text</label><div class=\"ds-box\"><textarea id=\"ds-paste\" placeholder=\"Paste the leaked passage here\"></textarea></div></div>",
+      "css": ".ds-scope{--lt-page:var(--ds-surface,#1f1f21);--lt-stage:var(--ds-surface-sunken,#18191a);--lt-card:var(--ds-surface-raised,#242528);--lt-text:var(--ds-text,#cecfd2);--lt-text-subtle:var(--ds-text-subtle,#a9abaf);--lt-text-faint:var(--ds-text-subtlest,#96999e);--lt-hairline:var(--ds-border,#e3e4f21f);--lt-hairline-bold:var(--ds-border-bold,#7e8188);--lt-focus:var(--ds-border-focused,#8fb8f6);--lt-input:var(--ds-background-input,#242528);--lt-neutral-hover:var(--ds-background-neutral-subtle-hovered,#ceced912);--lt-neutral-press:var(--ds-background-neutral-subtle-pressed,#e3e4f21f);--lt-action:var(--ds-background-neutral-bold,#cecfd2);--lt-action-hover:var(--ds-background-neutral-bold-hovered,#b7b9be);--lt-on-action:var(--ds-text-inverse,#1f1f21);--lt-info-bg:var(--ds-background-information,#1c2b42);--lt-info-border:var(--ds-border-information,#4688ec);--lt-info-icon:var(--ds-icon-information,#4688ec);--lt-named:var(--ds-text-danger,#fd9891);--lt-named-fill:var(--ds-background-danger-bold,#f87168);--lt-named-border:var(--ds-border-danger,#f15b50);--lt-scan:var(--ds-text-discovery,#d8a0f7);--lt-scan-fill:var(--ds-background-discovery-bold,#c97cf4);--lt-switch-on:var(--ds-background-success-bold,#94c748);--lt-on-fill:var(--ds-text-inverse,#1f1f21);--lt-shadow-raised:var(--ds-shadow-raised,0px 0px 0px 1px #bdbdbd0a,0px 1px 1px #01040475,0px 0px 1px #01040480);--lt-font-sans:var(--ds-font-family-body,\"Atlassian Sans\",ui-sans-serif,-apple-system,BlinkMacSystemFont,\"Segoe UI Variable Text\",\"Segoe UI\",Roboto,Ubuntu,\"Helvetica Neue\",sans-serif);--lt-font-mono:var(--ds-font-family-code,\"Atlassian Mono\",ui-monospace,\"SF Mono\",SFMono-Regular,\"Cascadia Mono\",\"Roboto Mono\",Menlo,Consolas,monospace);font-family:var(--lt-font-sans);color:var(--lt-text);background:var(--lt-page);padding:16px;}.ds-label{display:block;margin-bottom:8px;font-size:.75rem;line-height:1rem;font-weight:653;color:var(--lt-text-subtle);}.ds-box{padding:8px 4px 8px 12px;background:var(--lt-input);border:1px solid var(--lt-hairline-bold);border-radius:6px;}.ds-box:hover{border-color:var(--lt-text-faint);}.ds-box:focus-within{outline:2px solid var(--lt-focus);outline-offset:-1px;border-color:transparent;}.ds-box textarea{display:block;width:100%;height:80px;resize:vertical;padding:0;font:inherit;font-size:.875rem;line-height:1.25rem;color:var(--lt-text);background:transparent;border:0;outline:none;}.ds-box textarea::placeholder{color:var(--lt-text-faint);}"
+    },
+    {
+      "name": "Switch Row",
+      "kind": "custom",
+      "refersTo": "switch",
+      "description": "A privacy switch on a hairline row in the controls card. Never animates.",
+      "html": "<div class=\"ds-scope\"><div class=\"ds-row\"><span>Leak Tracer on for this section</span><button class=\"ds-switch\" role=\"switch\" aria-checked=\"true\" aria-label=\"Leak Tracer on for this section\"></button></div></div>",
+      "css": ".ds-scope{--lt-page:var(--ds-surface,#1f1f21);--lt-stage:var(--ds-surface-sunken,#18191a);--lt-card:var(--ds-surface-raised,#242528);--lt-text:var(--ds-text,#cecfd2);--lt-text-subtle:var(--ds-text-subtle,#a9abaf);--lt-text-faint:var(--ds-text-subtlest,#96999e);--lt-hairline:var(--ds-border,#e3e4f21f);--lt-hairline-bold:var(--ds-border-bold,#7e8188);--lt-focus:var(--ds-border-focused,#8fb8f6);--lt-input:var(--ds-background-input,#242528);--lt-neutral-hover:var(--ds-background-neutral-subtle-hovered,#ceced912);--lt-neutral-press:var(--ds-background-neutral-subtle-pressed,#e3e4f21f);--lt-action:var(--ds-background-neutral-bold,#cecfd2);--lt-action-hover:var(--ds-background-neutral-bold-hovered,#b7b9be);--lt-on-action:var(--ds-text-inverse,#1f1f21);--lt-info-bg:var(--ds-background-information,#1c2b42);--lt-info-border:var(--ds-border-information,#4688ec);--lt-info-icon:var(--ds-icon-information,#4688ec);--lt-named:var(--ds-text-danger,#fd9891);--lt-named-fill:var(--ds-background-danger-bold,#f87168);--lt-named-border:var(--ds-border-danger,#f15b50);--lt-scan:var(--ds-text-discovery,#d8a0f7);--lt-scan-fill:var(--ds-background-discovery-bold,#c97cf4);--lt-switch-on:var(--ds-background-success-bold,#94c748);--lt-on-fill:var(--ds-text-inverse,#1f1f21);--lt-shadow-raised:var(--ds-shadow-raised,0px 0px 0px 1px #bdbdbd0a,0px 1px 1px #01040475,0px 0px 1px #01040480);--lt-font-sans:var(--ds-font-family-body,\"Atlassian Sans\",ui-sans-serif,-apple-system,BlinkMacSystemFont,\"Segoe UI Variable Text\",\"Segoe UI\",Roboto,Ubuntu,\"Helvetica Neue\",sans-serif);--lt-font-mono:var(--ds-font-family-code,\"Atlassian Mono\",ui-monospace,\"SF Mono\",SFMono-Regular,\"Cascadia Mono\",\"Roboto Mono\",Menlo,Consolas,monospace);font-family:var(--lt-font-sans);color:var(--lt-text);background:var(--lt-page);padding:16px;}.ds-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0;border-top:1px solid var(--lt-hairline);border-bottom:1px solid var(--lt-hairline);font-size:.875rem;line-height:1.25rem;}.ds-switch{position:relative;width:40px;height:24px;padding:0;border-radius:12px;border:1px solid var(--lt-hairline-bold);background:transparent;cursor:pointer;}.ds-switch::after{content:\"\";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--lt-text-subtle);}.ds-switch[aria-checked=\"true\"]{background:var(--lt-switch-on);border-color:var(--lt-switch-on);}.ds-switch[aria-checked=\"true\"]::after{left:auto;right:3px;background:var(--lt-on-fill);}.ds-switch:hover{border-color:var(--lt-text-subtle);}.ds-switch:focus-visible{outline:2px solid var(--lt-focus);outline-offset:2px;}.ds-switch:active{opacity:.9;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Evidence Instrument",
+    "overview": "**Creative North Star: \"The Evidence Instrument\"**\n\nThe trace screen is an instrument giving a reading, not a settings page. Everything around it is an ordinary Atlassian page that follows the host's light and dark themes through `--ds-*` tokens. The drama lives in one place: a sunken stage that visibly works through the paste in numbered real steps, subtracts the copies that don't match, holds a beat, then uncovers one verdict sentence with the weight of a lab result. The verdict sentence and every number in it come from the decoder, word for word.\n\nTwo voices carry the screen and never share a line. Atlassian Sans speaks the human sentences: the verdict, the banner, the lede. Atlassian Mono, uppercase and slightly tracked, speaks the machine's readouts: step names, outcomes, counts, the running label. Colour is spent once per state. While the decoder works, the only accent is discovery violet. At the reveal, violet leaves and one verdict colour arrives.\n\nThe privacy register is quiet and constant. The banner, the two switches, the view log and Delete everything sit outside the stage, in plain Atlassian surfaces, and never move. The screen rejects the category default: an instant red \"MATCH\" badge on a form page with a spinner. It also rejects glow, bounce, and decorative chrome.",
+    "keyCharacteristics": [
+      "One inset stage on a 24px hairline grid holds all motion and all accent colour.",
+      "Sans for sentences, Mono uppercase for readouts, never both in one line.",
+      "One accent per verdict state; violet only while scanning.",
+      "Bracketed mono labels (`[ SCANNING ]`, `[ VERDICT ]`, `[ HOW WE KNOW ]`) are the signature device.",
+      "Hairlines, not boxes.",
+      "Focus is shown by type (dim italic to full roman), never by glow.",
+      "Decoder strings are shown verbatim; the screen formats no numbers."
+    ],
+    "rules": [
+      {
+        "name": "The One Accent Rule",
+        "body": "The stage shows at most one accent colour at a time: violet while scanning, then the verdict's colour from the reveal on. Violet and a verdict colour never appear together.",
+        "section": "colors"
+      },
+      {
+        "name": "The Token-First Rule",
+        "body": "Components use only `--lt-*` variables, and every `--lt-*` variable is `var(--ds-<token>, <Atlassian fallback>)`. No raw hex in component rules.",
+        "section": "colors"
+      },
+      {
+        "name": "The Red Means Named Rule",
+        "body": "Inside the stage, red appears only for a named verdict. Outside the stage, the same danger tokens appear only on Delete everything and its confirm button.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Voices Rule",
+        "body": "Sans for human sentences, Mono uppercase for readouts. Never both in one line. Identifiers in the view log (account IDs, versions, times) stay Mono but keep their own case.",
+        "section": "typography"
+      },
+      {
+        "name": "The Verbatim Rule",
+        "body": "The screen shows decoder strings verbatim and formats no numbers. The verdict, odds, evidence, gap, \"more text needed\", unjudged and matches-original lines, and \"Evidence, not proof.\" are the decoder's own text. The screen may add small neutral state labels and plain integer counts taken straight from the result (marks read out of marks in total).",
+        "section": "typography"
+      },
+      {
+        "name": "The No Glow Rule",
+        "body": "Emphasis is never a glow, halo or coloured shadow. Focus inside the verdict is shown by type; keyboard focus is a 2px `--lt-focus` outline at 2px offset (fields use -1px).",
+        "section": "elevation"
+      },
+      {
+        "name": "The Hairlines Not Boxes Rule",
+        "body": "Structure is drawn with 1px hairlines: the step rail, the copies divider, table rows, switch rows, the \"How we know\" rule. Only the stage, the banner, the controls card and the dialog are enclosed shapes.",
+        "section": "shapes"
+      },
+      {
+        "name": "The Still Privacy Rule",
+        "body": "The banner, the two switches, the view log and Delete everything never animate: no transitions, no entrances, no state motion.",
+        "section": "components"
+      }
+    ],
+    "dos": [
+      "**Do** route every colour, shadow, font and duration through an `--lt-*` variable that maps to a `--ds-*` token with an Atlassian fallback.",
+      "**Do** set a verdict's colour by `data-tone` on the stage and paint it through `--tone` / `--tone-fill`.",
+      "**Do** write readouts in Mono, uppercase, 0.75rem with 0.04em tracking and tabular figures, and wrap section and state labels in spaced brackets.",
+      "**Do** show the decoder's strings verbatim and limit added text to neutral state labels and plain integer counts from the result.",
+      "**Do** reveal by subtraction: dim the copies that don't match, hold a beat, then uncover the verdict.",
+      "**Do** honour reduced motion with the result at once and a single 150ms fade.",
+      "**Do** test at 640px wide and in dark mode at 1080p."
+    ],
+    "donts": [
+      "**Don't** show violet and a verdict colour at the same time, or use violet once the verdict is revealed.",
+      "**Don't** use red in the stage for anything but a named verdict.",
+      "**Don't** set Sans and Mono in the same line.",
+      "**Don't** format, round or rephrase any number or sentence the decoder returns.",
+      "**Don't** animate the banner, the switches, the view log or Delete everything.",
+      "**Don't** use glow, coloured shadows or bounce; show focus by type.",
+      "**Don't** bundle font files or load fonts from a CDN.",
+      "**Don't** add boxes where a hairline will do."
+    ]
+  }
+}
