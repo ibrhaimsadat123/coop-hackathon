@@ -1,71 +1,54 @@
 import { describe, expect, it } from "vitest";
-import { decideSave, decideView, renderPlaceholder, validateText, MAX_TEXT_LENGTH } from "./logic";
+import {
+  DEFAULT_EXPECTED_AUDIENCE,
+  MAX_TEXT_LENGTH,
+  decideRole,
+  decideSave,
+  parseExpectedAudience,
+  validateText,
+} from "./logic";
 
 const block = {
   pageId: "page-1",
   authorAccountId: "author-aaaa",
-  blockVersionId: "v1",
+  currentVersion: 1,
+  expectedAudience: 10,
   createdAt: "2026-12-13T00:00:00.000Z",
 };
 
-describe("decideView", () => {
+describe("decideRole", () => {
   it("refuses anonymous viewers", () => {
-    expect(decideView(block, "secret", { accountId: undefined, pageId: "page-1" })).toEqual({
-      state: "anonymous",
-    });
+    expect(decideRole(block, { accountId: undefined, pageId: "page-1" })).toBe("anonymous");
   });
 
   it("refuses anonymous viewers even when no block exists", () => {
-    expect(decideView(undefined, undefined, { accountId: undefined, pageId: "page-1" })).toEqual({
-      state: "anonymous",
-    });
+    expect(decideRole(undefined, { accountId: undefined, pageId: "page-1" })).toBe("anonymous");
   });
 
   it("offers to protect a section when no block exists", () => {
-    expect(decideView(undefined, undefined, { accountId: "bob-1234", pageId: "page-1" })).toEqual({
-      state: "empty",
-    });
+    expect(decideRole(undefined, { accountId: "bob-1234", pageId: "page-1" })).toBe("empty");
   });
 
   it("refuses when the block belongs to another page", () => {
-    expect(decideView(block, "secret", { accountId: "author-aaaa", pageId: "page-2" })).toEqual({
-      state: "wrong-page",
-    });
+    expect(decideRole(block, { accountId: "author-aaaa", pageId: "page-2" })).toBe("wrong-page");
   });
 
   it("refuses when the page id is missing from the context", () => {
-    expect(decideView(block, "secret", { accountId: "author-aaaa", pageId: undefined })).toEqual({
-      state: "wrong-page",
-    });
+    expect(decideRole(block, { accountId: "author-aaaa", pageId: undefined })).toBe("wrong-page");
   });
 
-  it("shows the author the original", () => {
-    expect(decideView(block, "secret", { accountId: "author-aaaa", pageId: "page-1" })).toEqual({
-      state: "author",
-      original: "secret",
-    });
+  it("knows the author", () => {
+    expect(decideRole(block, { accountId: "author-aaaa", pageId: "page-1" })).toBe("author");
   });
 
-  it("shows any other viewer only their own copy", () => {
-    const view = decideView(block, "secret", { accountId: "bob-1234", pageId: "page-1" });
-    expect(view).toEqual({ state: "viewer", copy: renderPlaceholder("secret", "bob-1234") });
-    expect(view).not.toHaveProperty("original");
-  });
-});
-
-describe("renderPlaceholder", () => {
-  it("adds the last 4 characters of the account id", () => {
-    expect(renderPlaceholder("hello", "abcdef")).toBe("hello [cdef]");
+  it("treats anyone else as a viewer", () => {
+    expect(decideRole(block, { accountId: "bob-1234", pageId: "page-1" })).toBe("viewer");
   });
 
-  it("gives different copies to two real-style ids that share the 712020: prefix", () => {
-    const a = "712020:3f1c9a2e-7b4d-4e8a-9c01-5d6e7f80a1b2";
-    const b = "712020:8e2d4c6b-1a3f-4b5c-8d9e-0f1a2b3c4d5e";
-    expect(renderPlaceholder("hello", a)).not.toBe(renderPlaceholder("hello", b));
-  });
-
-  it("gives two accounts different copies", () => {
-    expect(renderPlaceholder("hello", "aaaa-1")).not.toBe(renderPlaceholder("hello", "bbbb-1"));
+  it("lets the author of a block without a version protect it again, and shows others nothing", () => {
+    const old = { ...block, currentVersion: undefined };
+    expect(decideRole(old, { accountId: "author-aaaa", pageId: "page-1" })).toBe("empty");
+    expect(decideRole(old, { accountId: "bob-1234", pageId: "page-1" })).toBe("unavailable");
   });
 });
 
@@ -87,38 +70,38 @@ describe("validateText", () => {
   });
 
   it("refuses text over the limit", () => {
-    expect(validateText("a".repeat(MAX_TEXT_LENGTH + 1))).toEqual({
-      ok: false,
-      reason: expect.any(String),
-    });
+    expect(validateText("a".repeat(MAX_TEXT_LENGTH + 1))).toEqual({ ok: false, reason: expect.any(String) });
   });
 
-  it("sets the limit at 5,000 characters", () => {
-    expect(MAX_TEXT_LENGTH).toBe(5000);
+  it("sets the limit at 20,000 characters, enough for the two-page demo", () => {
+    expect(MAX_TEXT_LENGTH).toBe(20_000);
   });
 });
 
-describe("decideView with a missing secret", () => {
-  it("says the section is unavailable instead of showing an empty copy", () => {
-    expect(decideView(block, undefined, { accountId: "bob-1234", pageId: "page-1" })).toEqual({
-      state: "unavailable",
-    });
+describe("parseExpectedAudience", () => {
+  it("defaults to 10", () => {
+    expect(DEFAULT_EXPECTED_AUDIENCE).toBe(10);
+    expect(parseExpectedAudience(undefined)).toEqual({ ok: true, value: 10 });
+    expect(parseExpectedAudience("")).toEqual({ ok: true, value: 10 });
+  });
+
+  it("accepts whole numbers as numbers or strings", () => {
+    expect(parseExpectedAudience(25)).toEqual({ ok: true, value: 25 });
+    expect(parseExpectedAudience(" 25 ")).toEqual({ ok: true, value: 25 });
+  });
+
+  it.each([0, -1, 2.5, "abc", "1e9", true, {}])("refuses %j", (value) => {
+    expect(parseExpectedAudience(value)).toEqual({ ok: false, reason: expect.any(String) });
   });
 });
 
 describe("decideSave", () => {
   it("refuses anonymous callers", () => {
-    expect(decideSave(undefined, { accountId: undefined, pageId: "page-1" })).toEqual({
-      ok: false,
-      reason: expect.any(String),
-    });
+    expect(decideSave(undefined, { accountId: undefined, pageId: "page-1" })).toEqual({ ok: false, reason: expect.any(String) });
   });
 
   it("refuses when the page id is missing", () => {
-    expect(decideSave(undefined, { accountId: "bob-1234", pageId: undefined })).toEqual({
-      ok: false,
-      reason: expect.any(String),
-    });
+    expect(decideSave(undefined, { accountId: "bob-1234", pageId: undefined })).toEqual({ ok: false, reason: expect.any(String) });
   });
 
   it("lets the first signed-in caller save into an empty block", () => {
@@ -126,20 +109,22 @@ describe("decideSave", () => {
   });
 
   it("refuses a caller who is not the author", () => {
-    expect(decideSave(block, { accountId: "bob-1234", pageId: "page-1" })).toEqual({
-      ok: false,
-      reason: expect.any(String),
-    });
+    expect(decideSave(block, { accountId: "bob-1234", pageId: "page-1" })).toEqual({ ok: false, reason: expect.any(String) });
   });
 
   it("refuses the author on another page", () => {
-    expect(decideSave(block, { accountId: "author-aaaa", pageId: "page-2" })).toEqual({
-      ok: false,
-      reason: expect.any(String),
-    });
+    expect(decideSave(block, { accountId: "author-aaaa", pageId: "page-2" })).toEqual({ ok: false, reason: expect.any(String) });
   });
 
   it("lets the author save again on the same page", () => {
     expect(decideSave(block, { accountId: "author-aaaa", pageId: "page-1" })).toEqual({ ok: true });
+  });
+});
+
+it("prevents a signed-in viewer from taking over after the author leaves", () => {
+  const departed = { ...block, authorAccountId: "", authorLeft: true };
+  expect(decideRole(departed, { accountId: "", pageId: block.pageId })).toBe("anonymous");
+  expect(decideSave(departed, { accountId: "reader", pageId: block.pageId })).toEqual({
+    ok: false, reason: "The author of this section has left, so nobody can change or trace it yet.",
   });
 });

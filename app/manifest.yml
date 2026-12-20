@@ -9,15 +9,106 @@ modules:
       description: A section where each signed-in viewer sees their own copy.
       unlicensedAccess:
         - anonymous
+  confluence:globalSettings:
+    # #45: the site switch. Found in Confluence admin, under the apps section, as "Leak Tracer".
+    - key: leak-tracer-settings
+      title: Leak Tracer
+      resource: settings
+      render: native
+      resolver:
+        function: resolver
+  scheduledTrigger:
+    - key: retention-purge
+      function: retention
+      interval: day
+    - key: personal-data-report
+      function: personal-data
+      interval: week
+  rovo:agent:
+    - key: leak-investigator
+      name: Leak investigator
+      description: Helps section authors understand saved Leak Tracer results and see who received copies.
+      prompt: resource:agent-resource;prompt.txt
+      conversationStarters:
+        - Which of my sections have been traced?
+        - What does my latest saved trace mean?
+        - Who received copies of my section?
+      actions:
+        - list-my-blocks
+        - get-trace
+        - list-recent-traces
+        - list-viewers
+  action:
+    - key: list-my-blocks
+      name: List my sections
+      function: list-my-blocks-fn
+      actionVerb: GET
+      description: Find section version IDs for the signed-in author before looking up traces or viewers. Results are evidence, not proof. Quote verdict sentences word for word.
+    - key: get-trace
+      name: Read a saved trace
+      function: get-trace-fn
+      actionVerb: GET
+      description: Read the full result of a saved trace by ID. Results are evidence, not proof. Quote verdict sentences word for word.
+      inputs:
+        traceId:
+          title: Saved trace ID
+          type: string
+          required: true
+          description: The traceId from list-recent-traces or the Trace tab.
+    - key: list-recent-traces
+      name: List recent traces
+      function: list-recent-traces-fn
+      actionVerb: GET
+      description: Find the ten latest saved traces that considered a section version. Results are evidence, not proof. Quote verdict sentences word for word.
+      inputs:
+        blockVersionId:
+          title: Section version ID
+          type: string
+          required: true
+          description: The exact blockVersionId returned by list-my-blocks.
+    - key: list-viewers
+      name: List viewers
+      function: list-viewers-fn
+      actionVerb: GET
+      description: List which accounts were shown a copy of a section version and which labels were issued a copy. This is a list of who received a copy, not suspects. Results are evidence, not proof.
+      inputs:
+        blockVersionId:
+          title: Section version ID
+          type: string
+          required: true
+          description: The exact blockVersionId returned by list-my-blocks.
   function:
+    - key: list-my-blocks-fn
+      handler: index.listMyBlocksAction
+    - key: get-trace-fn
+      handler: index.getTraceAction
+    - key: list-recent-traces-fn
+      handler: index.listRecentTracesAction
+    - key: list-viewers-fn
+      handler: index.listViewersAction
     - key: resolver
       handler: index.handler
+    - key: retention
+      handler: index.retention
+    - key: personal-data
+      handler: index.personalData
 resources:
+  - key: agent-resource
+    path: resource/agent
   - key: main
     path: src/frontend/index.tsx
+  - key: settings
+    path: src/frontend/settings.tsx
+  # #46: the trace screen, a Custom UI shown in the Trace tab through a UI Kit Frame. Build it first:
+  # npm --prefix trace-screen-ui ci && npm --prefix trace-screen-ui run build
+  - key: trace-screen
+    path: trace-screen-ui/dist
 permissions:
   scopes:
     - storage:app
+    - report:personal-data
+    # #45: lets the settings page ask Confluence whether the caller is a site admin.
+    - read:confluence-user
 app:
   runtime:
     name: nodejs22.x

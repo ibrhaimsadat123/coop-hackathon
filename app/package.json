@@ -6,9 +6,11 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "lint": "forge lint"
+    "lint": "forge lint",
+    "vendor:decoder": "node -e \"require('fs').rmSync('vendor/decoder/dist',{recursive:true,force:true})\" && tsc -p vendor/decoder/tsconfig.json"
   },
   "dependencies": {
+    "@forge/api": "^8.6.0",
     "@forge/bridge": "^7.5.0",
     "@forge/kvs": "^2.1.4",
     "@forge/react": "^12.6.1",
