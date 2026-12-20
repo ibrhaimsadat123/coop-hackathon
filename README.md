@@ -5,8 +5,9 @@
 - Kill test passed: 0 of 248 sentences changed through four copy channels; at the 1.2% upper bound, the leaker was named in 99.82% of runs, and no innocent was named in 100,000 traces.
 - The pass rests on that 1.2% bound. Deliberate rewording is not covered.
 
-A Forge app for Confluence. Codegeist entry, category Business Teams, with a Rovo agent for the Best
-Rovo Agent prize.
+A Forge app for Confluence. Codegeist entry in Apps for Business Teams and Rovo (Best Agents). The
+Rovo agent is built and unit-tested but has not yet run on a live site: see
+[Rovo agent](#rovo-agent-leak-investigator-built-not-yet-run-on-a-live-site).
 
 ## What it does
 
@@ -25,29 +26,28 @@ figure before anything is marked.
 
 ## What is built and what is planned
 
-This is a hackathon project in progress. "Planned" means not built yet; the issue number says where
-the work is. "Merged into PR #36's branch" means merged into `abdullah/13-real-copies`, the app
-branch. PR #36 is approved and is how the app reaches `main`. The development site runs that branch
-as version 3.0.0.
+This is a hackathon project. Everything marked "on `main`" is merged into `main` (20 Dec 2026). Our
+Confluence development site runs `main` as development version 4.4.0. "Pending" means not done yet;
+the issue number says where the work is.
 
 | Part | State |
 | --- | --- |
 | Decoder: swap spots, one copy per reader, trace with odds, capacity meter (`decoder/`) | Built and tested. |
 | Kill simulations and the 4-channel copy test (`sim/`, `docs/kill-report.md`) | Built. Report merged (#16, PR #35). |
 | Trace wording: the "original" verdict, the "can't be judged" line, one sentence count with the meter | Merged (#37, PR #38). |
-| Real per-viewer copies, label copies, the Trace tab and the meter, on a Confluence development site | Working (#13, PR #36, approved). The author sees account IDs, not names. |
+| Real per-viewer copies, label copies, the Trace tab and the meter, on a Confluence development site | Working on the 4.4.0 site (#13, PR #36). The author sees account IDs, not names. |
 | Leak-route tests with real copies | Done (#12): no leak on any of the 7 routes; routes 3 to 5 re-run with real copies. |
-| A tick box per swap spot in the Protect form | Built; merged into PR #36's branch (#41, PR #88). |
-| Label copies tab: a Copy button and the notice line kept apart | Built; merged into PR #36's branch (#42, PR #86). |
-| Log tab and "Delete everything" | Built and approved (#43, PR #90), not merged yet. |
-| Banner above every marked section | Built; merged into PR #36's branch (#44, PR #85). |
-| Site admin switch and author switch | Built; merged into PR #36's branch (#45, PR #89). |
-| Trace screen with the verdict card and evidence table | Planned (#46, #15). |
-| One viewing record per viewer and version: account ID, version, time of the latest view | Built; merged into PR #36's branch (#53, #54; PR #81). |
-| Viewing records and saved traces deleted after 90 days | Built; merged into PR #36's branch (#54, PR #81). |
-| Forge personal data reporting for stored account IDs | Built; merged into PR #36's branch (#55, PR #82). |
-| Rovo agent "Leak investigator": four actions | Built; merged into PR #36's branch (#39, PR #83). |
-| Rovo agent instructions and test conversations | Merged into PR #36's branch (#40, PR #84). Waiting on the check against the live agent. |
+| A tick box per swap spot in the Protect form | Built, on `main` (#41, PR #88). |
+| Label copies tab: a Copy button and the notice line kept apart | Built, on `main` (#42, PR #86). |
+| Log tab and "Delete everything" | Built, on `main`; the Log tab checked on the 4.4.0 site (#43, PR #90). |
+| Banner above every marked section | Built, on `main` (#44, PR #85). |
+| Site admin switch and author switch | Built, on `main` (#45, PR #89). |
+| Trace screen with the verdict card and evidence table | Built, on `main`: shown in the macro (#46, PR #91), from the standalone screen in `ui/trace-screen` (#77, PR #79). |
+| One viewing record per viewer and version: account ID, version, time of the latest view | Built, on `main` (#53, #54; PR #81). |
+| Viewing records and saved traces deleted after 90 days | Built, on `main` (#54, PR #81). |
+| Forge personal data reporting for stored account IDs | Built, on `main` (#55, PR #82). |
+| Rovo agent "Leak investigator": four actions | Built and unit-tested, on `main` (#39, PR #83). **Not yet run on a live site:** the 4.4.0 site has no Rovo. |
+| Rovo agent instructions and test conversations | Instructions on `main` (#40, PR #84). The test conversations have not been run against a live agent yet. |
 | Real copy tests and the rewrite check | Pending (#14). |
 
 ## Two paths
@@ -74,8 +74,8 @@ is turned off if too few spots stay ticked to tell readers apart.
 
 The author pastes the leaked text into the Trace tab. Leak Tracer checks it against every copy ever
 issued for that version of the section: every label and every viewer on record. The result is a
-verdict card and an evidence table, with the decoder's own sentences. The app and the Rovo agent
-never work out or round a number themselves.
+verdict card and an evidence table, with the decoder's own sentences. The app never works out or
+rounds a number itself, and the Rovo agent's instructions tell it not to.
 
 | Verdict | What it says |
 | --- | --- |
@@ -154,7 +154,13 @@ Limits, in plain words:
 EchoMark does this for email. We do it inside Confluence, rendered per reader at view time, with odds
 attached and an AI helper that explains the evidence.
 
-## Rovo agent: "Leak investigator" (built, merged into PR #36's branch; live check pending)
+## Rovo agent: "Leak investigator" (built; not yet run on a live site)
+
+**What's tested:** the four actions, in unit tests (`app/src/rovo.test.ts`), including the check
+that refuses anyone who isn't the author; the manifest passes `forge lint`.
+**Not tested yet:** the agent itself has not run in Rovo on a live site, because our 4.4.0
+development site has no Rovo. So the instructions below are what we told the agent to do, not
+something we have watched it do. The test conversations are in #40.
 
 The agent explains traces that the author already saved from the Trace tab. It never sees pasted
 text and never starts a trace. It has four read-only actions:
@@ -167,12 +173,14 @@ text and never starts a trace. It has four read-only actions:
 | `list-viewers(blockVersionId)` | everyone shown or issued a copy |
 
 - Every action refuses anyone who is not the section's author.
-- It quotes the decoder's sentences word for word. It never works out or rounds a number, and never
-  names anyone the decoder did not name.
-- It explains the result in plain words, suggests next steps and drafts an investigation note.
-- Asked "what if they reworded it?", it says that a heavily reworded leak comes back inconclusive or
-  as a shortlist.
-- If an action fails, it says so.
+Its instructions tell it to:
+
+- quote the decoder's sentences word for word, never work out or round a number, and never name
+  anyone the decoder did not name;
+- explain the result in plain words, suggest next steps and draft an investigation note;
+- when asked "what if they reworded it?", say that a heavily reworded leak comes back inconclusive
+  or as a shortlist;
+- say so if an action fails.
 
 ## Privacy
 
@@ -212,7 +220,7 @@ Site admins see the site switch, on a Leak Tracer settings page in Confluence ad
 
 - **Automatically:** viewing records are deleted 90 days after the latest view, and saved traces 90
   days after they were saved.
-- **"Delete everything"** (author, Log tab; PR #90, approved, not merged yet): asks first, then
+- **"Delete everything"** (author, Log tab; PR #90): asks first, then
   removes the keys of every version of the section (keys first), the original text, the swap spots,
   the labels, the viewing records and the saved traces with their pasted text. Only a bare record
   is kept (the page, the author and when it was deleted), so the author can protect the section again
@@ -236,16 +244,17 @@ section. It only knows who was shown which copy. A trace result is labelled "evi
 
 ## Install and try it
 
-Steps marked TODO are not yet checked against the finished app. The `app/` folder is on `main`
-as the placeholder from #11 (PR #22). The working app arrives with PR #36 (approved), and the decoder
-and simulations reach `main` through PR #29. Until then, use the `abdullah/13-real-copies` branch.
+Steps marked TODO are not yet checked against the finished app. The app, the decoder and the
+simulations are all on `main`.
 
 To deploy your own copy, you register it under your own Forge account (`forge register` below),
 because only our developer account can deploy to the app id in `app/manifest.yml`.
 
 **You need:** Node.js 22, the Forge CLI (`npm install -g @forge/cli`), and an Atlassian developer
-site with Confluence (free at http://go.atlassian.com/cloud-dev). Turn on Rovo for the site if you
-want to try the agent. Make a second Atlassian account and invite it to the site, so you can see a
+site with Confluence (free at http://go.atlassian.com/cloud-dev). The Rovo agent needs a site with
+Rovo, and our free developer site doesn't have it. Atlassian's docs say a Forge demo site
+(`forge site provision`, then `forge install --demo-site`) comes with Rovo; we haven't tried the
+agent there yet. Make a second Atlassian account and invite it to the site, so you can see a
 second reader's copy.
 
 1. Log in to Forge with an API token: `forge login`.
@@ -309,8 +318,7 @@ npx tsx src/slot-count.ts
 ```
 
 Look at `leakerNamed` and `innocentsNamed` in each output. A 100,000-run simulation took about a
-minute on our laptop. The report's numbers come from a rerun with #68 and #66 in (PR #74, merged
-into `ibrahim/3-decoder`).
+minute on our laptop. The report's numbers come from a rerun with #68 and #66 in (PR #74).
 
 ## Repo layout
 
@@ -325,5 +333,6 @@ into `ibrahim/3-decoder`).
 
 ## Team
 
-- **Ibrahim:** decoder, simulations, kill report, docs.
-- **Abdullah:** the Forge app and the Rovo agent's actions.
+- **Ibrahim:** decoder, simulations, kill report, the Rovo agent's actions and instructions (#83,
+  #84), the standalone trace screen (#79), docs.
+- **Abdullah:** the Forge app and the development site.

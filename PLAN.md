@@ -44,7 +44,7 @@ Everything after 15 Dec has one spare day. Exams will eat some days.
 
 ## What we are building
 
-A Forge app for Confluence (category: Business Teams, bonus prize: Best Rovo Agent). A secret
+A Forge app for Confluence (entered in Apps for Business Teams and Rovo (Best Agents)). A secret
 *block* is shown to each reader as a *copy* worded slightly differently, with the same meaning. Paste a
 leaked passage in, and the app names the copy it came from with the odds. If it cannot tell, it shows
 a shortlist or says "inconclusive". Results are always labelled "evidence, not proof".
