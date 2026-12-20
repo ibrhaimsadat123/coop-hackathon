@@ -1,13 +1,14 @@
-# Devpost write-up: Leak Tracer (draft 4, 19 Dec 2026)
+# Devpost write-up: Leak Tracer (draft 5, 20 Dec 2026)
 
 Sources:
-- PLAN.md (with #87, merged 19 Dec) and the README follow-up (PR #92, stacked on #62).
+- PLAN.md and the README on `main` (0a04a88, 20 Dec), with the README fixes in #97.
 - The kill report (`docs/kill-report.md` at 048993b). **Every number in this text is from the kill
   report**, except the 90 days, which is the 14 Dec decision (#52, #54), as in the video script.
-- The merged app: `abdullah/13-real-copies` at 146b185, with #85, #86, #88 and #89, plus #90 (Log tab
-  and Delete everything) and #91 (the trace screen in the Trace tab), both merged 19 Dec. It still has
-  to reach `main` (PR #36).
-- The development site runs 4.3.0 (commit 9bc18a7, before #90). The deploy of the merged app is #93.
+- The app on `main` (0a04a88, 20 Dec): #85, #86, #88, #89, #90 (Log tab and Delete everything) and
+  #91 (the trace screen in the Trace tab).
+- The development site runs `main` as development version 4.4.0 (Abdullah, 20 Dec, #93). He checked
+  the four tabs and the Log tab there. It has no Rovo, so the Rovo agent hasn't run on a live site
+  yet; the plan is a Forge demo site (#93).
 - Abdullah's #12 re-run (16 Dec), and his test of #91 on the site (19 Dec).
 
 **How to use this file**
@@ -15,8 +16,8 @@ Sources:
 - Everything between the two `=== PASTE ===` lines goes into Devpost, one heading per Devpost field.
   Remove the `[TODO]` and `[CHECK]` lines first. They are listed again at the end.
 - **[TODO]** marks something only the video day can give: a link, a screenshot, a recorded fact.
-- **[CHECK]** marks something that depends on work not yet merged or deployed. If it isn't on the
-  site by 21 Dec, delete the marked sentence or block.
+- **[CHECK]** marks something that depends on the Rovo agent running live. Everything else is on
+  `main` and on the site. See "What's left" at the end for what to do if Rovo doesn't run.
 - The rules say the app "must function as depicted in the video and/or expressed in the text
   description". So this text says a feature works only if it runs on the site.
 - **Wording rule, kept everywhere:** Leak Tracer is "a visible deterrent that viewers are told about".
@@ -34,8 +35,7 @@ copy, and a leaked passage can be traced back to the copy it came from.
 
 ## Category
 
-Apps for Business Teams.
-`[CHECK: Best Agents bonus only if Rovo runs on the site and the #40 test conversations pass by 21 Dec.]`
+Apps for Business Teams, and the Best Agents (Rovo) bonus prize.
 
 ## Inspiration
 
@@ -101,7 +101,7 @@ Under the verdict, **How we know** lists the decoder's evidence and, for each co
 matched and the odds of a wrong match. Every result ends with "Evidence, not proof." A result says
 which copy the text matches, not who sent it on.
 
-**6. The author's Log tab.** `[CHECK: #90 is merged; keep this block only if the deploy in #93 is on the site by 21 Dec.]`
+**6. The author's Log tab.**
 - **What it shows:** only the author sees the Log. It lists every label copy and each time it was
   handed out, every viewer by account ID with the version and their latest view, and every saved
   trace. It also says "Viewing records and saved traces are deleted after 90 days."
@@ -123,8 +123,10 @@ which copy the text matches, not who sent it on.
   90 days after they were saved.
 - **Closed accounts:** when Atlassian reports an account closed, the app erases it.
 
-**8. Leak investigator, a Rovo agent.** `[CHECK: keep only if Rovo runs on the site and the #40 test
-conversations pass.]` The author can ask Rovo to explain a saved trace.
+**8. Leak investigator, a Rovo agent.** The author can ask Rovo to explain a saved trace.
+`[CHECK: the two bullets below describe the agent working. Keep them as written only once it has run
+on the demo site and the #40 conversations pass. If not, replace them with: "Built and unit-tested,
+but not yet run on a live site: our development site doesn't have Rovo."]`
 - **What it does:** it quotes the decoder's sentences word for word, explains them in plain English,
   suggests next steps and drafts an investigation note.
 - **What it won't do:** it never does its own maths and never names anyone the decoder didn't name.
@@ -209,8 +211,8 @@ number in a trace result and in the meter; the app shows them as they are.
   Forge personal data reporting to erase closed accounts.
 - **No egress:** the manifest declares no outside network access, so nothing leaves Atlassian's
   platform.
-- **Rovo** `[CHECK: only if Rovo runs on the site]`: a `rovo:agent`, "Leak investigator", with four
-  read-only actions. Each action checks that the caller is the section's author.
+- **Rovo:** a `rovo:agent`, "Leak investigator", with four read-only `action` modules. Each action
+  checks that the caller is the section's author.
 
 **How we worked.** We are two people, each with our own AI coding agents. We split the work into
 GitHub issues, and the other person reviewed every pull request before it merged.
@@ -278,12 +280,12 @@ GitHub issues, and the other person reviewed every pull request before it merged
 ## Built with
 
 atlassian-forge, confluence, forge-ui-kit, forge-custom-ui, forge-storage, forge-scheduled-triggers,
-typescript, node.js, react, vite, vitest. `[CHECK: add rovo only if it runs on the site.]`
+typescript, node.js, react, vite, vitest, rovo.
 
 ## Try it out
 
 - `[TODO: installation link from the developer console.]`
-- `[TODO: repo link, if the repo is made public. See the open question at the end.]`
+- Source code: https://github.com/ibrhaimsadat123/coop-hackathon
 
 ## Video
 
@@ -295,7 +297,8 @@ typescript, node.js, react, vite, vitest. `[CHECK: add rovo only if it runs on t
 - `[TODO: screenshot of two viewers' copies side by side, with the banner.]`
 - `[TODO: screenshot of the trace screen with a Named verdict, "How we know" open, ending with "Evidence, not proof."]`
 - `[TODO: screenshot of the paused section, or of a refused short text.]`
-- `[TODO: screenshot of the Log tab, once #93 is deployed.]`
+- `[TODO: screenshot of the Log tab.]`
+- `[TODO, CHECK: screenshot of Leak investigator in Rovo chat on the demo site, quoting the trace word for word.]`
 
 ## Testing instructions for judges
 
@@ -306,8 +309,8 @@ second reader's copy.
 2. In Confluence settings, open **Leak Tracer** and tick **Leak Tracer on for this site**.
 3. Edit a page, insert the **Leak Tracer block** macro and publish. Protect the section straight
    away: the first person to protect an empty block becomes its author.
-4. Paste about 40 sentences of ordinary business prose or more `[TODO: attach the demo memo, or link
-   sim/fixtures/demo-memo.txt if the repo is public]`. Click **Check this text** to see the meter
+4. Paste about 40 sentences of ordinary business prose or more, or our demo memo:
+   https://github.com/ibrhaimsadat123/coop-hackathon/blob/main/sim/fixtures/demo-memo.txt Click **Check this text** to see the meter
    and the swap spots, untick any you like, tick **Leak Tracer on for this section**, and click
    **Protect this section**. The block should say "You are the author."
 5. **Per-viewer copies:** open the page as your second account. You see the banner and your own copy,
@@ -320,10 +323,11 @@ second reader's copy.
 8. **Not a copy:** paste the original text into **Trace**: "This is the original, unmarked text."
 9. **Pause:** untick **Leak Tracer on for this section** at the top of the Text tab. The second account now sees "This
    section is paused." Turn it back on: they get the same copy as before.
-10. **Log:** `[CHECK: only if #93 is deployed]` open **Log** to see who was shown which copy. Try
+10. **Log:** open **Log** to see who was shown which copy. Try
     **Delete everything** only on a test section; there is no undo.
-11. **Rovo:** `[CHECK: only if Rovo runs on the site]` open Rovo, pick **Leak investigator**, and ask
-    "Explain my last trace."
+11. **Rovo** (needs a site with Rovo): open **Chat**, pick **Leak investigator** (enable it under
+    **Browse agents** first), and ask "Explain my last trace." `[CHECK: keep once it has run on the demo
+    site.]`
 
 === PASTE ===
 
@@ -335,22 +339,22 @@ second reader's copy.
 1. `[TODO]` Video link: upload it as public or unlisted, and check it's under the time limit.
 2. `[TODO]` Four or five screenshots for the gallery, taken from the recording session.
 3. `[TODO]` Installation link from the developer console. Check it installs on a fresh site.
-4. `[TODO]` Demo memo for judges: attach it, or link it if the repo is public.
+4. Demo memo for judges: linked in testing step 4 (the repo is public).
 
-**Depends on merges and deploys**
-5. `[CHECK]` #93: the merged app (146b185 or later, with #90 and #91) is deployed. If the Log tab
-   isn't on the site by 21 Dec, delete block 6 in "What it does", the Log gallery shot and testing
-   step 10. If the trace screen doesn't show in the Trace tab, change block 5 and step 6 back to
-   the plain Trace tab.
-6. `[CHECK]` Rovo: does it run on the site, and did the #40 conversations pass? If not, delete block
-   8, the Rovo line in "On Forge", step 11 and the Best Agents bonus.
-7. `[CHECK]` PRs #29 and #36 merged into `main`, so the repo shows the app that the text describes.
+**Depends on Rovo running live**
+5. `[CHECK]` Rovo on the demo site (#93): does Leak investigator run, and did the #40 conversations
+   pass? **If yes:** delete the `[CHECK]` notes and keep block 8, step 11 and the Rovo screenshot.
+   **If not by 21 Dec:** we can still enter Best Agents with the module built, but replace block 8's
+   bullets with "Built and unit-tested, but not yet run on a live site", drop step 11 and the Rovo
+   screenshot, and keep the Rovo line in "On Forge" (it describes the manifest, which is true).
+
+**Done (20 Dec)**
+- Everything is on `main` (0a04a88), deployed as 4.4.0, with the Log tab and the trace screen.
 
 **Settled**
-- Category: Apps for Business Teams.
+- Category: Apps for Business Teams, plus the Best Agents (Rovo) bonus.
+- Team representative: Ibrahim.
+- Repo: public, linked in "Try it out" and in testing step 4.
 - Team line: "Ibrahim Sadat (ibrhaimsadat123)" and "Abdullah Habib (abdullahhabibb)". Roles were checked
   against the commit and PR history on 18 Dec.
 
-**Open question for Ibrahim**
-- **Repo:** public link in "Try it out", or not? (REQUIREMENTS.md, question 4.) See the history scan
-  of 18 Dec before making it public.

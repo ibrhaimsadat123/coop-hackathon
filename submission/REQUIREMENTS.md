@@ -20,16 +20,16 @@ Items marked [CHECK] come from how Devpost forms usually look, not from this hac
 | # | Item | Rule text (short) | Where we have it |
 | --- | --- | --- | --- |
 | 1 | **A Forge app** that works with at least one of Jira, Confluence, JSM, Bitbucket, Teamwork Graph or Rovo | "build an app using Atlassian's Forge platform and integrate with at least one Atlassian product" | Confluence macro on Forge (`app/`) |
-| 2 | **A category** | Software Teams, Business Teams or Specialized Industries | Business Teams (PLAN.md) |
-| 3 | **Bonus prizes chosen, with any write-up the bonus needs** | "Select the Category and Bonus Prizes ... Provide any applicable write-up" | Best Agents (Rovo), only if the agent is deployed. See WRITEUP.md |
+| 2 | **A category** | Software Teams, Business Teams or Specialized Industries | Apps for Business Teams (decided 20 Dec, #3) |
+| 3 | **Bonus prizes chosen, with any write-up the bonus needs** | "Select the Category and Bonus Prizes ... Provide any applicable write-up" | Best Agents (Rovo): entering (decided 20 Dec, #3). The agent is deployed in 4.4.0 but hasn't run on a live site yet; filmed on a Forge demo site. See WRITEUP.md |
 | 4 | **Demo video** | "should be less than five (5) minutes. Judges are not required to watch beyond five minutes"; must show the project "functioning on the device for which it was built"; "must be uploaded to and made publicly visible on YouTube"; no third-party trademarks or copyrighted music without permission | VIDEO-SCRIPT.md and SHOT-LIST.md (aim: under 3:00) |
-| 5 | **Installation link** for judges | "Provide access to an installation link ... follow the instructions to start sharing your app" (developer.atlassian.com/platform/forge/distribute-your-apps/#start-sharing-your-app) | Not made yet. Only the app's owner in the developer console can make it |
+| 5 | **Installation link** for judges | "Provide access to an installation link ... follow the instructions to start sharing your app" (developer.atlassian.com/platform/forge/distribute-your-apps/#start-sharing-your-app) | Abdullah owns the app in the developer console and is setting it up from a production deploy of `main` (#93, 20 Dec) |
 | 6 | **Setup instructions for judges** | "Detailed instructions must be provided for all configuration steps ... and any integrations" | Testing instructions in WRITEUP.md, from README "Install and try it" |
 | 7 | **Text description** of features and functionality | "Include a text description that should explain the features and functionality" | WRITEUP.md |
 | 8 | **How it meets the main technology requirement** | "Explain how your project meets the main technology requirement" | WRITEUP.md, "How we built it on Forge" |
 | 9 | **Original work, owned by us** | Open source is allowed if we build on it and follow its licence | Yes. No third-party code besides npm packages |
 | 10 | **English** | All materials in English, or with a translation | Yes |
-| 11 | **Team representative** | A team must name one person to submit for it | [CHECK] Ibrahim or Abdullah? |
+| 11 | **Team representative** | A team must name one person to submit for it | Ibrahim (decided 20 Dec, #3) |
 
 ## The app must also
 
@@ -94,22 +94,19 @@ One submission can win at most one grand prize and one bonus prize.
 
 **Best Agents** requires "a Forge app that uses the rovo:agent module, the rovo:agentConnector module,
 or apps with reusable rovo:skill rovo:action that other agents can invoke as tools". Our `rovo:agent`
-and four `action` modules (PRs #83 and #84) were merged into `abdullah/13-real-copies` on 16 Dec, so
-they are in the manifest of the build on the site (4.3.0, 19 Dec). **Not checked yet:** whether Rovo
-runs on his site at all (it's a Confluence Standard trial), and the #40 test conversations. The
-video is planned to work without Rovo. (Updated 19 Dec.)
+and four `action` modules (PRs #83 and #84) are on `main` and in the manifest of the build on the
+site (development 4.4.0, 20 Dec). **Not run live yet:** Abdullah's site has no Rovo (20 Dec, #93), so
+the agent hasn't run and the #40 test conversations haven't been tried. The plan is a Forge demo
+site, which Atlassian's docs say comes with Rovo (steps on #93). The core video works without Rovo.
+(Updated 20 Dec.)
 
 We qualify for no other bonus: no `rovo:mcp` module, no Teamwork Graph, not on the Marketplace.
 
 ## Open questions for Ibrahim
 
-1. **Who is the team representative** who submits on Devpost: you or Abdullah?
-2. **Installation link.** Only the app's owner in the developer console can make it. Is that
-   Abdullah? It has to come from the final deployed version before 22 Dec.
-3. **Best Agents bonus.** #81 to #84 are merged now. Enter only if Abdullah confirms Rovo runs on his
-   site after deploy and the test conversations pass, by 21 Dec. Do you agree?
-4. **Repo visibility.** The rules don't ask for a repo link, but the README is our testing guide. Will
-   the repo be public on submission day? If not, the testing instructions must stand on their own.
-5. **Acceptable use.** PLAN.md said we would ask the organizers whether the per-viewer path fits
+Settled 20 Dec (#3): **Ibrahim** is the team representative; we **enter Best Agents**; the repo is
+**public** (https://github.com/ibrhaimsadat123/coop-hackathon). Abdullah owns the app in the developer console and makes the installation link.
+
+1. **Acceptable use.** PLAN.md said we would ask the organizers whether the per-viewer path fits
    Atlassian's acceptable use policy. #51 was closed because they didn't answer. Do you want a line
    about it in the write-up, or leave it to the privacy section?
