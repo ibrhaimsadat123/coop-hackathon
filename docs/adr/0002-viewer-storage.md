@@ -12,7 +12,8 @@ real name ("Sarah Khan, Deloitte").
 ## Decision
 
 - **Viewer log:** one record per viewer and block version: the account id, the block version id and
-  the time of their latest view (rewritten at most once a day, #54). Nothing else. Only the block's author can read it, in the Log tab or through Rovo.
+  the time of their latest view (rewritten at most once a day, #54). Nothing else. Nothing is stored until a site admin and the block's
+  author have both turned Leak Tracer on (#52). Only the block's author can read it, in the Log tab or through Rovo.
 - **Labels:** stored as the author typed them. The claim becomes **"we store only account ids of
   viewers and what the author types"**, not "no personal data".
 - **Copies are never stored.** They are rebuilt from the key, the candidate id and the block version id.
@@ -23,7 +24,7 @@ real name ("Sarah Khan, Deloitte").
 - **Retention (changed 14 Dec 2026, #54):** viewing records are deleted 90 days after the viewer's
   latest view, and saved traces 90 days after they were saved, by a daily job. They are no longer kept
   for as long as the block exists. The cost: a viewer whose latest view is more than 90 days old is
-  no longer a candidate in a trace. Label copies are not affected.
+  no longer a candidate in a trace. Label copies are not affected: labels and the issue log stay until "Delete everything".
 - **Forge user privacy:** the viewer log stores Atlassian account ids, so Forge's user privacy
   guidelines apply. We report the stored account ids through the personal data reporting API, and we
   erase a viewer's entries when the API says their account has closed.
