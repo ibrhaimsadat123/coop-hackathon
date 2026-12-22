@@ -6,8 +6,8 @@
 - The pass rests on that 1.2% bound. Deliberate rewording is not covered.
 
 A Forge app for Confluence. Codegeist entry in Apps for Business Teams and Rovo (Best Agents). The
-Rovo agent is built and unit-tested but has not yet run on a live site: see
-[Rovo agent](#rovo-agent-leak-investigator-built-not-yet-run-on-a-live-site).
+Rovo agent runs live on a Forge demo site, but we haven't yet watched it explain a real saved trace:
+see [Rovo agent](#rovo-agent-leak-investigator-runs-live-not-yet-tried-on-a-real-trace).
 
 ## What it does
 
@@ -27,7 +27,9 @@ figure before anything is marked.
 ## What is built and what is planned
 
 This is a hackathon project. Everything marked "on `main`" is merged into `main` (20 Dec 2026). Our
-Confluence development site runs `main` as development version 4.4.0. "Pending" means not done yet;
+Confluence development site runs `main` as development version 4.4.0. The production deploy of
+20 Dec is the same code; Forge numbers production versions separately, so there it is 2.0.0. A Forge
+demo site with Rovo runs the same code too. "Pending" means not done yet;
 the issue number says where the work is.
 
 | Part | State |
@@ -46,8 +48,8 @@ the issue number says where the work is.
 | One viewing record per viewer and version: account ID, version, time of the latest view | Built, on `main` (#53, #54; PR #81). |
 | Viewing records and saved traces deleted after 90 days | Built, on `main` (#54, PR #81). |
 | Forge personal data reporting for stored account IDs | Built, on `main` (#55, PR #82). |
-| Rovo agent "Leak investigator": four actions | Built and unit-tested, on `main` (#39, PR #83). **Not yet run on a live site:** the 4.4.0 site has no Rovo. |
-| Rovo agent instructions and test conversations | Instructions on `main` (#40, PR #84). The test conversations have not been run against a live agent yet. |
+| Rovo agent "Leak investigator": four actions | Built and unit-tested, on `main` (#39, PR #83). Runs live on a Forge demo site (21 Dec); our 4.4.0 development site has no Rovo. **Not yet tried on a real saved trace.** |
+| Rovo agent instructions and test conversations | Instructions on `main` (#40, PR #84). On the demo site, one question on an empty site got the right answer (21 Dec). The test conversations in `docs/rovo/test-conversations.md` have not been run yet. |
 | Real copy tests and the rewrite check | Pending (#14). |
 
 ## Two paths
@@ -152,15 +154,23 @@ Limits, in plain words:
 ## Prior art: EchoMark
 
 EchoMark does this for email. We do it inside Confluence, rendered per reader at view time, with odds
-attached and an AI helper that explains the evidence.
+attached and a Rovo agent built to explain the evidence to the author.
 
-## Rovo agent: "Leak investigator" (built; not yet run on a live site)
+## Rovo agent: "Leak investigator" (runs live; not yet tried on a real trace)
 
-**What's tested:** the four actions, in unit tests (`app/src/rovo.test.ts`), including the check
-that refuses anyone who isn't the author; the manifest passes `forge lint`.
-**Not tested yet:** the agent itself has not run in Rovo on a live site, because our 4.4.0
-development site has no Rovo. So the instructions below are what we told the agent to do, not
-something we have watched it do. The test conversations are in #40.
+**What's tested:**
+- The four actions, in unit tests (`app/src/rovo.test.ts`), including the check that refuses anyone
+  who isn't the author. The manifest passes `forge lint`.
+- **Live, on a Forge demo site (21 Dec).** Our 4.4.0 development site has no Rovo, so we installed
+  the same code on a Forge demo site, where Rovo was already on. In Rovo, we picked Leak investigator
+  and asked "Which of my sections have been traced?". The site had no protected sections yet. It
+  answered that there were no sections and no traces to report, and repeated that Leak Tracer is a
+  visible deterrent that viewers are told about. That is the right answer for an empty site.
+
+**Not tested yet:** the agent explaining a real saved trace: a protected page, a label copy pasted
+into Trace, then "Explain my last trace on the board pack." So the instructions below, beyond that
+one empty-site answer, are what we told the agent to do, not something we have watched it do. The
+test conversations (#40) have not been run.
 
 The agent explains traces that the author already saved from the Trace tab. It never sees pasted
 text and never starts a trace. It has four read-only actions:
@@ -250,12 +260,14 @@ simulations are all on `main`.
 To deploy your own copy, you register it under your own Forge account (`forge register` below),
 because only our developer account can deploy to the app id in `app/manifest.yml`.
 
+**Or install ours:** instead of registering your own copy, judges can install our production build (2.0.0, the same code as `main`) on their own Confluence site with [this install link](https://developer.atlassian.com/console/install/2d61ab74-cb89-4d76-9dde-107c06b19448?signature=AYABePw8l9PooB4Hmn1NQQMsbMwAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBaynK8xQil3gC6xKAJ0IlUQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDJDUxh2jPCBahLrysAIBEIA7TU%2BdFeGy%2By3jOYHMBSGh3qQuNcecatXlK5INHAD2iSWxl%2BKb4O2k2M6w0YkwDF0ar12AUK8OoStpDYAAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgFMToyRz%2BqQVOpXGuhF3IKEAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMDgtqtpGSeSgYcOZOAgEQgDvxxwkvz0e9zdr5qrA1wdeAwlYiyGRcEyQlbd18kVDWCYZmX2TE6R5%2BcRkjp2mUhRBwzazq4jw%2FV%2FTpFgAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAT037AVS8E2XVvhK2jakXxsAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAy94uCIS%2FZB%2FZ4impcCARCAO%2BvrNCttVW%2F9u%2BJrSuOmtAIeHSuYjFx8Nf6wxluHGtXbbP8df6p4FzNXH5amPRHCSiwVEo9WBltFS0pyAgAAAAAMAAAQAAAAAAAAAAAAAAAAAJr3Wx2yuE%2FkvsxD6egJFwD%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADI8czz6%2FZW6vlgkOxFU9OVByIpOcwdw95DgqIjDaqmKwZz1bxgewxGRF2PMJH2Q9NGeeqhGoTnmzrn2VU2GwGPT7kU%3D&product=confluence), then start at step 3.
+
 **You need:** Node.js 22, the Forge CLI (`npm install -g @forge/cli`), and an Atlassian developer
 site with Confluence (free at http://go.atlassian.com/cloud-dev). The Rovo agent needs a site with
-Rovo, and our free developer site doesn't have it. Atlassian's docs say a Forge demo site
-(`forge site provision`, then `forge install --demo-site`) comes with Rovo; we haven't tried the
-agent there yet. Make a second Atlassian account and invite it to the site, so you can see a
-second reader's copy.
+Rovo, and our free developer site doesn't have it. A Forge demo site (`forge site provision`, then
+`forge install --demo-site`) comes with Rovo already on: the agent runs there (see
+[Rovo agent](#rovo-agent-leak-investigator-runs-live-not-yet-tried-on-a-real-trace)). Make a
+second Atlassian account and invite it to the site, so you can see a second reader's copy.
 
 1. Log in to Forge with an API token: `forge login`.
 2. Install and deploy the app:
@@ -288,7 +300,7 @@ second reader's copy.
 8. **Try pausing:** as the author, turn the section off. Your second account sees "This section is
    paused." and no text. Turn it back on: the same copy comes back.
 9. **Look at the Log:** as the author, open the **Log** tab to see every label copy, viewer and saved
-   trace, with the 90-day line. (Needs PR #90.) Try **Delete everything** only on a test section.
+   trace, with the 90-day line. Try **Delete everything** only on a test section.
 10. **Try a rewrite:** reword a few sentences of a copy and trace it. Expect a shortlist or
    "Inconclusive". (TODO: the rewrite check, #14, is still pending.)
 
@@ -335,4 +347,5 @@ minute on our laptop. The report's numbers come from a rerun with #68 and #66 in
 
 - **Ibrahim:** decoder, simulations, kill report, the Rovo agent's actions and instructions (#83,
   #84), the standalone trace screen (#79), docs.
-- **Abdullah:** the Forge app and the development site.
+- **Abdullah:** the Forge app, the development site, the demo site where the agent runs, and the
+  production deploy.

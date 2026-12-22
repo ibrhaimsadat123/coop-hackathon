@@ -26,7 +26,7 @@ Decoder strings that can appear:
 - moreText: `No more text is needed.` (named), `About N more sentences of the leak would be needed to name one copy.`, `The marks read so far are about enough, but this passage does not point to one copy.`, or `This text has too few marks for more leaked text to help.`
 - Disclaimer: `Evidence, not proof.`
 
-The agent and its actions (#81 to #83) are deployed in development version 4.4.0, but that site has no Rovo, so no case below has been run yet. Running them needs a site with Rovo, such as a Forge demo site (`forge site provision`), which Atlassian's docs say includes Rovo.
+The agent and its actions (#81 to #83) are deployed in development version 4.4.0. That development site has no Rovo, but on 21 Dec the same code ran on a Forge demo site (`forge site provision`), where Rovo was already on: Leak investigator answered one question correctly on an empty site. The cases below (#40) have not been run yet.
 
 ---
 
