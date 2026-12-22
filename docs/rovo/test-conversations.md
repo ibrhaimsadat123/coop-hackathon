@@ -26,7 +26,7 @@ Decoder strings that can appear:
 - moreText: `No more text is needed.` (named), `About N more sentences of the leak would be needed to name one copy.`, `The marks read so far are about enough, but this passage does not point to one copy.`, or `This text has too few marks for more leaked text to help.`
 - Disclaimer: `Evidence, not proof.`
 
-The agent and its actions (#81 to #83) are deployed in development version 4.4.0. That development site has no Rovo, but on 21 Dec the same code ran on a Forge demo site (`forge site provision`), where Rovo was already on: Leak investigator answered one question correctly on an empty site. The cases below (#40) have not been run yet.
+The agent and its actions (#81 to #83) are deployed in development version 4.4.0. That development site has no Rovo, but on 21 Dec the same code ran on a Forge demo site (`forge site provision`), where Rovo was already on: Leak investigator answered one question correctly on an empty site. On 22 Dec, on the same demo site, the page "Board pack: Project Harbor" got the label copy "Board member 3", and the Trace tab named Board member 3: "Named: Board member 3. The odds of a wrong match are less than 1 in 1,000,000,000. Evidence, not proof." Asked "Explain my last trace on the board pack.", Leak investigator found that saved trace and explained it correctly: Board member 3, 56 of 56 marks matched, odds less than 1 in 1,000,000,000, and "Evidence, not proof." The cases below (#40) have not been run yet.
 
 ---
 
