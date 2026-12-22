@@ -38,6 +38,10 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 
 Agreed by Ibrahim and posted on #3. Newest first. Change these only by a new decision on #3.
 
+- **Devpost entry** (20 Dec 2026, #3, #95).
+  - **Ibrahim is the team representative** and submits the entry. Abdullah accepts the Devpost team invite.
+  - **We enter Rovo for the Best Agents bonus**, as well as Apps for Business Teams, if it works on the demo site by 21 Dec. Abdullah checks that the agent and its 4 actions run on the deployed version; Ibrahim runs the #40 conversations. If it doesn't work by 21 Dec, we drop the Rovo parts of the write-up.
+  - **The repo goes public** after a scan of the whole git history finds no secrets.
 - **Visibly opt-in and transparent by design** (14 Dec 2026, #52). Atlassian's Acceptable Use Policy bans using its services to "track, monitor, or surveil others" and collecting others' account names, with no consent exception, and Atlassian alone interprets it. The Codegeist rules ban "spyware". We can't reach the organizers. So:
   - **Off by default.** A site admin turns it on, then each author turns it on per section. Nothing is marked or logged until both are on (#45).
   - **Banner above every marked section, always shown:** "This copy is marked for you. Each reader sees slightly different wording, and this app records that your account viewed this version so a leak can be traced." (#44)
