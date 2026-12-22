@@ -6,8 +6,8 @@
 - The pass rests on that 1.2% bound. Deliberate rewording is not covered.
 
 A Forge app for Confluence. Codegeist entry in Apps for Business Teams and Rovo (Best Agents). The
-Rovo agent runs live on a Forge demo site, but we haven't yet watched it explain a real saved trace:
-see [Rovo agent](#rovo-agent-leak-investigator-runs-live-not-yet-tried-on-a-real-trace).
+Rovo agent runs live on a Forge demo site, where it found and explained a real saved trace: see
+[Rovo agent](#rovo-agent-leak-investigator-runs-live-on-a-demo-site).
 
 ## What it does
 
@@ -48,15 +48,15 @@ the issue number says where the work is.
 | One viewing record per viewer and version: account ID, version, time of the latest view | Built, on `main` (#53, #54; PR #81). |
 | Viewing records and saved traces deleted after 90 days | Built, on `main` (#54, PR #81). |
 | Forge personal data reporting for stored account IDs | Built, on `main` (#55, PR #82). |
-| Rovo agent "Leak investigator": four actions | Built and unit-tested, on `main` (#39, PR #83). Runs live on a Forge demo site (21 Dec); our 4.4.0 development site has no Rovo. **Not yet tried on a real saved trace.** |
-| Rovo agent instructions and test conversations | Instructions on `main` (#40, PR #84). On the demo site, one question on an empty site got the right answer (21 Dec). The test conversations in `docs/rovo/test-conversations.md` have not been run yet. |
+| Rovo agent "Leak investigator": four actions | Built and unit-tested, on `main` (#39, PR #83). Runs live on a Forge demo site; our 4.4.0 development site has no Rovo. On the demo site it found and explained a real saved trace (Board member 3, 22 Dec). |
+| Rovo agent instructions and test conversations | Instructions on `main` (#40, PR #84). On the demo site, the agent answered an empty-site question (21 Dec) and explained a real saved trace (22 Dec) correctly. The test conversations in `docs/rovo/test-conversations.md` have not been run yet. |
 | Real copy tests and the rewrite check | Pending (#14). |
 
 ## Two paths
 
 **Label copies for outsiders (this one leads).** The author types a label, such as "Board member 3",
-and gets that label's copy as plain text to send by email or print. A **Copy** button copies only the
-marked text. The line "This copy is individually marked for its recipient" is shown apart from it, so
+and gets that label's copy as plain text to send by email or print. A **Copy** button is meant to copy
+only the marked text; it doesn't work at the moment, so select the copy by hand (install step 6). The line "This copy is individually marked for its recipient" is shown apart from it, so
 deleting it removes no marks. Use it for board members, outside lawyers or a deal counterparty. It
 works on the development site, in the Label copies tab.
 
@@ -154,9 +154,9 @@ Limits, in plain words:
 ## Prior art: EchoMark
 
 EchoMark does this for email. We do it inside Confluence, rendered per reader at view time, with odds
-attached and a Rovo agent built to explain the evidence to the author.
+attached and a Rovo agent that explains a saved trace to the author.
 
-## Rovo agent: "Leak investigator" (runs live; not yet tried on a real trace)
+## Rovo agent: "Leak investigator" (runs live on a demo site)
 
 **What's tested:**
 - The four actions, in unit tests (`app/src/rovo.test.ts`), including the check that refuses anyone
@@ -166,11 +166,18 @@ attached and a Rovo agent built to explain the evidence to the author.
   and asked "Which of my sections have been traced?". The site had no protected sections yet. It
   answered that there were no sections and no traces to report, and repeated that Leak Tracer is a
   visible deterrent that viewers are told about. That is the right answer for an empty site.
+- **A real saved trace, on the same demo site (22 Dec).** We made the page "Board pack: Project
+  Harbor" with the demo memo in a Leak Tracer block, turned the section on, and made the label copy
+  "Board member 3". Pasting that copy into the Trace tab gave: "Named: Board member 3. The odds of a
+  wrong match are less than 1 in 1,000,000,000. Evidence, not proof." Then we asked Leak
+  investigator "Explain my last trace on the board pack." It found that saved trace and explained it
+  correctly: Board member 3, 56 of 56 marks matched, odds of a wrong match less than 1 in
+  1,000,000,000, and "Evidence, not proof."
 
-**Not tested yet:** the agent explaining a real saved trace: a protected page, a label copy pasted
-into Trace, then "Explain my last trace on the board pack." So the instructions below, beyond that
-one empty-site answer, are what we told the agent to do, not something we have watched it do. The
-test conversations (#40) have not been run.
+**Not tested yet:** we checked the verdict, evidence and disclaimer lines of that reply, but have not
+compared the whole reply with the Trace screen word for word. The rest of the instructions below
+(next steps, an investigation note, the reworded-leak answer) are what we told the agent to do, not
+something we have watched it do. The test conversations (#40) have not been run.
 
 The agent explains traces that the author already saved from the Trace tab. It never sees pasted
 text and never starts a trace. It has four read-only actions:
@@ -266,7 +273,7 @@ because only our developer account can deploy to the app id in `app/manifest.yml
 site with Confluence (free at http://go.atlassian.com/cloud-dev). The Rovo agent needs a site with
 Rovo, and our free developer site doesn't have it. A Forge demo site (`forge site provision`, then
 `forge install --demo-site`) comes with Rovo already on: the agent runs there (see
-[Rovo agent](#rovo-agent-leak-investigator-runs-live-not-yet-tried-on-a-real-trace)). Make a
+[Rovo agent](#rovo-agent-leak-investigator-runs-live-on-a-demo-site)). Make a
 second Atlassian account and invite it to the site, so you can see a second reader's copy.
 
 1. Log in to Forge with an API token: `forge login`.
@@ -291,9 +298,13 @@ second Atlassian account and invite it to the site, so you can see a second read
    figure for the text you paste).
 5. **Author switch:** turn Leak Tracer on for this section, with the tick box in the block's Protect
    form or later with the toggle at the top of the **Text** tab.
-6. **Try the label path:** in the **Label copies** tab, type "Board member 3", click **Make copy**,
-   then **Copy**. Paste that copy into **Trace**. It should name "Board member 3" and end with
+6. **Try the label path:** in the **Label copies** tab, paste "Board member 3" into the label box
+   (paste, don't type: typing into the block's boxes can drop letters), click **Make copy**, then
+   copy the result. Paste that copy into **Trace**. It should name "Board member 3" and end with
    "Evidence, not proof."
+
+   Note: the **Copy** button on the Label copies tab doesn't work at the moment. Click in the copy's
+   box, then press Ctrl+A and Ctrl+C.
 7. **Try the per-viewer path:** open the page as your second account. You see the banner and your own
    copy. As the author, paste that copy into **Trace**. It names that account, shown as its account
    ID.
